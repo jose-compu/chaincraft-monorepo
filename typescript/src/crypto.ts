@@ -28,6 +28,18 @@ export interface SignResult {
   readonly publicKey: Uint8Array;
 }
 
+/** True when `publicKey` is a valid BIP-340 x-only point. */
+export function validSchnorrPubkey(publicKey: Uint8Array): boolean {
+  if (publicKey.length !== 32) return false;
+  let x = 0n;
+  for (const byte of publicKey) x = (x << 8n) | BigInt(byte);
+  try {
+    return schnorr.utils.lift_x(x) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Verify a signature over the 32-byte message. False on any malformed input. */
 export function verify(
   alg: string,

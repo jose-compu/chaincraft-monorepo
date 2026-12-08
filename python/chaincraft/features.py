@@ -74,6 +74,8 @@ FEATURES = frozenset(
         "protocol.crdt-kv",
         "chain.transfer",
         "node.preset",
+        "protocol.chat",
+        "protocol.pubsub",
     }
 )
 

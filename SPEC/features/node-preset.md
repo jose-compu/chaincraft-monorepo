@@ -1,6 +1,6 @@
 # node.preset
 
-**Release:** 1.12.2
+**Release:** 1.13.0
 
 One JSON configuration object, with the same keys in all three languages, that
 starts a `chain.transfer` node on a mesh or constructs an existing protocol

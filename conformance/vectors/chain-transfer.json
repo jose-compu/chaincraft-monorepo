@@ -50,7 +50,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5"
+          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -72,7 +73,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40"
+          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -121,7 +123,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5"
+          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -143,7 +146,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40"
+          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -186,7 +190,8 @@
             "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1,
             "bob": 0
           },
-          "tip": "e9857e3d26625811723bfd392826a79dc16f2a3ff1196561744420de569d49ac"
+          "tip": "e9857e3d26625811723bfd392826a79dc16f2a3ff1196561744420de569d49ac",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -206,7 +211,8 @@
             "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1,
             "bob": 0
           },
-          "tip": "b3125d239a62205b6e95bc9b7b669f0e3ff07a017fc9cdf4621b971505e9461e"
+          "tip": "b3125d239a62205b6e95bc9b7b669f0e3ff07a017fc9cdf4621b971505e9461e",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -255,7 +261,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5"
+          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -277,7 +284,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40"
+          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -322,7 +330,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5"
+          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -344,7 +353,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40"
+          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -389,7 +399,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5"
+          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -411,7 +422,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40"
+          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -459,7 +471,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5"
+          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -481,7 +494,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40"
+          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -526,7 +540,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5"
+          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -548,7 +563,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "ec33b59831218a4a96860b464d279bc219ef822b54676c954823e925d135f044"
+          "tip": "ec33b59831218a4a96860b464d279bc219ef822b54676c954823e925d135f044",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -593,7 +609,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5"
+          "tip": "327cacab746efd22e7607aa90146c1c648926a02ef22201762bf02c5bc5f7be5",
+          "tx_root": "fb4c9f61277ca9a29bf4998c52b455034f1ab44efd7784b6aceff62632b8d1e9"
         },
         {
           "op": "produce",
@@ -615,7 +632,8 @@
             "bob": 0,
             "alice": 0
           },
-          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40"
+          "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40",
+          "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }
       ]
     },
@@ -983,6 +1001,270 @@
             "alice": 0
           },
           "tip": "35a67111cf1d761a6a316ae9cf7a92e8fe25d2e2e6462354bcd8263e5b37da40"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "consensus": "poa",
+      "name": "verify rejects shape faults",
+      "options": {
+        "authorities": [
+          "alice"
+        ]
+      },
+      "reward": 1,
+      "steps": [
+        {
+          "op": "parse_reject",
+          "accepted": false,
+          "message_json": "{\"amount\":0,\"fee\":2,\"nonce\":0,\"recipient\":\"bob\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "parse_reject",
+          "accepted": false,
+          "message_json": "{\"amount\":10,\"fee\":2,\"nonce\":0,\"recipient\":\"bob\",\"sender\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"signature\":\"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "parse_reject",
+          "accepted": false,
+          "message_json": "{\"amount\":10,\"fee\":2,\"nonce\":0,\"recipient\":\"\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "parse_reject",
+          "accepted": false,
+          "message_json": "{\"amount\":10,\"fee\":2,\"nonce\":0,\"recipient\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "parse_reject",
+          "accepted": false,
+          "message_json": "{\"amount\":9007199254740991,\"fee\":1,\"nonce\":0,\"recipient\":\"bob\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"339c7325048f2f7f03833cdfbff69a3ca9358633983b9765c1a7db3d12fb3de7472afef22c2175363bc1f4fe17b6cb181328b4784aff26711620291b2498942e\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "parse_reject",
+          "accepted": true,
+          "message_json": "{\"amount\":10,\"fee\":2,\"nonce\":0,\"recipient\":\"bob\",\"sender\":\"f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9\",\"signature\":\"2bf3a7e7f6db6c99c633f6c2308aa89cbb4c7aee9c0fb4b630ee8fe8b7742ebfdc6eb520b2b2770c7c77d28497c2abe7245e0abc0bc86643e2f84f818a31d3f5\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        }
+      ]
+    },
+    {
+      "consensus": "poa",
+      "name": "extra keys share id",
+      "options": {
+        "authorities": [
+          "alice"
+        ]
+      },
+      "reward": 1,
+      "steps": [
+        {
+          "op": "submit",
+          "accepted": true,
+          "message_json": "{\"amount\":10,\"fee\":2,\"nonce\":0,\"recipient\":\"bob\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"339c7325048f2f7f03833cdfbff69a3ca9358633983b9765c1a7db3d12fb3de7472afef22c2175363bc1f4fe17b6cb181328b4784aff26711620291b2498942e\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "submit_defect",
+          "accepted": true,
+          "message_json": "{\"amount\":10,\"fee\":2,\"nonce\":0,\"note\":\"ignored\",\"recipient\":\"bob\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"339c7325048f2f7f03833cdfbff69a3ca9358633983b9765c1a7db3d12fb3de7472afef22c2175363bc1f4fe17b6cb181328b4784aff26711620291b2498942e\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        }
+      ]
+    },
+    {
+      "consensus": "poa",
+      "name": "fee tie-break and exact balance",
+      "options": {
+        "authorities": [
+          "alice"
+        ]
+      },
+      "reward": 1,
+      "steps": [
+        {
+          "op": "submit",
+          "accepted": true,
+          "message_json": "{\"amount\":1,\"fee\":5,\"nonce\":1,\"recipient\":\"bob\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"dcf17846974cbe547bf3d5cebcf5b8a10afd4f22f53bcc43dc22ea6e3d9f8b0b6ce23d7e3ba68b5adb03a06b2960d45d70a75f8817d97321cb7c32a9574806e7\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "submit",
+          "accepted": true,
+          "message_json": "{\"amount\":1,\"fee\":5,\"nonce\":0,\"recipient\":\"bob\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"7b4ed474e673de1f82a49ba2b65fbaf68ea88338e851bad672af17d74bfc9ee3e649b4dca0733fe1f11ca69801f1e7b9a2a239c5050bef75a6e619f2491bb4de\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "submit",
+          "accepted": true,
+          "message_json": "{\"amount\":10,\"fee\":2,\"nonce\":0,\"recipient\":\"bob\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"339c7325048f2f7f03833cdfbff69a3ca9358633983b9765c1a7db3d12fb3de7472afef22c2175363bc1f4fe17b6cb181328b4784aff26711620291b2498942e\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
+        },
+        {
+          "op": "produce",
+          "accepted": true,
+          "producer": "alice",
+          "time": 1,
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 988,
+            "bob": 52,
+            "alice": 12
+          },
+          "canonical": [
+            "7bfa970e492042b932207e5e211ac2fa5eb64b98cb9a5b34e15e12bb2d8d7e80"
+          ],
+          "height": 1,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 2,
+            "bob": 0,
+            "alice": 0
+          },
+          "tip": "7bfa970e492042b932207e5e211ac2fa5eb64b98cb9a5b34e15e12bb2d8d7e80",
+          "tx_root": "3c36f0c4fc9384a7fd7fe3c2c79b3b3d6dd6d2c1aa758b03f212156e54431f2d"
+        }
+      ]
+    },
+    {
+      "consensus": "poa",
+      "name": "mempool rejects re-verification failures",
+      "options": {
+        "authorities": [
+          "alice"
+        ]
+      },
+      "reward": 1,
+      "steps": [
+        {
+          "op": "submit_defect",
+          "accepted": false,
+          "message_json": "{\"amount\":10,\"fee\":2,\"nonce\":0,\"recipient\":\"bob\",\"sender\":\"2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645\",\"signature\":\"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"}",
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [],
+          "height": 0,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": ""
         }
       ]
     }

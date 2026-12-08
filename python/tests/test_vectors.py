@@ -1402,6 +1402,43 @@ def test_channel_hybrid_transcript():
 # --- Level 2 transfer chain -------------------------------------------------
 
 
+def _chain_transfer_replay_step(chain, step, where):
+    from chaincraft.chain import verify_transfer
+
+    op = step["op"]
+    if op == "submit":
+        message = parse_json(step["message_json"])
+        accepted = chain.submit(message)
+        assert accepted is step["accepted"], where
+    elif op == "submit_defect":
+        message = parse_json(step["message_json"])
+        accepted = chain.submit(message)
+        assert accepted is step["accepted"], where
+    elif op == "parse_reject":
+        message = parse_json(step["message_json"])
+        ok = verify_transfer(message)
+        assert ok is step["accepted"], where
+    elif op == "produce":
+        block = chain.produce(step["time"], step["producer"])
+        accepted = block is not None
+        assert accepted is step["accepted"], where
+        if "tx_root" in step:
+            assert block is not None, where
+            assert block["header"]["tx_root"] == step["tx_root"], where
+    elif op == "accept_block":
+        block = parse_json(step["block_json"])
+        accepted = chain.accept_block(block)
+        assert accepted is step["accepted"], where
+    else:
+        raise AssertionError(f"unknown op {op}")
+    st = chain.state()
+    assert st["balances"] == step["balances"], where
+    assert st["nonces"] == step["nonces"], where
+    assert st["canonical"] == step["canonical"], where
+    assert st["height"] == step["height"], where
+    assert st["tip"] == step["tip"], where
+
+
 @cases("chain-transfer.json", "replay")
 def test_chain_transfer_replay(case):
     from chaincraft.chain import TransferChain
@@ -1411,28 +1448,63 @@ def test_chain_transfer_replay(case):
     driver = make_driver(case["consensus"], **case.get("options", {}))
     chain = TransferChain(genesis, reward=case["reward"], driver=driver)
     for index, step in enumerate(case["steps"]):
+        _chain_transfer_replay_step(chain, step, f"{case['name']} step {index}")
+
+
+@cases("chain-transfer.json", "cases")
+def test_chain_transfer_cases(case):
+    from chaincraft.chain import TransferChain
+    from chaincraft.chain_driver import make_driver
+
+    genesis = load("chain-transfer.json")["genesis"]
+    driver = make_driver(case["consensus"], **case.get("options", {}))
+    chain = TransferChain(genesis, reward=case["reward"], driver=driver)
+    for index, step in enumerate(case["steps"]):
+        _chain_transfer_replay_step(chain, step, f"{case['name']} step {index}")
+
+
+@cases("protocol-chat.json", "replay")
+def test_protocol_chat_replay(case):
+    from chaincraft.chat import ChatGroup
+
+    obj = ChatGroup()
+    for index, step in enumerate(case["steps"]):
+        message = parse_json(step["message_json"])
         where = f"{case['name']} step {index}"
-        op = step["op"]
-        if op == "submit":
-            message = parse_json(step["message_json"])
-            accepted = chain.submit(message)
-            assert accepted is step["accepted"], where
-        elif op == "produce":
-            block = chain.produce(step["time"], step["producer"])
-            accepted = block is not None
-            assert accepted is step["accepted"], where
-        elif op == "accept_block":
-            block = parse_json(step["block_json"])
-            accepted = chain.accept_block(block)
-            assert accepted is step["accepted"], where
-        else:
-            raise AssertionError(f"unknown op {op}")
-        st = chain.state()
-        assert st["balances"] == step["balances"], where
-        assert st["nonces"] == step["nonces"], where
-        assert st["canonical"] == step["canonical"], where
-        assert st["height"] == step["height"], where
-        assert st["tip"] == step["tip"], where
+        accepted = obj.is_valid(message)
+        assert accepted is step["accepted"], where
+        if accepted:
+            obj.receive(message)
+        assert obj.state() == {"groups": step["groups"]}, where
+
+
+@cases("protocol-pubsub.json", "replay")
+def test_protocol_pubsub_replay(case):
+    from chaincraft.topic import TopicGroup
+
+    obj = TopicGroup()
+    for index, step in enumerate(case["steps"]):
+        message = parse_json(step["message_json"])
+        where = f"{case['name']} step {index}"
+        accepted = obj.is_valid(message)
+        assert accepted is step["accepted"], where
+        if accepted:
+            obj.receive(message)
+        assert obj.state() == {"topics": step["topics"]}, where
+
+
+def test_protocol_pubsub_relay():
+    from chaincraft.topic import relay_targets
+
+    doc = load("protocol-pubsub.json")
+    for item in doc["relay"]:
+        got = relay_targets(
+            item["mode"],
+            item["topic"],
+            item["subscribers"],
+            item["peers"],
+        )
+        assert got == item["targets"], item["name"]
 
 
 def test_node_preset_replay():

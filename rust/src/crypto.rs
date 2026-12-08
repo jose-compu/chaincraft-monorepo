@@ -45,6 +45,18 @@ pub struct SignResult {
     pub public_key: Vec<u8>,
 }
 
+/// True when `public_key` is a valid BIP-340 x-only point.
+pub fn valid_schnorr_pubkey(public_key: &[u8]) -> bool {
+    if public_key.len() != 32 {
+        return false;
+    }
+    public_key
+        .try_into()
+        .ok()
+        .and_then(|bytes: &[u8; 32]| SchnorrVerifyingKey::from_bytes(bytes).ok())
+        .is_some()
+}
+
 /// Verify a signature over the 32-byte message. False on any malformed input.
 pub fn verify(alg: &str, message32: &[u8], signature: &[u8], public_key: &[u8]) -> bool {
     if message32.len() != 32 || signature.len() != 64 || public_key.len() != 32 {

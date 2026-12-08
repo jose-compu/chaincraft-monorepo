@@ -9,11 +9,13 @@ import {
   compareCodePoints,
   hexToBytes,
 } from './canonical.ts';
-import { SCHNORR, sign, verify } from './crypto.ts';
+import { SCHNORR, sign, validSchnorrPubkey, verify } from './crypto.ts';
 import { merkleDigest } from './object.ts';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const SIG128 = /^[0-9a-f]{128}$/;
+const BODY_KEYS = ['amount', 'fee', 'nonce', 'recipient', 'sender'] as const;
+const MAX_RECIPIENT_SCALARS = 1024;
 
 function isInt(value: JsonValue | undefined): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value);
@@ -48,7 +50,9 @@ export function normalizeGenesis(genesis: Readonly<Record<string, number>>): Rec
 }
 
 export function transactionId(body: JsonValue): string {
-  return merkleDigest(body);
+  const parsed = parseBody(body);
+  if (parsed === undefined) throw new Error('invalid transfer body');
+  return merkleDigest(parsed);
 }
 
 export function transferSigningBytes(body: JsonValue): Uint8Array {
@@ -58,17 +62,40 @@ export function transferSigningBytes(body: JsonValue): Uint8Array {
 function parseBody(body: JsonValue): Record<string, JsonValue> | undefined {
   const obj = asRecord(body);
   if (obj === undefined) return undefined;
+  for (const key of BODY_KEYS) {
+    if (!(key in obj)) return undefined;
+  }
   const amount = obj['amount'];
   const fee = obj['fee'];
   const nonce = obj['nonce'];
   const recipient = obj['recipient'];
   const sender = obj['sender'];
-  if (!isInt(amount) || amount < 1) return undefined;
-  if (!isInt(fee) || fee < 0) return undefined;
-  if (!isInt(nonce) || nonce < 0) return undefined;
-  if (typeof recipient !== 'string' || recipient.length === 0) return undefined;
+  if (!isInt(amount) || amount < 1 || amount > MAX_SAFE_INT) return undefined;
+  if (!isInt(fee) || fee < 0 || fee > MAX_SAFE_INT) return undefined;
+  if (!isInt(nonce) || nonce < 0 || nonce > MAX_SAFE_INT) return undefined;
+  if (amount + fee > MAX_SAFE_INT) return undefined;
+  if (typeof recipient !== 'string') return undefined;
+  const scalars = Array.from(recipient).length;
+  if (scalars < 1 || scalars > MAX_RECIPIENT_SCALARS) return undefined;
   if (typeof sender !== 'string' || !HEX64.test(sender)) return undefined;
+  try {
+    if (!validSchnorrPubkey(hexToBytes(sender))) return undefined;
+  } catch {
+    return undefined;
+  }
   return { amount, fee, nonce, recipient, sender };
+}
+
+function txBody(tx: JsonValue): Record<string, JsonValue> {
+  const obj = asRecord(tx);
+  if (obj === undefined) throw new Error('invalid transfer');
+  const body: Record<string, JsonValue> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (key !== 'signature') body[key] = value;
+  }
+  const parsed = parseBody(body);
+  if (parsed === undefined) throw new Error('invalid transfer');
+  return parsed;
 }
 
 export function verifyTransfer(tx: JsonValue): boolean {
@@ -119,14 +146,6 @@ export function blockId(header: JsonValue): string {
   return merkleDigest(header);
 }
 
-function txBody(tx: Record<string, JsonValue>): Record<string, JsonValue> {
-  const out: Record<string, JsonValue> = {};
-  for (const [key, value] of Object.entries(tx)) {
-    if (key !== 'signature') out[key] = value;
-  }
-  return out;
-}
-
 function sortedNumericMap(values: Record<string, number>): Record<string, JsonValue> {
   const out: Record<string, JsonValue> = {};
   for (const key of Object.keys(values).sort(compareCodePoints)) {
@@ -143,8 +162,7 @@ function applyTx(
   nonces: Record<string, number>,
 ): boolean {
   if (!verifyTransfer(tx)) return false;
-  const body = asRecord(txBody(tx as Record<string, JsonValue>));
-  if (body === undefined) return false;
+  const body = txBody(tx);
   const sender = body['sender'];
   const recipient = body['recipient'];
   const amount = body['amount'];

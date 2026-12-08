@@ -1,6 +1,6 @@
 # crypto.vrf
 
-**Release:** 1.12.2
+**Release:** 1.13.0
 
 Deterministic uniqueness VRF built on `crypto.ecdsa`.
 

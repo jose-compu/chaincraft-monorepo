@@ -634,6 +634,26 @@ features:
       rust:       { state: implemented, since: "2026-11-26" }
       typescript: { state: implemented, since: "2026-11-26" }
 
+  - id: protocol.chat
+    level: 2
+    spec: SPEC/features/protocol-chat.md
+    summary: Mesh chat groups with join, leave, and sequenced posts
+    vectors: conformance/vectors/protocol-chat.json
+    status:
+      python:     { state: implemented, since: "2026-12-09" }
+      rust:       { state: implemented, since: "2026-12-09" }
+      typescript: { state: implemented, since: "2026-12-09" }
+
+  - id: protocol.pubsub
+    level: 2
+    spec: SPEC/features/protocol-pubsub.md
+    summary: Topic subscribe state and flood or scoped relay targets
+    vectors: conformance/vectors/protocol-pubsub.json
+    status:
+      python:     { state: implemented, since: "2026-12-09" }
+      rust:       { state: implemented, since: "2026-12-09" }
+      typescript: { state: implemented, since: "2026-12-09" }
+
   - id: node.preset
     level: 2
     spec: SPEC/features/node-preset.md

@@ -1,0 +1,119 @@
+{
+  "feature": "protocol.pubsub",
+  "spec": "SPEC/features/protocol-pubsub.md",
+  "description": "Topic pub/sub with relay targeting.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "replay": [
+    {
+      "name": "subscribe and publish",
+      "steps": [
+        {
+          "message_json": "{\"app\":\"topic\",\"op\":\"subscribe\",\"peer\":\"alice\",\"topic\":\"news\"}",
+          "accepted": true,
+          "topics": [
+            {
+              "name": "news",
+              "subscribers": [
+                "alice"
+              ],
+              "posts": []
+            }
+          ]
+        },
+        {
+          "message_json": "{\"app\":\"topic\",\"op\":\"publish\",\"peer\":\"alice\",\"seq\":0,\"text\":\"hello\",\"topic\":\"news\"}",
+          "accepted": true,
+          "topics": [
+            {
+              "name": "news",
+              "subscribers": [
+                "alice"
+              ],
+              "posts": [
+                {
+                  "peer": "alice",
+                  "seq": 0,
+                  "text": "hello"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "outsider cannot publish",
+      "steps": [
+        {
+          "message_json": "{\"app\":\"topic\",\"op\":\"subscribe\",\"peer\":\"alice\",\"topic\":\"news\"}",
+          "accepted": true,
+          "topics": [
+            {
+              "name": "news",
+              "subscribers": [
+                "alice"
+              ],
+              "posts": []
+            }
+          ]
+        },
+        {
+          "message_json": "{\"app\":\"topic\",\"op\":\"publish\",\"peer\":\"bob\",\"seq\":0,\"text\":\"hi\",\"topic\":\"news\"}",
+          "accepted": false,
+          "topics": [
+            {
+              "name": "news",
+              "subscribers": [
+                "alice"
+              ],
+              "posts": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "relay": [
+    {
+      "name": "flood all peers",
+      "mode": "flood",
+      "topic": "news",
+      "subscribers": {
+        "news": [
+          "alice"
+        ]
+      },
+      "peers": [
+        "bob",
+        "alice",
+        "carol"
+      ],
+      "targets": [
+        "alice",
+        "bob",
+        "carol"
+      ]
+    },
+    {
+      "name": "scoped subscribers only",
+      "mode": "scoped",
+      "topic": "news",
+      "subscribers": {
+        "news": [
+          "alice",
+          "carol"
+        ]
+      },
+      "peers": [
+        "bob",
+        "alice",
+        "carol"
+      ],
+      "targets": [
+        "alice",
+        "carol"
+      ]
+    }
+  ]
+}

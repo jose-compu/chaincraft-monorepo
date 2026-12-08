@@ -30,6 +30,9 @@ import {
   BalanceLedger,
   CrdtKv,
   PubSub,
+  ChatGroup,
+  TopicGroup,
+  relayTargets,
   Stream,
   UtxoLedger,
   Mempool,
@@ -77,6 +80,7 @@ import {
   vrf,
   winsReplacement,
   TransferChain,
+  verifyTransfer,
   makeDriver,
   presetStart,
 } from '../src/index.ts';
@@ -893,36 +897,101 @@ function assertChainState(where: string, got: JsonValue, step: Case): void {
   assert.equal(state['tip'], step['tip'], `${where} tip`);
 }
 
+function runChainTransferCase(
+  genesis: Record<string, number>,
+  case_: Case,
+  verifyTransfer: (tx: JsonValue) => boolean,
+): void {
+  const name = String(case_['name']);
+  const driver = makeDriver(String(case_['consensus']), case_['options'] as JsonValue);
+  const chain = new TransferChain(genesis, case_['reward'] as number, driver);
+  for (const [index, step] of (case_['steps'] as Case[]).entries()) {
+    const where = `${name} step ${index}`;
+    const op = step['op'];
+    if (op === 'submit' || op === 'submit_defect') {
+      const message = parseJson(String(step['message_json']));
+      const accepted = chain.submit(message);
+      assert.equal(accepted, step['accepted'], where);
+      assertChainState(where, chain.state(), step);
+    } else if (op === 'parse_reject') {
+      const message = parseJson(String(step['message_json']));
+      const ok = verifyTransfer(message);
+      assert.equal(ok, step['accepted'], where);
+      assertChainState(where, chain.state(), step);
+    } else if (op === 'produce') {
+      const block = chain.produce(step['time'] as number, String(step['producer']));
+      const accepted = block !== undefined;
+      assert.equal(accepted, step['accepted'], where);
+      if (step['tx_root'] !== undefined) {
+        assert.ok(block !== undefined && typeof block === 'object' && block !== null, where);
+        const hdr = (block as Record<string, JsonValue>)['header'] as Record<string, JsonValue>;
+        assert.equal(hdr['tx_root'], step['tx_root'], where);
+      }
+      assertChainState(where, chain.state(), step);
+    } else if (op === 'accept_block') {
+      const block = parseJson(String(step['block_json']));
+      const accepted = chain.acceptBlock(block);
+      assert.equal(accepted, step['accepted'], where);
+      assertChainState(where, chain.state(), step);
+    } else {
+      assert.fail(`${where} unknown op ${String(op)}`);
+    }
+  }
+}
+
 test('chain-transfer.json replay', () => {
   const doc = load('chain-transfer.json');
   const genesis = jsonI64Map(doc['genesis']);
   for (const case_ of doc['replay'] as Case[]) {
-    const name = String(case_['name']);
-    const driver = makeDriver(String(case_['consensus']), case_['options'] as JsonValue);
-    const chain = new TransferChain(genesis, case_['reward'] as number, driver);
-    for (const [index, step] of (case_['steps'] as Case[]).entries()) {
-      const where = `${name} step ${index}`;
-      if (step['op'] === 'submit') {
-        const message = parseJson(String(step['message_json']));
-        const accepted = chain.submit(message);
-        assert.equal(accepted, step['accepted'], where);
-        assertChainState(where, chain.state(), step);
-      } else if (step['op'] === 'produce') {
-        const block = chain.produce(step['time'] as number, String(step['producer']));
-        const accepted = block !== undefined;
-        assert.equal(accepted, step['accepted'], where);
-        assertChainState(where, chain.state(), step);
-      } else if (step['op'] === 'accept_block') {
-        const block = parseJson(String(step['block_json']));
-        const accepted = chain.acceptBlock(block);
-        assert.equal(accepted, step['accepted'], where);
-        assertChainState(where, chain.state(), step);
-      } else {
-        assert.fail(`${where} unknown op ${String(step['op'])}`);
-      }
-    }
+    runChainTransferCase(genesis, case_, verifyTransfer);
   }
 });
+
+test('chain-transfer.json cases', () => {
+  const doc = load('chain-transfer.json');
+  const genesis = jsonI64Map(doc['genesis']);
+  for (const case_ of (doc['cases'] as Case[] | undefined) ?? []) {
+    runChainTransferCase(genesis, case_, verifyTransfer);
+  }
+});
+
+eachCase('protocol-chat.json', 'replay', (c) => {
+  const obj = new ChatGroup();
+  for (const [index, step] of (c['steps'] as Case[]).entries()) {
+    const message = parseJson(String(step['message_json']));
+    const where = `${String(c['name'])} step ${index}`;
+    const accepted = obj.isValid(message);
+    assert.equal(accepted, step['accepted'], where);
+    if (accepted) obj.receive(message);
+    assert.deepEqual(obj.state(), { groups: step['groups'] }, where);
+  }
+});
+
+eachCase('protocol-pubsub.json', 'replay', (c) => {
+  const obj = new TopicGroup();
+  for (const [index, step] of (c['steps'] as Case[]).entries()) {
+    const message = parseJson(String(step['message_json']));
+    const where = `${String(c['name'])} step ${index}`;
+    const accepted = obj.isValid(message);
+    assert.equal(accepted, step['accepted'], where);
+    if (accepted) obj.receive(message);
+    assert.deepEqual(obj.state(), { topics: step['topics'] }, where);
+  }
+});
+
+test('protocol-pubsub.json relay', () => {
+  const doc = load('protocol-pubsub.json');
+  for (const item of doc['relay'] as Case[]) {
+    const got = relayTargets(
+      String(item['mode']),
+      String(item['topic']),
+      item['subscribers'] as Record<string, string[]>,
+      item['peers'] as string[],
+    );
+    assert.deepEqual(got, item['targets'], String(item['name']));
+  }
+});
+
 
 test('node-preset.json', async () => {
   const doc = load('node-preset.json');
@@ -1390,6 +1459,8 @@ test('every vector file declares its feature', () => {
     'app-pubsub.json',
     'app-stream.json',
     'protocol-crdt-kv.json',
+    'protocol-chat.json',
+    'protocol-pubsub.json',
     'chain-transfer.json',
     'node-preset.json',
   ];
