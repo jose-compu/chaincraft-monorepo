@@ -1775,43 +1775,156 @@ fn as_core_json(value: &Value) -> JsonValue {
     parse_json(&value.to_string()).unwrap()
 }
 
+fn chain_transfer_run_case(chain: &mut TransferChain, case: &serde_json::Value) {
+    let name = case["name"].as_str().unwrap();
+    for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
+        let where_ = format!("{name} step {index}");
+        match step["op"].as_str().unwrap() {
+            "submit" | "submit_defect" => {
+                let message = parse_json(step["message_json"].as_str().unwrap()).unwrap();
+                let accepted = chain.submit(&message);
+                assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
+                assert_chain_state(&where_, &chain.state(), step);
+            }
+            "parse_reject" => {
+                let message = parse_json(step["message_json"].as_str().unwrap()).unwrap();
+                let ok = chaincraft::chain::verify_transfer(&message);
+                assert_eq!(ok, step["accepted"].as_bool().unwrap(), "{where_}");
+                assert_chain_state(&where_, &chain.state(), step);
+            }
+            "produce" => {
+                let time = step["time"].as_i64().unwrap();
+                let producer = step["producer"].as_str().unwrap();
+                let block = chain.produce(time, producer).expect("produce");
+                let accepted = block.is_some();
+                assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
+                if step.get("tx_root").is_some() {
+                    let block = block.unwrap();
+                    let hdr = block.as_object().unwrap().get("header").unwrap();
+                    let got = hdr.as_object().unwrap().get("tx_root").unwrap().as_str().unwrap();
+                    let want = step.get("tx_root").unwrap().as_str().unwrap();
+                    assert_eq!(got, want, "{where_}");
+                }
+                assert_chain_state(&where_, &chain.state(), step);
+            }
+            "accept_block" => {
+                let block = parse_json(step["block_json"].as_str().unwrap()).unwrap();
+                let accepted = chain.accept_block(&block);
+                assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
+                assert_chain_state(&where_, &chain.state(), step);
+            }
+            other => panic!("{where_} unknown op {other}"),
+        }
+    }
+}
+
 #[test]
 fn chain_transfer_replay() {
     let doc = load("chain-transfer.json");
     let genesis = json_i64_map(&doc["genesis"]);
     for case in doc["replay"].as_array().unwrap() {
-        let name = case["name"].as_str().unwrap();
         let consensus = case["consensus"].as_str().unwrap();
         let reward = case["reward"].as_i64().unwrap();
         let options = as_core_json(&case["options"]);
         let driver = make_driver(consensus, &options).expect("driver");
         let mut chain = TransferChain::new(genesis.clone(), reward, Some(driver)).expect("chain");
+        chain_transfer_run_case(&mut chain, case);
+    }
+}
+
+#[test]
+fn chain_transfer_cases() {
+    let doc = load("chain-transfer.json");
+    let genesis = json_i64_map(&doc["genesis"]);
+    for case in doc["cases"].as_array().unwrap_or(&vec![]) {
+        let consensus = case["consensus"].as_str().unwrap();
+        let reward = case["reward"].as_i64().unwrap();
+        let options = as_core_json(&case["options"]);
+        let driver = make_driver(consensus, &options).expect("driver");
+        let mut chain = TransferChain::new(genesis.clone(), reward, Some(driver)).expect("chain");
+        chain_transfer_run_case(&mut chain, case);
+    }
+}
+
+#[test]
+fn protocol_chat_replay() {
+    use chaincraft::chat::ChatGroup;
+
+    let doc = load("protocol-chat.json");
+    for case in doc["replay"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let mut obj = ChatGroup::new();
         for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
             let where_ = format!("{name} step {index}");
-            match step["op"].as_str().unwrap() {
-                "submit" => {
-                    let message = parse_json(step["message_json"].as_str().unwrap()).unwrap();
-                    let accepted = chain.submit(&message);
-                    assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
-                    assert_chain_state(&where_, &chain.state(), step);
-                }
-                "produce" => {
-                    let time = step["time"].as_i64().unwrap();
-                    let producer = step["producer"].as_str().unwrap();
-                    let block = chain.produce(time, producer).expect("produce");
-                    let accepted = block.is_some();
-                    assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
-                    assert_chain_state(&where_, &chain.state(), step);
-                }
-                "accept_block" => {
-                    let block = parse_json(step["block_json"].as_str().unwrap()).unwrap();
-                    let accepted = chain.accept_block(&block);
-                    assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
-                    assert_chain_state(&where_, &chain.state(), step);
-                }
-                other => panic!("{where_} unknown op {other}"),
+            let message = parse_json(step["message_json"].as_str().unwrap()).unwrap();
+            let accepted = obj.is_valid(&message);
+            assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
+            if accepted {
+                assert!(obj.add_message(&message, None).is_none(), "{where_}");
             }
+            let expected =
+                JsonValue::object([("groups".into(), to_json_value(&step["groups"]).unwrap())]);
+            assert_eq!(obj.state_value(), expected, "{where_}");
         }
+    }
+}
+
+#[test]
+fn protocol_pubsub_replay() {
+    use chaincraft::topic::TopicGroup;
+
+    let doc = load("protocol-pubsub.json");
+    for case in doc["replay"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let mut obj = TopicGroup::new();
+        for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
+            let where_ = format!("{name} step {index}");
+            let message = parse_json(step["message_json"].as_str().unwrap()).unwrap();
+            let accepted = obj.is_valid(&message);
+            assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
+            if accepted {
+                assert!(obj.add_message(&message, None).is_none(), "{where_}");
+            }
+            let expected =
+                JsonValue::object([("topics".into(), to_json_value(&step["topics"]).unwrap())]);
+            assert_eq!(obj.state_value(), expected, "{where_}");
+        }
+    }
+}
+
+#[test]
+fn protocol_pubsub_relay() {
+    use chaincraft::topic::relay_targets;
+
+    let doc = load("protocol-pubsub.json");
+    for item in doc["relay"].as_array().unwrap() {
+        let name = item["name"].as_str().unwrap();
+        let mode = item["mode"].as_str().unwrap();
+        let topic = item["topic"].as_str().unwrap();
+        let mut subscribers = std::collections::BTreeMap::new();
+        for (key, value) in item["subscribers"].as_object().unwrap() {
+            let list: Vec<String> = value
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect();
+            subscribers.insert(key.to_owned(), list);
+        }
+        let peers: Vec<String> = item["peers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect();
+        let got = relay_targets(mode, topic, &subscribers, &peers);
+        let want: Vec<String> = item["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect();
+        assert_eq!(got, want, "{name}");
     }
 }
 
@@ -2901,6 +3014,8 @@ fn vector_files_declare_feature() {
         "app-pubsub.json",
         "app-stream.json",
         "protocol-crdt-kv.json",
+        "protocol-chat.json",
+        "protocol-pubsub.json",
         "chain-transfer.json",
         "node-preset.json",
     ] {

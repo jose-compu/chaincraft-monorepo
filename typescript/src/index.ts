@@ -103,6 +103,25 @@ export { BalanceLedger, DEFAULT_ALLOCATIONS as BALANCE_DEFAULT_ALLOCATIONS } fro
 export { CrdtKv, MAX_KEYS as CRDT_MAX_KEYS, MAX_VALUE as CRDT_MAX_VALUE } from './crdt.ts';
 export { PubSub, MAX_MEMBERS, MAX_POSTS, MAX_ROOMS, MAX_TEXT } from './pubsub.ts';
 export {
+  ChatGroup,
+  MAX_GROUPS as CHAT_MAX_GROUPS,
+  MAX_MEMBERS as CHAT_MAX_MEMBERS,
+  MAX_POSTS as CHAT_MAX_POSTS,
+  MAX_TEXT as CHAT_MAX_TEXT,
+  WIRE_TYPE as CHAT_WIRE_TYPE,
+  type ChatGroupState,
+} from './chat.ts';
+export {
+  TopicGroup,
+  relayTargets,
+  MAX_TOPICS,
+  MAX_SUBSCRIBERS,
+  MAX_POSTS as TOPIC_MAX_POSTS,
+  MAX_TEXT as TOPIC_MAX_TEXT,
+  WIRE_TYPE as TOPIC_WIRE_TYPE,
+  type TopicGroupState,
+} from './topic.ts';
+export {
   Stream,
   MAX_BATCH,
   MAX_BROKERS,

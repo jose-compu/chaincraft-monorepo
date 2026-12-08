@@ -38,7 +38,8 @@ pub fn normalize_genesis(genesis: &BTreeMap<String, i64>) -> Result<BTreeMap<Str
 }
 
 pub fn transaction_id(body: &JsonValue) -> Result<String, String> {
-    merkle_digest(body).map_err(|e| e.to_string())
+    let parsed = parse_body(body).ok_or_else(|| "invalid transfer body".to_string())?;
+    merkle_digest(&JsonValue::Object(parsed)).map_err(|e| e.to_string())
 }
 
 pub fn transfer_signing_bytes(body: &JsonValue) -> Result<Vec<u8>, String> {
@@ -46,14 +47,30 @@ pub fn transfer_signing_bytes(body: &JsonValue) -> Result<Vec<u8>, String> {
     Ok(Sha256::digest(&bytes).to_vec())
 }
 
+const BODY_KEYS: [&str; 5] = ["amount", "fee", "nonce", "recipient", "sender"];
+const MAX_RECIPIENT_SCALARS: usize = 1024;
+
 fn parse_body(body: &JsonValue) -> Option<BTreeMap<String, JsonValue>> {
     let obj = body.as_object()?;
+    for key in BODY_KEYS {
+        obj.get(key)?;
+    }
     let amount = is_int(obj.get("amount")?)?;
     let fee = is_int(obj.get("fee")?)?;
     let nonce = is_int(obj.get("nonce")?)?;
     let recipient = obj.get("recipient")?.as_str()?;
     let sender = obj.get("sender")?.as_str()?;
-    if amount < 1 || fee < 0 || nonce < 0 || recipient.is_empty() || !is_hex64(sender) {
+    if !(1..=MAX_SAFE_INT).contains(&amount)
+        || !(0..=MAX_SAFE_INT).contains(&fee)
+        || !(0..=MAX_SAFE_INT).contains(&nonce)
+        || amount + fee > MAX_SAFE_INT
+        || !(1..=MAX_RECIPIENT_SCALARS).contains(&recipient.chars().count())
+        || !is_hex64(sender)
+    {
+        return None;
+    }
+    let pk_bytes = hex::decode(sender).ok()?;
+    if !crypto::valid_schnorr_pubkey(&pk_bytes) {
         return None;
     }
     let mut out = BTreeMap::new();
@@ -145,14 +162,7 @@ impl ChainMempool {
         if !verify_transfer(&tx) {
             return false;
         }
-        let obj = tx.as_object().expect("valid tx");
-        let mut body_pairs = BTreeMap::new();
-        for (key, value) in obj {
-            if key != "signature" {
-                body_pairs.insert(key.clone(), value.clone());
-            }
-        }
-        let body = JsonValue::Object(body_pairs);
+        let body = tx_body(&tx);
         let tid = transaction_id(&body).expect("valid");
         self.txs.insert(tid, tx);
         true
@@ -235,14 +245,15 @@ fn field<'a>(value: &'a JsonValue, key: &str) -> Option<&'a JsonValue> {
 }
 
 fn tx_body(tx: &JsonValue) -> JsonValue {
-    let obj = tx.as_object().unwrap();
+    let obj = tx.as_object().expect("valid tx");
     let mut body_pairs = BTreeMap::new();
     for (key, value) in obj {
         if key != "signature" {
             body_pairs.insert(key.clone(), value.clone());
         }
     }
-    JsonValue::Object(body_pairs)
+    let parsed = parse_body(&JsonValue::Object(body_pairs)).expect("valid tx");
+    JsonValue::Object(parsed)
 }
 
 pub trait ChainDriver: Send {

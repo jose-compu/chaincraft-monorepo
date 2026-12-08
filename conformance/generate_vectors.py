@@ -67,6 +67,14 @@ from chaincraft.crdt import MAX_KEYS, CrdtKv  # noqa: E402
 from chaincraft.fees import charge, estimate, next_base_fee, select  # noqa: E402
 from chaincraft.ledger_balance import BalanceLedger  # noqa: E402
 from chaincraft.pubsub import MAX_MEMBERS, MAX_POSTS, MAX_ROOMS, MAX_TEXT, PubSub  # noqa: E402
+from chaincraft.chat import (  # noqa: E402
+    MAX_GROUPS,
+    MAX_MEMBERS as CHAT_MAX_MEMBERS,
+    MAX_POSTS as CHAT_MAX_POSTS,
+    MAX_TEXT as CHAT_MAX_TEXT,
+    ChatGroup,
+)
+from chaincraft.topic import TopicGroup, relay_targets  # noqa: E402
 from chaincraft.stream import (  # noqa: E402
     MAX_BATCH,
     MAX_BROKERS,
@@ -4646,15 +4654,16 @@ def _chain_transfer_replay_case(
     for height in (1, 2):
         producer = _chain_transfer_producer(consensus, driver, height)
         block = chain.produce(height, producer)
-        steps.append(
-            {
-                "op": "produce",
-                "accepted": block is not None,
-                "producer": producer,
-                "time": height,
-                **_chain_transfer_step_state(chain),
-            }
-        )
+        step: Dict[str, Any] = {
+            "op": "produce",
+            "accepted": block is not None,
+            "producer": producer,
+            "time": height,
+            **_chain_transfer_step_state(chain),
+        }
+        if block is not None:
+            step["tx_root"] = block["header"]["tx_root"]
+        steps.append(step)
     return {
         "consensus": consensus,
         "name": name,
@@ -4693,16 +4702,18 @@ def _chain_transfer_rejection_replay(
                 }
             )
         elif op == "produce":
-            accepted = chain.produce(extra["time"], extra["producer"]) is not None
-            steps.append(
-                {
-                    "op": "produce",
-                    "accepted": accepted,
-                    "producer": extra["producer"],
-                    "time": extra["time"],
-                    **_chain_transfer_step_state(chain),
-                }
-            )
+            block = chain.produce(extra["time"], extra["producer"])
+            accepted = block is not None
+            step = {
+                "op": "produce",
+                "accepted": accepted,
+                "producer": extra["producer"],
+                "time": extra["time"],
+                **_chain_transfer_step_state(chain),
+            }
+            if block is not None:
+                step["tx_root"] = block["header"]["tx_root"]
+            steps.append(step)
         elif op == "accept_block":
             accepted = chain.accept_block(parse_json(payload))
             steps.append(
@@ -4833,6 +4844,293 @@ def _chain_transfer_pow_reorg(genesis: Dict[str, int], message_json: str) -> Dic
     }
 
 
+def _chain_transfer_case_step(
+    chain: Any, op: str, payload: Any, extra: Dict[str, Any]
+) -> Dict[str, Any]:
+    from chaincraft.chain import verify_transfer
+
+    if op == "parse_reject":
+        message = parse_json(payload)
+        ok = verify_transfer(message)
+        return {
+            "op": "parse_reject",
+            "accepted": ok,
+            "message_json": payload,
+            **_chain_transfer_step_state(chain),
+        }
+    if op == "submit_defect":
+        message = parse_json(payload)
+        accepted = chain.submit(message)
+        return {
+            "op": "submit_defect",
+            "accepted": accepted,
+            "message_json": payload,
+            **_chain_transfer_step_state(chain),
+        }
+    if op == "submit":
+        message = parse_json(payload)
+        accepted = chain.submit(message)
+        return {
+            "op": "submit",
+            "accepted": accepted,
+            "message_json": payload,
+            **_chain_transfer_step_state(chain),
+        }
+    if op == "produce":
+        block = chain.produce(extra["time"], extra["producer"])
+        accepted = block is not None
+        step = {
+            "op": "produce",
+            "accepted": accepted,
+            "producer": extra["producer"],
+            "time": extra["time"],
+            **_chain_transfer_step_state(chain),
+        }
+        if block is not None:
+            step["tx_root"] = block["header"]["tx_root"]
+        return step
+    raise ValueError(f"unknown op {op}")
+
+
+def _chain_transfer_cases(genesis: Dict[str, int], sender_pk: str) -> List[Dict[str, Any]]:
+    from chaincraft.chain import TransferChain, sign_transfer, transaction_id
+    from chaincraft.chain_driver import make_driver
+
+    opts = {"authorities": ["alice"]}
+    good = sign_transfer(
+        {
+            "amount": 10,
+            "fee": 2,
+            "nonce": 0,
+            "recipient": "bob",
+            "sender": sender_pk,
+        },
+        SECKEY_B,
+        AUX,
+    )
+    good_json = canonical_json(good)
+    extra_ignore = dict(good)
+    extra_ignore["note"] = "ignored"
+    zero_amount = dict(good)
+    zero_amount["amount"] = 0
+    zero_amount["signature"] = "0" * 128
+    overflow_fee = dict(good)
+    overflow_fee["amount"] = MAX_SAFE_INT
+    overflow_fee["fee"] = 1
+    overflow_fee["signature"] = good["signature"]
+    bad_sender = dict(good)
+    bad_sender["sender"] = "f" * 64
+    bad_sender["signature"] = "0" * 128
+    empty_recipient = dict(good)
+    empty_recipient["recipient"] = ""
+    empty_recipient["signature"] = "0" * 128
+    huge_recipient = dict(good)
+    huge_recipient["recipient"] = "r" * 1025
+    huge_recipient["signature"] = "0" * 128
+    wrong_key_sig = sign_transfer(
+        {
+            "amount": 10,
+            "fee": 2,
+            "nonce": 0,
+            "recipient": "bob",
+            "sender": crypto.public_key(crypto.SCHNORR, SECKEY).hex(),
+        },
+        SECKEY,
+        AUX,
+    )
+    fee_tie_a = sign_transfer(
+        {
+            "amount": 1,
+            "fee": 5,
+            "nonce": 0,
+            "recipient": "bob",
+            "sender": sender_pk,
+        },
+        SECKEY_B,
+        AUX,
+    )
+    fee_tie_b = sign_transfer(
+        {
+            "amount": 1,
+            "fee": 5,
+            "nonce": 1,
+            "recipient": "bob",
+            "sender": sender_pk,
+        },
+        SECKEY_B,
+        AUX,
+    )
+    id_a = transaction_id(
+        {k: fee_tie_a[k] for k in fee_tie_a if k != "signature"}
+    )
+    id_b = transaction_id(
+        {k: fee_tie_b[k] for k in fee_tie_b if k != "signature"}
+    )
+    assert id_a < id_b
+
+    def run_case(name: str, steps_spec: List[tuple]) -> Dict[str, Any]:
+        driver = make_driver("poa", **opts)
+        chain = TransferChain(genesis, reward=1, driver=driver)
+        steps = [
+            _chain_transfer_case_step(chain, op, payload, extra)
+            for op, payload, extra in steps_spec
+        ]
+        return {
+            "consensus": "poa",
+            "name": name,
+            "options": opts,
+            "reward": 1,
+            "steps": steps,
+        }
+
+    return [
+        run_case(
+            "verify rejects shape faults",
+            [
+                ("parse_reject", canonical_json(zero_amount), {}),
+                ("parse_reject", canonical_json(bad_sender), {}),
+                ("parse_reject", canonical_json(empty_recipient), {}),
+                ("parse_reject", canonical_json(huge_recipient), {}),
+                ("parse_reject", canonical_json(overflow_fee), {}),
+                ("parse_reject", canonical_json(wrong_key_sig), {}),
+            ],
+        ),
+        run_case(
+            "extra keys share id",
+            [
+                ("submit", good_json, {}),
+                ("submit_defect", canonical_json(extra_ignore), {}),
+            ],
+        ),
+        run_case(
+            "fee tie-break and exact balance",
+            [
+                ("submit", canonical_json(fee_tie_b), {}),
+                ("submit", canonical_json(fee_tie_a), {}),
+                ("submit", good_json, {}),
+                ("produce", "", {"time": 1, "producer": "alice"}),
+            ],
+        ),
+        run_case(
+            "mempool rejects re-verification failures",
+            [
+                (
+                    "submit_defect",
+                    canonical_json(dict(good, signature="0" * 128)),
+                    {},
+                ),
+            ],
+        ),
+    ]
+
+
+def protocol_chat_vectors() -> Dict[str, Any]:
+    def join(group: str, author: str) -> Dict[str, Any]:
+        return {"app": "chat", "author": author, "group": group, "op": "join"}
+
+    def leave(group: str, author: str) -> Dict[str, Any]:
+        return {"app": "chat", "author": author, "group": group, "op": "leave"}
+
+    def post(group: str, author: str, text: str, seq: int) -> Dict[str, Any]:
+        return {
+            "app": "chat",
+            "author": author,
+            "group": group,
+            "op": "post",
+            "seq": seq,
+            "text": text,
+        }
+
+    replay = [
+        _replay_object(
+            "join and post",
+            ChatGroup,
+            [join("general", "alice"), post("general", "alice", "hello", 0)],
+        ),
+        _replay_object(
+            "outsider cannot post",
+            ChatGroup,
+            [join("general", "alice"), post("general", "bob", "hi", 0)],
+        ),
+    ]
+    return {
+        **header(
+            "protocol.chat",
+            "SPEC/features/protocol-chat.md",
+            "Mesh chat groups with join, leave, and post.",
+        ),
+        "limits": {
+            "MAX_GROUPS": MAX_GROUPS,
+            "MAX_MEMBERS": CHAT_MAX_MEMBERS,
+            "MAX_POSTS": CHAT_MAX_POSTS,
+            "MAX_TEXT": CHAT_MAX_TEXT,
+        },
+        "replay": replay,
+    }
+
+
+def protocol_pubsub_vectors() -> Dict[str, Any]:
+    def sub(topic: str, peer: str) -> Dict[str, Any]:
+        return {"app": "topic", "op": "subscribe", "peer": peer, "topic": topic}
+
+    def pub(topic: str, peer: str, text: str, seq: int) -> Dict[str, Any]:
+        return {
+            "app": "topic",
+            "op": "publish",
+            "peer": peer,
+            "seq": seq,
+            "text": text,
+            "topic": topic,
+        }
+
+    replay = [
+        _replay_object(
+            "subscribe and publish",
+            TopicGroup,
+            [sub("news", "alice"), pub("news", "alice", "hello", 0)],
+        ),
+        _replay_object(
+            "outsider cannot publish",
+            TopicGroup,
+            [sub("news", "alice"), pub("news", "bob", "hi", 0)],
+        ),
+    ]
+    relay = [
+        {
+            "name": "flood all peers",
+            "mode": "flood",
+            "topic": "news",
+            "subscribers": {"news": ["alice"]},
+            "peers": ["bob", "alice", "carol"],
+            "targets": relay_targets(
+                "flood", "news", {"news": ["alice"]}, ["bob", "alice", "carol"]
+            ),
+        },
+        {
+            "name": "scoped subscribers only",
+            "mode": "scoped",
+            "topic": "news",
+            "subscribers": {"news": ["alice", "carol"]},
+            "peers": ["bob", "alice", "carol"],
+            "targets": relay_targets(
+                "scoped",
+                "news",
+                {"news": ["alice", "carol"]},
+                ["bob", "alice", "carol"],
+            ),
+        },
+    ]
+    return {
+        **header(
+            "protocol.pubsub",
+            "SPEC/features/protocol-pubsub.md",
+            "Topic pub/sub with relay targeting.",
+        ),
+        "replay": replay,
+        "relay": relay,
+    }
+
+
 def chain_transfer_vectors() -> Dict[str, Any]:
     from chaincraft.chain import TransferChain, sign_transfer
     from chaincraft.chain_driver import make_driver
@@ -4920,6 +5218,7 @@ def chain_transfer_vectors() -> Dict[str, Any]:
     )
     replay.append(_chain_transfer_poa_reorg(genesis, good_json))
     replay.append(_chain_transfer_pow_reorg(genesis, good_json))
+    cases = _chain_transfer_cases(genesis, sender_pk)
     return {
         **header(
             "chain.transfer",
@@ -4928,6 +5227,7 @@ def chain_transfer_vectors() -> Dict[str, Any]:
         ),
         "genesis": genesis,
         "replay": replay,
+        "cases": cases,
         "sender_aux": AUX.hex(),
         "sender_pk": sender_pk,
         "sender_sk": SECKEY_B.hex(),
@@ -5134,6 +5434,9 @@ def main() -> int:
     write("app-stream.json", app_stream_vectors())
     print("\nLevel 2 — CRDT key-value")
     write("protocol-crdt-kv.json", protocol_crdt_kv_vectors())
+    print("\nLevel 2 — mesh protocols")
+    write("protocol-chat.json", protocol_chat_vectors())
+    write("protocol-pubsub.json", protocol_pubsub_vectors())
     print("\nLevel 2 — transfer chain and preset")
     write("chain-transfer.json", chain_transfer_vectors())
     write("node-preset.json", node_preset_vectors())

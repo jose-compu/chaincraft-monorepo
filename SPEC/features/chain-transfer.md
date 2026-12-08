@@ -1,6 +1,6 @@
 # chain.transfer
 
-**Release:** 1.12.2
+**Release:** 1.13.0
 
 Pedagogical account chain: signed transfers, a chain-local fee-ordered
 mempool, block headers with state and transaction roots, and fork choice
@@ -25,11 +25,15 @@ Signature excluded from the body digest:
 {"amount":10,"fee":2,"nonce":0,"recipient":"bob","sender":"<64 lowercase hex>"}
 ```
 
-`amount >= 1`, `fee >= 0`, `nonce >= 0`. `sender` is the BIP-340 x-only public
-key. `recipient` is a non-empty string.
+`amount`, `fee`, and `nonce` are integers in `0..=2^53-1` with `amount >= 1` and
+`fee >= 0`. `amount + fee` must not exceed `2^53-1`. `sender` is 64 lowercase
+hex of a valid BIP-340 x-only public key (the point must lift). `recipient` is a
+string of 1 to 1024 Unicode scalar values. Extra body keys are ignored for the
+transaction id and for signing.
 
-Transaction id is `merkle_digest` of the body. The signed message is the raw
-32-byte SHA-256 of the canonical body. Algorithm is `schnorr` only.
+The canonical body contains exactly `amount`, `fee`, `nonce`, `recipient`, and
+`sender`. Transaction id is `merkle_digest` of that object. The signed message
+is the raw 32-byte SHA-256 of its canonical JSON. Algorithm is `schnorr` only.
 `signature` is 128 lowercase hex.
 
 ## Signed transaction

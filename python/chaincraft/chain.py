@@ -21,6 +21,8 @@ __all__ = [
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _SIG128 = re.compile(r"^[0-9a-f]{128}$")
+_BODY_KEYS = ("amount", "fee", "nonce", "recipient", "sender")
+_MAX_RECIPIENT_SCALARS = 1024
 
 
 def _is_int(value: Any) -> bool:
@@ -42,7 +44,10 @@ def _normalize_genesis(genesis: Mapping[str, int]) -> Dict[str, int]:
 
 
 def transaction_id(body: Mapping[str, Any]) -> str:
-    return merkle_digest(dict(body))
+    parsed = _parse_body(body)
+    if parsed is None:
+        raise ValueError("invalid transfer body")
+    return merkle_digest(parsed)
 
 
 def transfer_signing_bytes(body: Mapping[str, Any]) -> bytes:
@@ -52,20 +57,32 @@ def transfer_signing_bytes(body: Mapping[str, Any]) -> bytes:
 def _parse_body(body: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(body, dict):
         return None
-    amount = body.get("amount")
-    fee = body.get("fee")
-    nonce = body.get("nonce")
-    recipient = body.get("recipient")
-    sender = body.get("sender")
-    if not _is_int(amount) or amount < 1:
+    for key in _BODY_KEYS:
+        if key not in body:
+            return None
+    amount = body["amount"]
+    fee = body["fee"]
+    nonce = body["nonce"]
+    recipient = body["recipient"]
+    sender = body["sender"]
+    if not _is_int(amount) or not (1 <= amount <= MAX_SAFE_INT):
         return None
-    if not _is_int(fee) or fee < 0:
+    if not _is_int(fee) or not (0 <= fee <= MAX_SAFE_INT):
         return None
-    if not _is_int(nonce) or nonce < 0:
+    if not _is_int(nonce) or not (0 <= nonce <= MAX_SAFE_INT):
         return None
-    if not isinstance(recipient, str) or not recipient:
+    if amount + fee > MAX_SAFE_INT:
+        return None
+    if not isinstance(recipient, str) or not (
+        1 <= len(recipient) <= _MAX_RECIPIENT_SCALARS
+    ):
         return None
     if not isinstance(sender, str) or not _HEX64.match(sender):
+        return None
+    try:
+        if not crypto.valid_schnorr_pubkey(bytes.fromhex(sender)):
+            return None
+    except ValueError:
         return None
     return {
         "amount": amount,
@@ -76,14 +93,21 @@ def _parse_body(body: Any) -> Optional[Dict[str, Any]]:
     }
 
 
+def _tx_body(tx: Mapping[str, Any]) -> Dict[str, Any]:
+    body = {key: tx[key] for key in tx if key != "signature"}
+    parsed = _parse_body(body)
+    if parsed is None:
+        raise ValueError("invalid transfer")
+    return parsed
+
+
 def verify_transfer(tx: Any) -> bool:
     if not isinstance(tx, dict):
         return False
     signature = tx.get("signature")
     if not isinstance(signature, str) or not _SIG128.match(signature):
         return False
-    body = {key: tx[key] for key in tx if key != "signature"}
-    parsed = _parse_body(body)
+    parsed = _parse_body({key: tx[key] for key in tx if key != "signature"})
     if parsed is None:
         return False
     try:
@@ -125,8 +149,8 @@ class _ChainMempool:
     def submit(self, tx: Dict[str, Any]) -> bool:
         if not verify_transfer(tx):
             return False
-        body = {k: tx[k] for k in tx if k != "signature"}
-        tid = transaction_id(body)
+        parsed = _tx_body(tx)
+        tid = transaction_id(parsed)
         self._txs[tid] = dict(tx)
         return True
 
@@ -134,9 +158,9 @@ class _ChainMempool:
         items = list(self._txs.values())
 
         def sort_key(tx: Dict[str, Any]) -> tuple:
-            body = {k: tx[k] for k in tx if k != "signature"}
-            tid = transaction_id(body)
-            return (-int(body["fee"]), tid)
+            parsed = _tx_body(tx)
+            tid = transaction_id(parsed)
+            return (-int(parsed["fee"]), tid)
 
         return sorted(items, key=sort_key)
 
@@ -190,8 +214,7 @@ class TransferChain:
     def _tx_root(self, txs: Sequence[Dict[str, Any]]) -> str:
         ids = []
         for tx in txs:
-            body = {k: tx[k] for k in tx if k != "signature"}
-            ids.append(transaction_id(body))
+            ids.append(transaction_id(_tx_body(tx)))
         return merkle_digest(ids)
 
     def _apply_tx(
@@ -203,12 +226,12 @@ class TransferChain:
     ) -> bool:
         if not verify_transfer(tx):
             return False
-        body = {k: tx[k] for k in tx if k != "signature"}
-        sender = body["sender"]
-        recipient = body["recipient"]
-        amount = body["amount"]
-        fee = body["fee"]
-        nonce = body["nonce"]
+        parsed = _tx_body(tx)
+        sender = parsed["sender"]
+        recipient = parsed["recipient"]
+        amount = parsed["amount"]
+        fee = parsed["fee"]
+        nonce = parsed["nonce"]
         if nonce != nonces.get(sender, 0):
             return False
         sender_bal = balances.get(sender, 0)

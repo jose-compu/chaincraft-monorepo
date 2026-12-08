@@ -1,0 +1,83 @@
+{
+  "feature": "protocol.chat",
+  "spec": "SPEC/features/protocol-chat.md",
+  "description": "Mesh chat groups with join, leave, and post.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "limits": {
+    "MAX_GROUPS": 32,
+    "MAX_MEMBERS": 32,
+    "MAX_POSTS": 64,
+    "MAX_TEXT": 1024
+  },
+  "replay": [
+    {
+      "name": "join and post",
+      "steps": [
+        {
+          "message_json": "{\"app\":\"chat\",\"author\":\"alice\",\"group\":\"general\",\"op\":\"join\"}",
+          "accepted": true,
+          "groups": [
+            {
+              "name": "general",
+              "members": [
+                "alice"
+              ],
+              "posts": []
+            }
+          ]
+        },
+        {
+          "message_json": "{\"app\":\"chat\",\"author\":\"alice\",\"group\":\"general\",\"op\":\"post\",\"seq\":0,\"text\":\"hello\"}",
+          "accepted": true,
+          "groups": [
+            {
+              "name": "general",
+              "members": [
+                "alice"
+              ],
+              "posts": [
+                {
+                  "author": "alice",
+                  "seq": 0,
+                  "text": "hello"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "outsider cannot post",
+      "steps": [
+        {
+          "message_json": "{\"app\":\"chat\",\"author\":\"alice\",\"group\":\"general\",\"op\":\"join\"}",
+          "accepted": true,
+          "groups": [
+            {
+              "name": "general",
+              "members": [
+                "alice"
+              ],
+              "posts": []
+            }
+          ]
+        },
+        {
+          "message_json": "{\"app\":\"chat\",\"author\":\"bob\",\"group\":\"general\",\"op\":\"post\",\"seq\":0,\"text\":\"hi\"}",
+          "accepted": false,
+          "groups": [
+            {
+              "name": "general",
+              "members": [
+                "alice"
+              ],
+              "posts": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

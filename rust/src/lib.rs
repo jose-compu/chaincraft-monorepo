@@ -9,6 +9,7 @@ pub mod canonical;
 pub mod chain;
 pub mod chain_driver;
 pub mod channel;
+pub mod chat;
 pub mod cli;
 pub mod consensus_avalanche;
 pub mod consensus_beacon;
@@ -44,6 +45,7 @@ pub mod preset;
 pub mod pubsub;
 pub mod storage;
 pub mod stream;
+pub mod topic;
 pub mod vdf;
 pub mod vrf;
 
@@ -51,6 +53,10 @@ pub use ban::{classify_inbound, BanSet, DEFAULT_BAN_TTL_MS, DEFAULT_STRIKE_LIMIT
 pub use canonical::{
     bytes_to_hex, canonical_bytes, canonical_json, hex_to_bytes, parse_json, payload_digest,
     JsonValue, MAX_DEPTH, MAX_SAFE_INT, MIN_SAFE_INT,
+};
+pub use chat::{
+    ChatGroup, MAX_GROUPS as CHAT_MAX_GROUPS, MAX_MEMBERS as CHAT_MAX_MEMBERS,
+    MAX_POSTS as CHAT_MAX_POSTS, MAX_TEXT as CHAT_MAX_TEXT, WIRE_TYPE as CHAT_WIRE_TYPE,
 };
 pub use dedup::{Deduplicator, SeenDigests, DEFAULT_CAPACITY};
 pub use envelope::{Envelope, MAX_FUTURE_SKEW_MS, PROTOCOL_VERSION};
@@ -61,3 +67,8 @@ pub use framing::{
 pub use memento::StateMemento;
 pub use object::{frontier_digest, merkle_digest, wins_replacement, ApplicationObject, Protocol};
 pub use pipeline::{ApplyResult, ObjectRegistry};
+pub use topic::{
+    relay_targets, TopicGroup, MAX_POSTS as TOPIC_MAX_POSTS,
+    MAX_SUBSCRIBERS as TOPIC_MAX_SUBSCRIBERS, MAX_TEXT as TOPIC_MAX_TEXT,
+    MAX_TOPICS as TOPIC_MAX_TOPICS, WIRE_TYPE as TOPIC_WIRE_TYPE,
+};

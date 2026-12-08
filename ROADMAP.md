@@ -206,6 +206,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.12.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.12.0) | Signed account transfers (`chain.transfer`) and `node.preset` | |
 | [1.12.1](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.12.1) | Transfer driver fixes across all nine consensus modules | |
 | [1.12.2](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.12.2) | `node.preset` consensus config keys, object `state()` on preset handles, expanded preset vectors | |
+| [1.13.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.13.0) | Safer `chain.transfer` verification, `protocol.chat`, `protocol.pubsub` | [#95](https://github.com/jose-compu/chaincraft-monorepo/issues/95), [#9](https://github.com/jose-compu/chaincraft-monorepo/issues/9), [#10](https://github.com/jose-compu/chaincraft-monorepo/issues/10) |
 
 Consensus already in the library: PoW, PoS, PBFT, PoA, PoET, Avalanche
 (Slush / Snowflake / Snowball), the VRF beacon, PoX, and Ouroboros. Ledgers are
@@ -219,27 +220,6 @@ stays the interop default.
 ---
 
 ## 6. Upcoming
-
-### 1.13 — Transfer conformance
-
-Expand signed-transfer tests, especially anomalous conditions, with additive
-vectors replayed in Python, Rust, and TypeScript.
-
-- [#95](https://github.com/jose-compu/chaincraft-monorepo/issues/95) —
-  `chain.transfer`: signature and encoding faults, amount and fee overflow,
-  nonce and replay, accounts and parties, mempool and production, message
-  shape.
-
-### 1.14 — Application protocols
-
-Bring the remaining legacy application protocols onto the Mesh as specified,
-vector-covered clients — not commands baked into the core node.
-
-- [#9](https://github.com/jose-compu/chaincraft-monorepo/issues/9) —
-  ChatGroup membership and messages (`app.chat` / `protocol.chat`).
-- [#10](https://github.com/jose-compu/chaincraft-monorepo/issues/10) —
-  Topic-scoped pub/sub (`protocol.pubsub`), distinct from the existing
-  `app.pubsub` room log: subscribe state and a pinned relay rule.
 
 ### Later 1.x
 

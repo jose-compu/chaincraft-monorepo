@@ -1,6 +1,6 @@
 [package]
 name = "chaincraft"
-version = "1.12.2"
+version = "1.13.0"
 edition = "2021"
 rust-version = "1.74"
 authors = ["Chaincraft Contributors"]
@@ -35,6 +35,14 @@ path = "src/bin/node.rs"
 [[bin]]
 name = "chaincraft-bt-node"
 path = "src/bin/bt_node.rs"
+
+[[bin]]
+name = "chaincraft-chat-node"
+path = "src/bin/chat_node.rs"
+
+[[bin]]
+name = "chaincraft-topic-node"
+path = "src/bin/topic_node.rs"
 
 [dependencies]
 ed25519-dalek = "2.1"

@@ -12,7 +12,15 @@ import hashlib
 import secrets
 from typing import Optional, Tuple
 
-__all__ = ["verify", "sign", "public_key", "SCHNORR", "ED25519", "CryptoUnavailable"]
+__all__ = [
+    "verify",
+    "sign",
+    "public_key",
+    "valid_schnorr_pubkey",
+    "SCHNORR",
+    "ED25519",
+    "CryptoUnavailable",
+]
 
 SCHNORR = "schnorr"
 ED25519 = "ed25519"
@@ -173,6 +181,12 @@ def ed25519_available() -> bool:
 # --------------------------------------------------------------------------
 # Public surface
 # --------------------------------------------------------------------------
+
+
+def valid_schnorr_pubkey(pubkey32: bytes) -> bool:
+    if len(pubkey32) != 32:
+        return False
+    return _lift_x(int.from_bytes(pubkey32, "big")) is not None
 
 
 def verify(alg: str, message32: bytes, signature: bytes, pubkey: bytes) -> bool:
