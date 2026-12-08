@@ -4,9 +4,9 @@ use std::io::BufRead;
 use std::sync::{Arc, Mutex};
 
 use chaincraft::chat::{ChatGroup, WIRE_TYPE};
-use chaincraft::object::Protocol;
 use chaincraft::features::IMPL;
 use chaincraft::mesh::{emit, json_to_serde, to_json_value, Mesh, DEFAULT_LISTEN};
+use chaincraft::object::Protocol;
 use serde_json::{json, Value};
 
 const MAX_STDIN_LINE: usize = 1_048_576;

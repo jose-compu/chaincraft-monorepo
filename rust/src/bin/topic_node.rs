@@ -5,8 +5,8 @@ use std::io::BufRead;
 use std::sync::{Arc, Mutex};
 
 use chaincraft::features::IMPL;
-use chaincraft::object::Protocol;
 use chaincraft::mesh::{emit, json_to_serde, to_json_value, Mesh, DEFAULT_LISTEN};
+use chaincraft::object::Protocol;
 use chaincraft::topic::{relay_targets, TopicGroup, WIRE_TYPE};
 use serde_json::{json, Value};
 

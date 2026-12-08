@@ -1801,7 +1801,13 @@ fn chain_transfer_run_case(chain: &mut TransferChain, case: &serde_json::Value) 
                 if step.get("tx_root").is_some() {
                     let block = block.unwrap();
                     let hdr = block.as_object().unwrap().get("header").unwrap();
-                    let got = hdr.as_object().unwrap().get("tx_root").unwrap().as_str().unwrap();
+                    let got = hdr
+                        .as_object()
+                        .unwrap()
+                        .get("tx_root")
+                        .unwrap()
+                        .as_str()
+                        .unwrap();
                     let want = step.get("tx_root").unwrap().as_str().unwrap();
                     assert_eq!(got, want, "{where_}");
                 }
