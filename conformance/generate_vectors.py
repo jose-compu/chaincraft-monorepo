@@ -23,6 +23,7 @@ sys.path.insert(0, str(REPO / "python" / "tests"))
 
 from chaincraft import (  # noqa: E402
     adapters,
+    box,
     channel,
     control,
     crypto,
@@ -100,6 +101,7 @@ from chaincraft.mempool import Mempool, transaction_id as mempool_tx_id  # noqa:
 from chaincraft.storage import MessageStore  # noqa: E402
 from chaincraft.canonical import (  # noqa: E402
     MAX_SAFE_INT,
+    canonical_bytes,
     canonical_json,
     parse_json,
     payload_digest,
@@ -1016,6 +1018,114 @@ def vdf_vectors() -> Dict[str, Any]:
         "modulus": vdf.proof_to_hex(vdf.P),
         "valid": valid,
         "invalid": invalid,
+    }
+
+
+BOX_ALICE = bytes.fromhex(
+    "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
+)
+BOX_BOB = bytes.fromhex(
+    "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb"
+)
+BOX_NONCE = bytes.fromhex("000102030405060708090a0b")
+
+
+def crypto_box_vectors() -> Dict[str, Any]:
+    alice_pk = box.public_key(BOX_ALICE)
+    bob_pk = box.public_key(BOX_BOB)
+    hello = b"hello"
+    sealed = box.seal(hello, BOX_NONCE, bob_pk, BOX_ALICE)
+    sealed_aad = box.seal(hello, BOX_NONCE, bob_pk, BOX_ALICE, aad=b"chaincraft")
+    empty_sealed = box.seal(b"", BOX_NONCE, bob_pk, BOX_ALICE)
+    flipped = bytearray(sealed)
+    flipped[-1] ^= 1
+    keys = [
+        {
+            "name": "alice RFC 7748",
+            "secret_key": BOX_ALICE.hex(),
+            "public_key": alice_pk.hex(),
+        },
+        {
+            "name": "bob RFC 7748",
+            "secret_key": BOX_BOB.hex(),
+            "public_key": bob_pk.hex(),
+        },
+    ]
+    roundtrip = [
+        {
+            "name": "hello empty aad",
+            "sender_secret": BOX_ALICE.hex(),
+            "recipient_public": bob_pk.hex(),
+            "recipient_secret": BOX_BOB.hex(),
+            "nonce": BOX_NONCE.hex(),
+            "aad_hex": "",
+            "plaintext_hex": hello.hex(),
+            "sealed": sealed.hex(),
+        },
+        {
+            "name": "hello chaincraft aad",
+            "sender_secret": BOX_ALICE.hex(),
+            "recipient_public": bob_pk.hex(),
+            "recipient_secret": BOX_BOB.hex(),
+            "nonce": BOX_NONCE.hex(),
+            "aad_hex": b"chaincraft".hex(),
+            "plaintext_hex": hello.hex(),
+            "sealed": sealed_aad.hex(),
+        },
+        {
+            "name": "empty plaintext",
+            "sender_secret": BOX_ALICE.hex(),
+            "recipient_public": bob_pk.hex(),
+            "recipient_secret": BOX_BOB.hex(),
+            "nonce": BOX_NONCE.hex(),
+            "aad_hex": "",
+            "plaintext_hex": "",
+            "sealed": empty_sealed.hex(),
+        },
+    ]
+    open_reject = [
+        {
+            "name": "wrong recipient secret",
+            "sender_public": alice_pk.hex(),
+            "recipient_secret": BOX_ALICE.hex(),
+            "sealed": sealed.hex(),
+            "aad_hex": "",
+        },
+        {
+            "name": "flipped ciphertext byte",
+            "sender_public": alice_pk.hex(),
+            "recipient_secret": BOX_BOB.hex(),
+            "sealed": bytes(flipped).hex(),
+            "aad_hex": "",
+        },
+        {
+            "name": "truncated box",
+            "sender_public": alice_pk.hex(),
+            "recipient_secret": BOX_BOB.hex(),
+            "sealed": sealed[:27].hex(),
+            "aad_hex": "",
+        },
+    ]
+    seal_reject = [
+        {
+            "name": "zero recipient public key",
+            "plaintext_hex": hello.hex(),
+            "nonce": BOX_NONCE.hex(),
+            "recipient_public": "00" * 32,
+            "sender_secret": BOX_ALICE.hex(),
+            "aad_hex": "",
+        }
+    ]
+    return {
+        **header(
+            "crypto.box",
+            "SPEC/features/crypto-box.md",
+            "X25519 shared secret as ChaCha20-Poly1305 key.",
+        ),
+        "keys": keys,
+        "roundtrip": roundtrip,
+        "open_reject": open_reject,
+        "seal_reject": seal_reject,
     }
 
 
@@ -5041,6 +5151,25 @@ def protocol_chat_vectors() -> Dict[str, Any]:
             "text": text,
         }
 
+    alice_pk = box.public_key(BOX_ALICE).hex()
+    bob_pk = box.public_key(BOX_BOB).hex()
+    sealed_aad = canonical_bytes(
+        {
+            "app": "chat",
+            "author": "alice",
+            "group": "general",
+            "op": "post",
+            "seq": 1,
+        }
+    )
+    sealed_post = box.seal(
+        b"secret",
+        BOX_NONCE,
+        box.public_key(BOX_BOB),
+        BOX_ALICE,
+        aad=sealed_aad,
+    ).hex()
+
     replay = [
         _replay_object(
             "join and post",
@@ -5051,6 +5180,22 @@ def protocol_chat_vectors() -> Dict[str, Any]:
             "outsider cannot post",
             ChatGroup,
             [join("general", "alice"), post("general", "bob", "hi", 0)],
+        ),
+        _replay_object(
+            "sealed post with public keys",
+            ChatGroup,
+            [
+                {**join("general", "alice"), "pk": alice_pk},
+                {**join("general", "bob"), "pk": bob_pk},
+                {
+                    "app": "chat",
+                    "author": "alice",
+                    "box": sealed_post,
+                    "group": "general",
+                    "op": "post",
+                    "seq": 1,
+                },
+            ],
         ),
     ]
     return {
@@ -5083,6 +5228,25 @@ def protocol_pubsub_vectors() -> Dict[str, Any]:
             "topic": topic,
         }
 
+    alice_pk = box.public_key(BOX_ALICE).hex()
+    bob_pk = box.public_key(BOX_BOB).hex()
+    sealed_aad = canonical_bytes(
+        {
+            "app": "topic",
+            "op": "publish",
+            "peer": "alice",
+            "seq": 1,
+            "topic": "news",
+        }
+    )
+    sealed_pub = box.seal(
+        b"secret",
+        BOX_NONCE,
+        box.public_key(BOX_BOB),
+        BOX_ALICE,
+        aad=sealed_aad,
+    ).hex()
+
     replay = [
         _replay_object(
             "subscribe and publish",
@@ -5093,6 +5257,22 @@ def protocol_pubsub_vectors() -> Dict[str, Any]:
             "outsider cannot publish",
             TopicGroup,
             [sub("news", "alice"), pub("news", "bob", "hi", 0)],
+        ),
+        _replay_object(
+            "sealed publish with public keys",
+            TopicGroup,
+            [
+                {**sub("news", "alice"), "pk": alice_pk},
+                {**sub("news", "bob"), "pk": bob_pk},
+                {
+                    "app": "topic",
+                    "box": sealed_pub,
+                    "op": "publish",
+                    "peer": "alice",
+                    "seq": 1,
+                    "topic": "news",
+                },
+            ],
         ),
     ]
     relay = [
@@ -5395,6 +5575,7 @@ def main() -> int:
     write("ecdsa.json", ecdsa_vectors())
     write("vdf.json", vdf_vectors())
     write("vrf.json", vrf_vectors())
+    write("crypto-box.json", crypto_box_vectors())
     print("\nLevel 2 — discovery")
     write("discovery-peer.json", discovery_peer_vectors())
     write("discovery-local.json", discovery_local_vectors())

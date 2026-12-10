@@ -72,6 +72,84 @@
           ]
         }
       ]
+    },
+    {
+      "name": "sealed publish with public keys",
+      "steps": [
+        {
+          "message_json": "{\"app\":\"topic\",\"op\":\"subscribe\",\"peer\":\"alice\",\"pk\":\"8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a\",\"topic\":\"news\"}",
+          "accepted": true,
+          "topics": [
+            {
+              "name": "news",
+              "subscribers": [
+                "alice"
+              ],
+              "posts": [],
+              "keys": [
+                {
+                  "peer": "alice",
+                  "pk": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "message_json": "{\"app\":\"topic\",\"op\":\"subscribe\",\"peer\":\"bob\",\"pk\":\"de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f\",\"topic\":\"news\"}",
+          "accepted": true,
+          "topics": [
+            {
+              "name": "news",
+              "subscribers": [
+                "alice",
+                "bob"
+              ],
+              "posts": [],
+              "keys": [
+                {
+                  "peer": "alice",
+                  "pk": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+                },
+                {
+                  "peer": "bob",
+                  "pk": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "message_json": "{\"app\":\"topic\",\"box\":\"000102030405060708090a0b95938d32ddf4d0cf0dcf7709175db2702220bd89336f\",\"op\":\"publish\",\"peer\":\"alice\",\"seq\":1,\"topic\":\"news\"}",
+          "accepted": true,
+          "topics": [
+            {
+              "name": "news",
+              "subscribers": [
+                "alice",
+                "bob"
+              ],
+              "posts": [
+                {
+                  "peer": "alice",
+                  "seq": 1,
+                  "box": "000102030405060708090a0b95938d32ddf4d0cf0dcf7709175db2702220bd89336f"
+                }
+              ],
+              "keys": [
+                {
+                  "peer": "alice",
+                  "pk": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+                },
+                {
+                  "peer": "bob",
+                  "pk": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "relay": [

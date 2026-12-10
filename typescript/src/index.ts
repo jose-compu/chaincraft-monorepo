@@ -215,6 +215,7 @@ export {
 export * as ecdsa from './ecdsa.ts';
 export * as vdf from './vdf.ts';
 export * as vrf from './vrf.ts';
+export * as box from './box.ts';
 export {
   AddressBook,
   LocalDiscovery,

@@ -8,8 +8,8 @@
 TypeScript implementation of the Chaincraft wire protocol, object semantics, and
 Level 2 stack (consensus, ledgers, BitTorrent, channels). Same observable
 behaviour as the Python `chaincraft` package and the Rust `chaincraft` crate.
-Release **[1.13.0](https://www.npmjs.com/package/@chaincraft/core/v/1.13.0)** on npm.
-1.13.0 adds safer `chain.transfer` checks, `protocol.chat`, and `protocol.pubsub`.
+Release **[1.14.0](https://www.npmjs.com/package/@chaincraft/core/v/1.14.0)** on npm.
+1.14.0 adds safer `chain.transfer` checks, `protocol.chat`, and `protocol.pubsub`.
 47 of 48 registry features implemented plus the UDP framing exemption.
 
 Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,

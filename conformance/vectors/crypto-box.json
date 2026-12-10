@@ -1,0 +1,84 @@
+{
+  "feature": "crypto.box",
+  "spec": "SPEC/features/crypto-box.md",
+  "description": "X25519 shared secret as ChaCha20-Poly1305 key.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "keys": [
+    {
+      "name": "alice RFC 7748",
+      "secret_key": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+      "public_key": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+    },
+    {
+      "name": "bob RFC 7748",
+      "secret_key": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "public_key": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+    }
+  ],
+  "roundtrip": [
+    {
+      "name": "hello empty aad",
+      "sender_secret": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+      "recipient_public": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
+      "recipient_secret": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "nonce": "000102030405060708090a0b",
+      "aad_hex": "",
+      "plaintext_hex": "68656c6c6f",
+      "sealed": "000102030405060708090a0b8e93822cd7e4588a8b1ed0539db5675c2057c441c1"
+    },
+    {
+      "name": "hello chaincraft aad",
+      "sender_secret": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+      "recipient_public": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
+      "recipient_secret": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "nonce": "000102030405060708090a0b",
+      "aad_hex": "636861696e6372616674",
+      "plaintext_hex": "68656c6c6f",
+      "sealed": "000102030405060708090a0b8e93822cd7cbb9d787b3e8b86d04c836bd6de570e7"
+    },
+    {
+      "name": "empty plaintext",
+      "sender_secret": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+      "recipient_public": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
+      "recipient_secret": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "nonce": "000102030405060708090a0b",
+      "aad_hex": "",
+      "plaintext_hex": "",
+      "sealed": "000102030405060708090a0b68cea3cb23f39f3602fbf683dc56991e"
+    }
+  ],
+  "open_reject": [
+    {
+      "name": "wrong recipient secret",
+      "sender_public": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+      "recipient_secret": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+      "sealed": "000102030405060708090a0b8e93822cd7e4588a8b1ed0539db5675c2057c441c1",
+      "aad_hex": ""
+    },
+    {
+      "name": "flipped ciphertext byte",
+      "sender_public": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+      "recipient_secret": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "sealed": "000102030405060708090a0b8e93822cd7e4588a8b1ed0539db5675c2057c441c0",
+      "aad_hex": ""
+    },
+    {
+      "name": "truncated box",
+      "sender_public": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+      "recipient_secret": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "sealed": "000102030405060708090a0b8e93822cd7e4588a8b1ed0539db567",
+      "aad_hex": ""
+    }
+  ],
+  "seal_reject": [
+    {
+      "name": "zero recipient public key",
+      "plaintext_hex": "68656c6c6f",
+      "nonce": "000102030405060708090a0b",
+      "recipient_public": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sender_secret": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+      "aad_hex": ""
+    }
+  ]
+}

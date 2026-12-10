@@ -44,7 +44,7 @@ use chaincraft::preset;
 use chaincraft::pubsub::PubSub;
 use chaincraft::storage::MessageStore;
 use chaincraft::stream::Stream;
-use chaincraft::{ecdsa, vdf, vrf};
+use chaincraft::{crypto_box, ecdsa, vdf, vrf};
 use serde_json::Value;
 
 fn vectors_dir() -> PathBuf {
@@ -810,6 +810,92 @@ fn vrf_invalid() {
                 &hex_bytes(case["public_key"].as_str().unwrap()),
                 Some(&hex_bytes(case["output"].as_str().unwrap()))
             ),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn crypto_box_keys() {
+    let doc = load("crypto-box.json");
+    for case in doc["keys"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let secret = hex_bytes(case["secret_key"].as_str().unwrap());
+        let pk = crypto_box::public_key(&secret).unwrap();
+        assert_eq!(to_hex(&pk), case["public_key"].as_str().unwrap(), "{name}");
+    }
+}
+
+#[test]
+fn crypto_box_roundtrip() {
+    let doc = load("crypto-box.json");
+    for case in doc["roundtrip"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let aad = hex_bytes(case["aad_hex"].as_str().unwrap());
+        let sealed = crypto_box::seal(
+            &hex_bytes(case["plaintext_hex"].as_str().unwrap()),
+            &hex_bytes(case["nonce"].as_str().unwrap()),
+            &hex_bytes(case["recipient_public"].as_str().unwrap()),
+            &hex_bytes(case["sender_secret"].as_str().unwrap()),
+            &aad,
+        )
+        .unwrap();
+        assert_eq!(
+            to_hex(&sealed),
+            case["sealed"].as_str().unwrap(),
+            "{name} seal"
+        );
+        let sender_pk =
+            crypto_box::public_key(&hex_bytes(case["sender_secret"].as_str().unwrap())).unwrap();
+        let opened = crypto_box::open_box(
+            &sealed,
+            &sender_pk,
+            &hex_bytes(case["recipient_secret"].as_str().unwrap()),
+            &aad,
+        )
+        .unwrap();
+        assert_eq!(
+            to_hex(&opened),
+            case["plaintext_hex"].as_str().unwrap(),
+            "{name} open"
+        );
+    }
+}
+
+#[test]
+fn crypto_box_open_reject() {
+    let doc = load("crypto-box.json");
+    for case in doc["open_reject"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let aad = hex_bytes(case["aad_hex"].as_str().unwrap());
+        assert!(
+            crypto_box::open_box(
+                &hex_bytes(case["sealed"].as_str().unwrap()),
+                &hex_bytes(case["sender_public"].as_str().unwrap()),
+                &hex_bytes(case["recipient_secret"].as_str().unwrap()),
+                &aad,
+            )
+            .is_err(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn crypto_box_seal_reject() {
+    let doc = load("crypto-box.json");
+    for case in doc["seal_reject"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let aad = hex_bytes(case["aad_hex"].as_str().unwrap());
+        assert!(
+            crypto_box::seal(
+                &hex_bytes(case["plaintext_hex"].as_str().unwrap()),
+                &hex_bytes(case["nonce"].as_str().unwrap()),
+                &hex_bytes(case["recipient_public"].as_str().unwrap()),
+                &hex_bytes(case["sender_secret"].as_str().unwrap()),
+                &aad,
+            )
+            .is_err(),
             "{name}"
         );
     }
@@ -2992,6 +3078,7 @@ fn vector_files_declare_feature() {
         "ecdsa.json",
         "vdf.json",
         "vrf.json",
+        "crypto-box.json",
         "discovery-peer.json",
         "discovery-ban.json",
         "discovery-local.json",

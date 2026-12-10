@@ -10,16 +10,20 @@ export const MAX_POSTS = 64;
 export const MAX_TEXT = 1024;
 
 const NAME = /^[A-Za-z0-9._-]{1,64}$/;
+const LOWER_HEX = /^[0-9a-f]+$/;
+const MIN_BOX = 12 + 16 + 1;
+const MAX_BOX = 12 + 16 + MAX_TEXT;
 
-type Post = { peer: string; seq: number; text: string };
+type Post = { peer: string; seq: number; text?: string; box?: string };
 
 type Op =
-  | { op: 'subscribe'; topic: string; peer: string }
+  | { op: 'subscribe'; topic: string; peer: string; pk?: string }
   | { op: 'unsubscribe'; topic: string; peer: string }
-  | { op: 'publish'; topic: string; peer: string; text: string; seq: number };
+  | { op: 'publish'; topic: string; peer: string; seq: number; text?: string; box?: string };
 
 interface Topic {
   subscribers: Set<string>;
+  keys: Map<string, string>;
   posts: Map<string, Post>;
 }
 
@@ -38,8 +42,42 @@ function postKey(peer: string, seq: number): string {
   return `${peer}\0${seq}`;
 }
 
+function validPk(value: JsonValue | undefined): value is string {
+  return typeof value === 'string' && value.length === 64 && LOWER_HEX.test(value);
+}
+
+function validBox(value: JsonValue | undefined): value is string {
+  if (typeof value !== 'string' || value.length === 0 || !LOWER_HEX.test(value)) {
+    return false;
+  }
+  if (value.length % 2 !== 0) return false;
+  const raw = value.length / 2;
+  return raw >= MIN_BOX && raw <= MAX_BOX;
+}
+
+function postPayload(obj: Record<string, JsonValue>): { text?: string; box?: string } | undefined {
+  const hasText = Object.prototype.hasOwnProperty.call(obj, 'text');
+  const hasBox = Object.prototype.hasOwnProperty.call(obj, 'box');
+  if (hasText === hasBox) return undefined;
+  if (hasText) {
+    const text = obj['text'];
+    if (typeof text !== 'string') return undefined;
+    const scalars = Array.from(text).length;
+    if (scalars < 1 || scalars > MAX_TEXT) return undefined;
+    return { text };
+  }
+  const box = obj['box'];
+  if (!validBox(box)) return undefined;
+  return { box };
+}
+
 export interface TopicGroupState {
-  topics: Array<{ name: string; subscribers: string[]; posts: Post[] }>;
+  topics: Array<{
+    name: string;
+    subscribers: string[];
+    posts: Post[];
+    keys?: Array<{ peer: string; pk: string }>;
+  }>;
 }
 
 export function relayTargets(
@@ -70,26 +108,27 @@ export class TopicGroup extends BaseSharedObject {
     if (parsed.op === 'subscribe') {
       let topic = this.topics.get(parsed.topic);
       if (topic === undefined) {
-        topic = { subscribers: new Set(), posts: new Map() };
+        topic = { subscribers: new Set(), keys: new Map(), posts: new Map() };
         this.topics.set(parsed.topic, topic);
       }
       topic.subscribers.add(parsed.peer);
+      if (parsed.pk !== undefined) {
+        topic.keys.set(parsed.peer, parsed.pk);
+      }
     } else if (parsed.op === 'unsubscribe') {
       const topic = this.topics.get(parsed.topic);
       if (topic !== undefined) {
         topic.subscribers.delete(parsed.peer);
+        topic.keys.delete(parsed.peer);
         if (topic.subscribers.size === 0 && topic.posts.size === 0) {
           this.topics.delete(parsed.topic);
         }
       }
     } else {
-      this.topics
-        .get(parsed.topic)
-        ?.posts.set(postKey(parsed.peer, parsed.seq), {
-          peer: parsed.peer,
-          seq: parsed.seq,
-          text: parsed.text,
-        });
+      const post: Post = { peer: parsed.peer, seq: parsed.seq };
+      if (parsed.text !== undefined) post.text = parsed.text;
+      if (parsed.box !== undefined) post.box = parsed.box;
+      this.topics.get(parsed.topic)?.posts.set(postKey(parsed.peer, parsed.seq), post);
     }
   }
 
@@ -111,7 +150,13 @@ export class TopicGroup extends BaseSharedObject {
         if (a.seq > b.seq) return 1;
         return compareCodePoints(a.peer, b.peer);
       });
-      return { name, subscribers, posts };
+      const entry: TopicGroupState['topics'][number] = { name, subscribers, posts };
+      if (topic.keys.size > 0) {
+        entry.keys = Array.from(topic.keys.entries())
+          .sort(([a], [b]) => compareCodePoints(a, b))
+          .map(([peer, pk]) => ({ peer, pk }));
+      }
+      return entry;
     });
     return { topics };
   }
@@ -135,22 +180,34 @@ export class TopicGroup extends BaseSharedObject {
       ) {
         return undefined;
       }
-      return { op, topic, peer };
+      const pk = obj['pk'];
+      if (pk !== undefined && !validPk(pk)) return undefined;
+      return {
+        op,
+        topic,
+        peer,
+        ...(pk !== undefined ? { pk } : {}),
+      };
     }
     if (op === 'unsubscribe') {
       if (existing === undefined || !existing.subscribers.has(peer)) return undefined;
       return { op, topic, peer };
     }
-    const text = obj['text'];
+    const payload = postPayload(obj);
+    if (payload === undefined) return undefined;
     const seq = obj['seq'];
-    if (typeof text !== 'string') return undefined;
-    const scalars = Array.from(text).length;
-    if (scalars < 1 || scalars > MAX_TEXT) return undefined;
     if (!isInt(seq) || seq < 0 || seq > MAX_SAFE_INT) return undefined;
     if (existing === undefined || !existing.subscribers.has(peer)) return undefined;
     if (existing.posts.has(postKey(peer, seq)) || existing.posts.size >= MAX_POSTS) {
       return undefined;
     }
-    return { op: 'publish', topic, peer, text, seq };
+    return {
+      op: 'publish',
+      topic,
+      peer,
+      seq,
+      ...(payload.text !== undefined ? { text: payload.text } : {}),
+      ...(payload.box !== undefined ? { box: payload.box } : {}),
+    };
   }
 }

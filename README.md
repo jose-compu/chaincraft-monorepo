@@ -108,12 +108,12 @@ Python, TypeScript and Rust all cover Level 0, Level 1, the Level 2
 registry, a BitTorrent swarm, address URIs, NAT traversal, Avalanche,
 and a last-write-wins CRDT:
 53 of 53 features each (TypeScript 52 implemented plus the UDP framing exemption).
-The spec release is 1.13.0 (`SPEC/release.yaml`). The wire protocol number stays 1.
-Git tag [`v1.13.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.13.0).
-[PyPI `chaincraft` 1.13.0](https://pypi.org/project/chaincraft/1.13.0/),
-[crates.io `chaincraft` 1.13.0](https://crates.io/crates/chaincraft) and
-[npm `@chaincraft/core` 1.13.0](https://www.npmjs.com/package/@chaincraft/core).
-Release 1.13.0 tightens signed transfers, adds mesh `protocol.chat` and
+The spec release is 1.14.0 (`SPEC/release.yaml`). The wire protocol number stays 1.
+Git tag [`v1.14.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.0).
+[PyPI `chaincraft` 1.14.0](https://pypi.org/project/chaincraft/1.14.0/),
+[crates.io `chaincraft` 1.14.0](https://crates.io/crates/chaincraft) and
+[npm `@chaincraft/core` 1.14.0](https://www.npmjs.com/package/@chaincraft/core).
+Release 1.14.0 tightens signed transfers, adds mesh `protocol.chat` and
 `protocol.pubsub`, and keeps `node.preset` behaviour from 1.12.2:
 consensus optional config keys,
 object `state()` on preset handles, and expanded conformance vectors.

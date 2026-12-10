@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 use std::io::BufRead;
 use std::sync::{Arc, Mutex};
 
+use chaincraft::canonical::{canonical_bytes, JsonValue};
+use chaincraft::crypto_box;
 use chaincraft::features::IMPL;
 use chaincraft::mesh::{emit, json_to_serde, to_json_value, Mesh, DEFAULT_LISTEN};
 use chaincraft::object::Protocol;
@@ -11,6 +13,17 @@ use chaincraft::topic::{relay_targets, TopicGroup, WIRE_TYPE};
 use serde_json::{json, Value};
 
 const MAX_STDIN_LINE: usize = 1_048_576;
+
+fn topic_aad(peer: &str, topic: &str, seq: i64) -> Result<Vec<u8>, String> {
+    let value = JsonValue::object([
+        ("app".into(), JsonValue::String("topic".into())),
+        ("op".into(), JsonValue::String("publish".into())),
+        ("peer".into(), JsonValue::String(peer.to_owned())),
+        ("seq".into(), JsonValue::Number(seq)),
+        ("topic".into(), JsonValue::String(topic.to_owned())),
+    ]);
+    canonical_bytes(&value).map_err(|err| err.to_string())
+}
 
 struct Client {
     inner: Mutex<TopicGroup>,
@@ -126,6 +139,10 @@ fn main() {
                 let targets = relay_targets(&mode, topic, &subs, &peers);
                 emit(json!({"event":"topic.relay","targets":targets}));
             }
+            Some("open") => match topic_open(&cmd) {
+                Ok(event) => emit(event),
+                Err(err) => emit(json!({"event":"error","message":err})),
+            },
             Some("subscribe") | Some("unsubscribe") | Some("publish") => {
                 match topic_command(&client, &cmd) {
                     Ok(event) => emit(event),
@@ -144,28 +161,76 @@ fn main() {
     Mesh::close(&mesh);
 }
 
+fn topic_open(cmd: &Value) -> Result<Value, String> {
+    let peer = cmd["peer"].as_str().ok_or("peer required")?;
+    let topic = cmd["topic"].as_str().ok_or("topic required")?;
+    let seq = cmd["seq"].as_i64().ok_or("seq required")?;
+    let boxed =
+        hex::decode(cmd["box"].as_str().ok_or("box required")?).map_err(|e| e.to_string())?;
+    let sk = hex::decode(cmd["sk"].as_str().ok_or("sk required")?).map_err(|e| e.to_string())?;
+    let pk = hex::decode(cmd["pk"].as_str().ok_or("pk required")?).map_err(|e| e.to_string())?;
+    let aad = topic_aad(peer, topic, seq)?;
+    let plain = match crypto_box::open_box(&boxed, &pk, &sk, &aad) {
+        Ok(value) => value,
+        Err(_) => return Ok(json!({"event":"topic.open_failed"})),
+    };
+    let text = String::from_utf8(plain).map_err(|_| "invalid utf-8".to_string())?;
+    Ok(json!({"event":"topic.opened","text":text}))
+}
+
 fn topic_command(client: &Arc<Client>, cmd: &Value) -> Result<Value, String> {
     let message = match cmd.get("cmd").and_then(Value::as_str) {
-        Some("subscribe") => json!({
-            "app":"topic",
-            "op":"subscribe",
-            "topic":cmd["topic"],
-            "peer":cmd["peer"],
-        }),
+        Some("subscribe") => {
+            let mut msg = json!({
+                "app":"topic",
+                "op":"subscribe",
+                "topic":cmd["topic"],
+                "peer":cmd["peer"],
+            });
+            if cmd.get("pk").is_some() {
+                msg["pk"] = cmd["pk"].clone();
+            }
+            msg
+        }
         Some("unsubscribe") => json!({
             "app":"topic",
             "op":"unsubscribe",
             "topic":cmd["topic"],
             "peer":cmd["peer"],
         }),
-        Some("publish") => json!({
-            "app":"topic",
-            "op":"publish",
-            "topic":cmd["topic"],
-            "peer":cmd["peer"],
-            "text":cmd["text"],
-            "seq":cmd["seq"],
-        }),
+        Some("publish") => {
+            if cmd.get("to").is_some() && cmd.get("sk").is_some() && cmd.get("nonce").is_some() {
+                let peer = cmd["peer"].as_str().ok_or("peer required")?;
+                let topic = cmd["topic"].as_str().ok_or("topic required")?;
+                let seq = cmd["seq"].as_i64().ok_or("seq required")?;
+                let to = hex::decode(cmd["to"].as_str().ok_or("to required")?)
+                    .map_err(|e| e.to_string())?;
+                let sk = hex::decode(cmd["sk"].as_str().ok_or("sk required")?)
+                    .map_err(|e| e.to_string())?;
+                let nonce = hex::decode(cmd["nonce"].as_str().ok_or("nonce required")?)
+                    .map_err(|e| e.to_string())?;
+                let text = cmd["text"].as_str().ok_or("text required")?;
+                let aad = topic_aad(peer, topic, seq)?;
+                let sealed = crypto_box::seal(text.as_bytes(), &nonce, &to, &sk, &aad)?;
+                json!({
+                    "app":"topic",
+                    "op":"publish",
+                    "topic":topic,
+                    "peer":peer,
+                    "seq":seq,
+                    "box":hex::encode(sealed),
+                })
+            } else {
+                json!({
+                    "app":"topic",
+                    "op":"publish",
+                    "topic":cmd["topic"],
+                    "peer":cmd["peer"],
+                    "text":cmd["text"],
+                    "seq":cmd["seq"],
+                })
+            }
+        }
         _ => return Err("bad topic cmd".into()),
     };
     let data = to_json_value(&message)?;

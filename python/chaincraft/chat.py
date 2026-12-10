@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple, Union
 
 from .canonical import MAX_SAFE_INT
 from .object import SharedObject
@@ -17,6 +17,11 @@ MAX_POSTS = 64
 MAX_TEXT = 1024
 
 _NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_LOWER_HEX = re.compile(r"^[0-9a-f]+$")
+_MIN_BOX = 12 + 16 + 1
+_MAX_BOX = 12 + 16 + MAX_TEXT
+
+PostPayload = Tuple[str, str]
 
 
 def _is_int(value: Any) -> bool:
@@ -27,10 +32,40 @@ def _name(value: Any) -> bool:
     return isinstance(value, str) and _NAME.fullmatch(value) is not None
 
 
+def _valid_pk(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 64 and _LOWER_HEX.fullmatch(value) is not None
+
+
+def _valid_box(value: Any) -> bool:
+    if not isinstance(value, str) or not value or _LOWER_HEX.fullmatch(value) is None:
+        return False
+    if len(value) % 2:
+        return False
+    raw = len(value) // 2
+    return _MIN_BOX <= raw <= _MAX_BOX
+
+
+def _post_payload(message: dict) -> Optional[PostPayload]:
+    has_text = "text" in message
+    has_box = "box" in message
+    if has_text == has_box:
+        return None
+    if has_text:
+        text = message.get("text")
+        if not isinstance(text, str) or not (1 <= len(text) <= MAX_TEXT):
+            return None
+        return ("text", text)
+    box = message.get("box")
+    if not _valid_box(box):
+        return None
+    return ("box", box)
+
+
 class _Group:
     def __init__(self) -> None:
         self.members: set[str] = set()
-        self.posts: Dict[Tuple[str, int], str] = {}
+        self.keys: Dict[str, str] = {}
+        self.posts: Dict[Tuple[str, int], PostPayload] = {}
 
 
 class ChatGroup(SharedObject):
@@ -44,17 +79,24 @@ class ChatGroup(SharedObject):
         parsed = self._parse(message)
         if parsed is None:
             return
-        op, group_name, author, text, seq = parsed
+        op = parsed[0]
+        group_name = parsed[1]
+        author = parsed[2]
         if op == "join":
+            pk = parsed[3]
             group = self._groups.setdefault(group_name, _Group())
             group.members.add(author)
+            if pk is not None:
+                group.keys[author] = pk
         elif op == "leave":
             group = self._groups[group_name]
             group.members.discard(author)
+            group.keys.pop(author, None)
             if not group.members and not group.posts:
                 del self._groups[group_name]
         else:
-            self._groups[group_name].posts[(author, seq)] = text
+            field, value = parsed[3]
+            self._groups[group_name].posts[(author, parsed[4])] = (field, value)
 
     def state(self) -> Dict[str, Any]:
         return {"groups": self._group_list()}
@@ -63,18 +105,22 @@ class ChatGroup(SharedObject):
         groups = []
         for name in sorted(self._groups):
             group = self._groups[name]
-            posts = [
-                {"author": author, "seq": seq, "text": text}
-                for (author, seq), text in group.posts.items()
-            ]
+            posts = []
+            for (author, seq), (field, value) in group.posts.items():
+                post: Dict[str, Any] = {"author": author, "seq": seq, field: value}
+                posts.append(post)
             posts.sort(key=lambda post: (post["seq"], post["author"]))
-            groups.append(
-                {
-                    "name": name,
-                    "members": sorted(group.members),
-                    "posts": posts,
-                }
-            )
+            entry: Dict[str, Any] = {
+                "name": name,
+                "members": sorted(group.members),
+                "posts": posts,
+            }
+            if group.keys:
+                entry["keys"] = [
+                    {"author": author, "pk": group.keys[author]}
+                    for author in sorted(group.keys)
+                ]
+            groups.append(entry)
         return groups
 
     def _parse(self, message: Any):
@@ -94,16 +140,19 @@ class ChatGroup(SharedObject):
             if existing is not None and author not in existing.members:
                 if len(existing.members) >= MAX_MEMBERS:
                     return None
-            return ("join", group, author, None, None)
+            pk = message.get("pk")
+            if pk is not None and not _valid_pk(pk):
+                return None
+            return ("join", group, author, pk)
         if op == "leave":
             existing = self._groups.get(group)
             if existing is None or author not in existing.members:
                 return None
-            return ("leave", group, author, None, None)
-        text = message.get("text")
-        seq = message.get("seq")
-        if not isinstance(text, str) or not (1 <= len(text) <= MAX_TEXT):
+            return ("leave", group, author, None)
+        payload = _post_payload(message)
+        if payload is None:
             return None
+        seq = message.get("seq")
         if not _is_int(seq) or not (0 <= seq <= MAX_SAFE_INT):
             return None
         existing = self._groups.get(group)
@@ -111,4 +160,5 @@ class ChatGroup(SharedObject):
             return None
         if (author, seq) in existing.posts or len(existing.posts) >= MAX_POSTS:
             return None
-        return ("post", group, author, text, seq)
+        field, value = payload
+        return ("post", group, author, (field, value), seq)

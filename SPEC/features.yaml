@@ -265,6 +265,17 @@ features:
       rust:       { state: implemented, since: "2026-09-09" }
       typescript: { state: implemented, since: "2026-09-09" }
 
+  - id: crypto.box
+    level: 2
+    spec: SPEC/features/crypto-box.md
+    summary: Pedagogical X25519 sealed box with ChaCha20-Poly1305
+    vectors: conformance/vectors/crypto-box.json
+    milestone: "2026-12-10"
+    status:
+      python:     { state: implemented, since: "2026-12-10" }
+      rust:       { state: implemented, since: "2026-12-10" }
+      typescript: { state: implemented, since: "2026-12-10" }
+
   - id: discovery.peer
     level: 2
     spec: SPEC/features/discovery-peer.md
