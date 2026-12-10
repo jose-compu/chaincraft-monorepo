@@ -6,12 +6,12 @@ content-addressed store. Consensus, ledgers, and sync are a feature class in
 the same library, not the default.
 
 Three implementations — Python, Rust, and TypeScript — are held at **100%
-feature parity**. The spec release is **1.14.0** (`SPEC/release.yaml`). The
+feature parity**. The spec release is **1.14.1** (`SPEC/release.yaml`). The
 wire envelope `v` stays **1**. Tagged
-[`v1.14.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.0).
-Published: [PyPI `chaincraft` 1.14.0](https://pypi.org/project/chaincraft/1.14.0/),
-[crates.io `chaincraft` 1.14.0](https://crates.io/crates/chaincraft/1.14.0),
-[npm `@chaincraft/core` 1.14.0](https://www.npmjs.com/package/@chaincraft/core).
+[`v1.14.1`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.1).
+Published: [PyPI `chaincraft` 1.14.1](https://pypi.org/project/chaincraft/1.14.1/),
+[crates.io `chaincraft` 1.14.1](https://crates.io/crates/chaincraft/1.14.1),
+[npm `@chaincraft/core` 1.14.1](https://www.npmjs.com/package/@chaincraft/core).
 
 Parity is a CI gate, not a promise. This document states the commitment, the
 machinery that enforces it, what has already shipped, and what comes next.
@@ -208,6 +208,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.12.2](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.12.2) | `node.preset` consensus config keys, object `state()` on preset handles, expanded preset vectors | |
 | [1.13.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.13.0) | Safer `chain.transfer` verification, `protocol.chat`, `protocol.pubsub` | [#95](https://github.com/jose-compu/chaincraft-monorepo/issues/95), [#9](https://github.com/jose-compu/chaincraft-monorepo/issues/9), [#10](https://github.com/jose-compu/chaincraft-monorepo/issues/10) |
 | [1.14.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.0) | `crypto.box`, opt-in sealed `protocol.chat` and `protocol.pubsub` | [#13](https://github.com/jose-compu/chaincraft-monorepo/issues/13) |
+| [1.14.1](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.1) | Faster CI: affected tests, opt-in pre-push hook, daily full suite | |
 
 Consensus already in the library: PoW, PoS, PBFT, PoA, PoET, Avalanche
 (Slush / Snowflake / Snowball), the VRF beacon, PoX, and Ouroboros. Ledgers are
@@ -299,13 +300,13 @@ Full parity implies **lockstep releases**. All three packages and
 `SPEC/release.yaml` carry the same version:
 
 ```
-chaincraft (PyPI)          1.14.0
-chaincraft (crates.io)     1.14.0
-@chaincraft/core (npm)     1.14.0
-SPEC/release.yaml          1.14.0
+chaincraft (PyPI)          1.14.1
+chaincraft (crates.io)     1.14.1
+@chaincraft/core (npm)     1.14.1
+SPEC/release.yaml          1.14.1
 ```
 
-The git tag is `v1.14.0`. A later minor version still ships all three together.
+The git tag is `v1.14.1`. A later minor version still ships all three together.
 A language cannot ship a minor version alone, because a minor version means a
 new feature, and a new feature means all three have it.
 

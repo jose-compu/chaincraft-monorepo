@@ -108,13 +108,15 @@ Python, TypeScript and Rust all cover Level 0, Level 1, the Level 2
 registry, a BitTorrent swarm, address URIs, NAT traversal, Avalanche,
 and a last-write-wins CRDT:
 53 of 53 features each (TypeScript 52 implemented plus the UDP framing exemption).
-The spec release is 1.14.0 (`SPEC/release.yaml`). The wire protocol number stays 1.
-Git tag [`v1.14.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.0).
-[PyPI `chaincraft` 1.14.0](https://pypi.org/project/chaincraft/1.14.0/),
-[crates.io `chaincraft` 1.14.0](https://crates.io/crates/chaincraft) and
-[npm `@chaincraft/core` 1.14.0](https://www.npmjs.com/package/@chaincraft/core).
-Release 1.14.0 tightens signed transfers, adds mesh `protocol.chat` and
-`protocol.pubsub`, and keeps `node.preset` behaviour from 1.12.2:
+The spec release is 1.14.1 (`SPEC/release.yaml`). The wire protocol number stays 1.
+Git tag [`v1.14.1`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.1).
+[PyPI `chaincraft` 1.14.1](https://pypi.org/project/chaincraft/1.14.1/),
+[crates.io `chaincraft` 1.14.1](https://crates.io/crates/chaincraft) and
+[npm `@chaincraft/core` 1.14.1](https://www.npmjs.com/package/@chaincraft/core).
+Release 1.14.1 speeds up CI and local pushes with affected test selection, an opt-in
+pre-push hook, dependency caches, and a daily full suite on `main`. Wire behaviour and
+conformance vectors are unchanged from 1.14.0. Release 1.14.0 tightened signed transfers,
+added mesh `protocol.chat` and `protocol.pubsub`, and keeps `node.preset` behaviour from 1.12.2:
 consensus optional config keys,
 object `state()` on preset handles, and expanded conformance vectors.
 Wire envelope `v` stays 1.
@@ -334,6 +336,13 @@ wire protocol changed:
 ```bash
 python3 conformance/generate_vectors.py
 ```
+
+## Local checks
+
+Pull requests run parity and vector reproducibility on every change; language suites run
+when their trees (or shared roots such as `SPEC/`) change. Enable the optional pre-push
+hook with `git config core.hooksPath .githooks`, or skip it with `git push --no-verify`
+or `CHAINCRAFT_SKIP_HOOKS=1`. See `CONTRIBUTING.md`.
 
 ## Contributing
 
