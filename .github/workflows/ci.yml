@@ -85,6 +85,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install Python reference dependencies
+        run: python3 -m pip install -e "./python[dev]"
       - name: Regenerate vectors
         run: python3 conformance/generate_vectors.py
       - name: Fail on drift
