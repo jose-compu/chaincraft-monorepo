@@ -358,6 +358,65 @@ def test_ecdsa_invalid(case):
     )
 
 
+@cases("crypto-box.json", "keys")
+def test_box_keys(case):
+    from chaincraft import box
+
+    secret = bytes.fromhex(case["secret_key"])
+    assert box.public_key(secret).hex() == case["public_key"]
+
+
+@cases("crypto-box.json", "roundtrip")
+def test_box_roundtrip(case):
+    from chaincraft import box
+
+    sealed = box.seal(
+        bytes.fromhex(case["plaintext_hex"]),
+        bytes.fromhex(case["nonce"]),
+        bytes.fromhex(case["recipient_public"]),
+        bytes.fromhex(case["sender_secret"]),
+        aad=bytes.fromhex(case["aad_hex"]) if case["aad_hex"] else b"",
+    )
+    assert sealed.hex() == case["sealed"]
+    sender_public = box.public_key(bytes.fromhex(case["sender_secret"]))
+    opened = box.open_box(
+        sealed,
+        sender_public,
+        bytes.fromhex(case["recipient_secret"]),
+        aad=bytes.fromhex(case["aad_hex"]) if case["aad_hex"] else b"",
+    )
+    assert opened == bytes.fromhex(case["plaintext_hex"])
+
+
+@cases("crypto-box.json", "open_reject")
+def test_box_open_reject(case):
+    from chaincraft import box
+
+    assert (
+        box.open_box(
+            bytes.fromhex(case["sealed"]),
+            bytes.fromhex(case["sender_public"]),
+            bytes.fromhex(case["recipient_secret"]),
+            aad=bytes.fromhex(case["aad_hex"]) if case["aad_hex"] else b"",
+        )
+        is None
+    )
+
+
+@cases("crypto-box.json", "seal_reject")
+def test_box_seal_reject(case):
+    from chaincraft import box
+
+    with pytest.raises(ValueError):
+        box.seal(
+            bytes.fromhex(case["plaintext_hex"]),
+            bytes.fromhex(case["nonce"]),
+            bytes.fromhex(case["recipient_public"]),
+            bytes.fromhex(case["sender_secret"]),
+            aad=bytes.fromhex(case["aad_hex"]) if case["aad_hex"] else b"",
+        )
+
+
 @cases("vdf.json", "valid")
 def test_vdf_valid(case):
     from chaincraft import vdf

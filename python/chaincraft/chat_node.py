@@ -7,10 +7,23 @@ import sys
 import threading
 from typing import Any, Callable, Dict, Optional
 
-from . import IMPL
+from . import IMPL, box
+from .canonical import canonical_bytes
 from .chat import WIRE_TYPE, ChatGroup
 from .envelope import ProtocolError
 from .mesh import MAX_STDIN_LINE, Mesh, emit, parse_listen
+
+
+def _chat_aad(author: str, group: str, seq: int) -> bytes:
+    return canonical_bytes(
+        {
+            "app": "chat",
+            "author": author,
+            "group": group,
+            "op": "post",
+            "seq": seq,
+        }
+    )
 
 
 class ChatClient:
@@ -31,6 +44,8 @@ class ChatClient:
                 "group": cmd["group"],
                 "op": "join",
             }
+            if "pk" in cmd:
+                message["pk"] = cmd["pk"]
         elif name == "leave":
             message = {
                 "app": "chat",
@@ -39,14 +54,54 @@ class ChatClient:
                 "op": "leave",
             }
         elif name == "post":
-            message = {
-                "app": "chat",
-                "author": cmd["author"],
-                "group": cmd["group"],
-                "op": "post",
-                "seq": cmd["seq"],
-                "text": cmd["text"],
-            }
+            author = cmd["author"]
+            group = cmd["group"]
+            seq = cmd["seq"]
+            if all(k in cmd for k in ("to", "sk", "nonce")):
+                recipient = bytes.fromhex(cmd["to"])
+                sender_secret = bytes.fromhex(cmd["sk"])
+                nonce = bytes.fromhex(cmd["nonce"])
+                plaintext = cmd["text"].encode("utf-8")
+                sealed = box.seal(
+                    plaintext,
+                    nonce,
+                    recipient,
+                    sender_secret,
+                    aad=_chat_aad(author, group, seq),
+                )
+                message = {
+                    "app": "chat",
+                    "author": author,
+                    "box": sealed.hex(),
+                    "group": group,
+                    "op": "post",
+                    "seq": seq,
+                }
+            else:
+                message = {
+                    "app": "chat",
+                    "author": author,
+                    "group": group,
+                    "op": "post",
+                    "seq": seq,
+                    "text": cmd["text"],
+                }
+        elif name == "open":
+            author = cmd["author"]
+            group = cmd["group"]
+            seq = cmd["seq"]
+            boxed = bytes.fromhex(cmd["box"])
+            recipient_secret = bytes.fromhex(cmd["sk"])
+            sender_public = bytes.fromhex(cmd["pk"])
+            plain = box.open_box(
+                boxed,
+                sender_public,
+                recipient_secret,
+                aad=_chat_aad(author, group, seq),
+            )
+            if plain is None:
+                return {"event": "chat.open_failed"}
+            return {"event": "chat.opened", "text": plain.decode("utf-8")}
         elif name == "state":
             return {"event": "chat.state", "state": self.group.state()}
         else:

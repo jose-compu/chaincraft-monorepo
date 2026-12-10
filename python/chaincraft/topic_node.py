@@ -7,10 +7,23 @@ import sys
 import threading
 from typing import Any, Callable, Dict, Optional
 
-from . import IMPL
+from . import IMPL, box
+from .canonical import canonical_bytes
 from .envelope import ProtocolError
 from .mesh import MAX_STDIN_LINE, Mesh, emit, parse_listen
 from .topic import WIRE_TYPE, TopicGroup, relay_targets
+
+
+def _topic_aad(peer: str, topic: str, seq: int) -> bytes:
+    return canonical_bytes(
+        {
+            "app": "topic",
+            "op": "publish",
+            "peer": peer,
+            "seq": seq,
+            "topic": topic,
+        }
+    )
 
 
 class TopicClient:
@@ -48,6 +61,8 @@ class TopicClient:
                 "peer": cmd["peer"],
                 "topic": cmd["topic"],
             }
+            if "pk" in cmd:
+                message["pk"] = cmd["pk"]
         elif name == "unsubscribe":
             message = {
                 "app": "topic",
@@ -56,14 +71,47 @@ class TopicClient:
                 "topic": cmd["topic"],
             }
         elif name == "publish":
-            message = {
-                "app": "topic",
-                "op": "publish",
-                "peer": cmd["peer"],
-                "topic": cmd["topic"],
-                "seq": cmd["seq"],
-                "text": cmd["text"],
-            }
+            peer = cmd["peer"]
+            topic = cmd["topic"]
+            seq = cmd["seq"]
+            if all(k in cmd for k in ("to", "sk", "nonce")):
+                sealed = box.seal(
+                    cmd["text"].encode("utf-8"),
+                    bytes.fromhex(cmd["nonce"]),
+                    bytes.fromhex(cmd["to"]),
+                    bytes.fromhex(cmd["sk"]),
+                    aad=_topic_aad(peer, topic, seq),
+                )
+                message = {
+                    "app": "topic",
+                    "box": sealed.hex(),
+                    "op": "publish",
+                    "peer": peer,
+                    "seq": seq,
+                    "topic": topic,
+                }
+            else:
+                message = {
+                    "app": "topic",
+                    "op": "publish",
+                    "peer": peer,
+                    "topic": topic,
+                    "seq": seq,
+                    "text": cmd["text"],
+                }
+        elif name == "open":
+            peer = cmd["peer"]
+            topic = cmd["topic"]
+            seq = cmd["seq"]
+            plain = box.open_box(
+                bytes.fromhex(cmd["box"]),
+                bytes.fromhex(cmd["pk"]),
+                bytes.fromhex(cmd["sk"]),
+                aad=_topic_aad(peer, topic, seq),
+            )
+            if plain is None:
+                return {"event": "topic.open_failed"}
+            return {"event": "topic.opened", "text": plain.decode("utf-8")}
         elif name == "state":
             return {"event": "topic.state", "state": self.group.state()}
         else:

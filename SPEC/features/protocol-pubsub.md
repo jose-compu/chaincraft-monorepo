@@ -1,6 +1,6 @@
 # protocol.pubsub
 
-**Release:** 1.13.0
+**Release:** 1.14.0
 
 Topic-scoped publish/subscribe with subscriber state and a pinned relay rule.
 Envelope `type` is `app.topic`. This is not `app.pubsub`, which keeps room logs
@@ -24,16 +24,28 @@ A name is a `topic` or a `peer`.
 
 ```json
 {"app":"topic","op":"subscribe","topic":"news","peer":"alice"}
+{"app":"topic","op":"subscribe","topic":"news","peer":"alice","pk":"<64 lowercase hex>"}
 {"app":"topic","op":"unsubscribe","topic":"news","peer":"alice"}
 {"app":"topic","op":"publish","topic":"news","peer":"alice","text":"hello","seq":0}
+{"app":"topic","op":"publish","topic":"news","peer":"alice","box":"<sealed hex>","seq":1}
 ```
 
 Validation mirrors `app.pubsub` with `topic` / `peer` fields.
 
+A `publish` carries exactly one of `text` or `box`, with the same rules as
+`protocol.chat` `post` / `box` / `pk`.
+
+Associated data for a sealed publish is the canonical JSON bytes of:
+
+```json
+{"app":"topic","op":"publish","peer":"<peer>","seq":<seq>,"topic":"<topic>"}
+```
+
 ## State
 
-`state()` returns `topics` with `subscribers` and `posts` (`peer`, `seq`,
-`text`).
+`state()` returns `topics` with `subscribers` and `posts` (`peer`, `seq`, and
+either `text` or `box`). When at least one subscribe carried `pk`, the topic
+also has `keys` sorted by `peer` (`peer`, `pk`).
 
 ## Relay
 

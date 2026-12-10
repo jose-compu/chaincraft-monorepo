@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .canonical import MAX_SAFE_INT
 from .object import SharedObject
@@ -25,6 +25,11 @@ MAX_POSTS = 64
 MAX_TEXT = 1024
 
 _NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_LOWER_HEX = re.compile(r"^[0-9a-f]+$")
+_MIN_BOX = 12 + 16 + 1
+_MAX_BOX = 12 + 16 + MAX_TEXT
+
+PostPayload = Tuple[str, str]
 
 
 def _is_int(value: Any) -> bool:
@@ -33,6 +38,35 @@ def _is_int(value: Any) -> bool:
 
 def _name(value: Any) -> bool:
     return isinstance(value, str) and _NAME.fullmatch(value) is not None
+
+
+def _valid_pk(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 64 and _LOWER_HEX.fullmatch(value) is not None
+
+
+def _valid_box(value: Any) -> bool:
+    if not isinstance(value, str) or not value or _LOWER_HEX.fullmatch(value) is None:
+        return False
+    if len(value) % 2:
+        return False
+    raw = len(value) // 2
+    return _MIN_BOX <= raw <= _MAX_BOX
+
+
+def _post_payload(message: dict) -> Optional[PostPayload]:
+    has_text = "text" in message
+    has_box = "box" in message
+    if has_text == has_box:
+        return None
+    if has_text:
+        text = message.get("text")
+        if not isinstance(text, str) or not (1 <= len(text) <= MAX_TEXT):
+            return None
+        return ("text", text)
+    box = message.get("box")
+    if not _valid_box(box):
+        return None
+    return ("box", box)
 
 
 def relay_targets(
@@ -53,7 +87,8 @@ def relay_targets(
 class _Topic:
     def __init__(self) -> None:
         self.subscribers: set[str] = set()
-        self.posts: Dict[Tuple[str, int], str] = {}
+        self.keys: Dict[str, str] = {}
+        self.posts: Dict[Tuple[str, int], PostPayload] = {}
 
 
 class TopicGroup(SharedObject):
@@ -67,34 +102,43 @@ class TopicGroup(SharedObject):
         parsed = self._parse(message)
         if parsed is None:
             return
-        op, topic_name, peer, text, seq = parsed
+        op = parsed[0]
+        topic_name = parsed[1]
+        peer = parsed[2]
         if op == "subscribe":
+            pk = parsed[3]
             topic = self._topics.setdefault(topic_name, _Topic())
             topic.subscribers.add(peer)
+            if pk is not None:
+                topic.keys[peer] = pk
         elif op == "unsubscribe":
             topic = self._topics[topic_name]
             topic.subscribers.discard(peer)
+            topic.keys.pop(peer, None)
             if not topic.subscribers and not topic.posts:
                 del self._topics[topic_name]
         else:
-            self._topics[topic_name].posts[(peer, seq)] = text
+            field, value = parsed[3]
+            self._topics[topic_name].posts[(peer, parsed[4])] = (field, value)
 
     def state(self) -> Dict[str, Any]:
         topics = []
         for name in sorted(self._topics):
             topic = self._topics[name]
-            posts = [
-                {"peer": peer, "seq": seq, "text": text}
-                for (peer, seq), text in topic.posts.items()
-            ]
+            posts = []
+            for (peer, seq), (field, value) in topic.posts.items():
+                posts.append({"peer": peer, "seq": seq, field: value})
             posts.sort(key=lambda post: (post["seq"], post["peer"]))
-            topics.append(
-                {
-                    "name": name,
-                    "subscribers": sorted(topic.subscribers),
-                    "posts": posts,
-                }
-            )
+            entry: Dict[str, Any] = {
+                "name": name,
+                "subscribers": sorted(topic.subscribers),
+                "posts": posts,
+            }
+            if topic.keys:
+                entry["keys"] = [
+                    {"peer": peer, "pk": topic.keys[peer]} for peer in sorted(topic.keys)
+                ]
+            topics.append(entry)
         return {"topics": topics}
 
     def subscriber_map(self) -> Dict[str, List[str]]:
@@ -119,16 +163,19 @@ class TopicGroup(SharedObject):
             if existing is not None and peer not in existing.subscribers:
                 if len(existing.subscribers) >= MAX_SUBSCRIBERS:
                     return None
-            return ("subscribe", topic, peer, None, None)
+            pk = message.get("pk")
+            if pk is not None and not _valid_pk(pk):
+                return None
+            return ("subscribe", topic, peer, pk)
         if op == "unsubscribe":
             existing = self._topics.get(topic)
             if existing is None or peer not in existing.subscribers:
                 return None
-            return ("unsubscribe", topic, peer, None, None)
-        text = message.get("text")
-        seq = message.get("seq")
-        if not isinstance(text, str) or not (1 <= len(text) <= MAX_TEXT):
+            return ("unsubscribe", topic, peer, None)
+        payload = _post_payload(message)
+        if payload is None:
             return None
+        seq = message.get("seq")
         if not _is_int(seq) or not (0 <= seq <= MAX_SAFE_INT):
             return None
         existing = self._topics.get(topic)
@@ -136,4 +183,5 @@ class TopicGroup(SharedObject):
             return None
         if (peer, seq) in existing.posts or len(existing.posts) >= MAX_POSTS:
             return None
-        return ("publish", topic, peer, text, seq)
+        field, value = payload
+        return ("publish", topic, peer, (field, value), seq)

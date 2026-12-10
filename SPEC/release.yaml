@@ -11,10 +11,10 @@
 #   - every markdown file under SPEC/ is listed here
 #   - every listed file contains **Release:** <release>
 
-release: "1.13.0"
+release: "1.14.0"
 wire_protocol: 1
 status: current
-since: "2026-12-09"
+since: "2026-12-10"
 
 documents:
   - SPEC/features/app-pubsub.md
@@ -34,6 +34,7 @@ documents:
   - SPEC/features/consensus-poet.md
   - SPEC/features/consensus-pos.md
   - SPEC/features/consensus-pow.md
+  - SPEC/features/crypto-box.md
   - SPEC/features/crypto-ecdsa.md
   - SPEC/features/crypto-vdf.md
   - SPEC/features/crypto-vrf.md

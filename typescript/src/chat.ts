@@ -10,16 +10,20 @@ export const MAX_POSTS = 64;
 export const MAX_TEXT = 1024;
 
 const NAME = /^[A-Za-z0-9._-]{1,64}$/;
+const LOWER_HEX = /^[0-9a-f]+$/;
+const MIN_BOX = 12 + 16 + 1;
+const MAX_BOX = 12 + 16 + MAX_TEXT;
 
-type Post = { author: string; seq: number; text: string };
+type Post = { author: string; seq: number; text?: string; box?: string };
 
 type Op =
-  | { op: 'join'; group: string; author: string }
+  | { op: 'join'; group: string; author: string; pk?: string }
   | { op: 'leave'; group: string; author: string }
-  | { op: 'post'; group: string; author: string; text: string; seq: number };
+  | { op: 'post'; group: string; author: string; seq: number; text?: string; box?: string };
 
 interface Group {
   members: Set<string>;
+  keys: Map<string, string>;
   posts: Map<string, Post>;
 }
 
@@ -38,8 +42,42 @@ function postKey(author: string, seq: number): string {
   return `${author}\0${seq}`;
 }
 
+function validPk(value: JsonValue | undefined): value is string {
+  return typeof value === 'string' && value.length === 64 && LOWER_HEX.test(value);
+}
+
+function validBox(value: JsonValue | undefined): value is string {
+  if (typeof value !== 'string' || value.length === 0 || !LOWER_HEX.test(value)) {
+    return false;
+  }
+  if (value.length % 2 !== 0) return false;
+  const raw = value.length / 2;
+  return raw >= MIN_BOX && raw <= MAX_BOX;
+}
+
+function postPayload(obj: Record<string, JsonValue>): { text?: string; box?: string } | undefined {
+  const hasText = Object.prototype.hasOwnProperty.call(obj, 'text');
+  const hasBox = Object.prototype.hasOwnProperty.call(obj, 'box');
+  if (hasText === hasBox) return undefined;
+  if (hasText) {
+    const text = obj['text'];
+    if (typeof text !== 'string') return undefined;
+    const scalars = Array.from(text).length;
+    if (scalars < 1 || scalars > MAX_TEXT) return undefined;
+    return { text };
+  }
+  const box = obj['box'];
+  if (!validBox(box)) return undefined;
+  return { box };
+}
+
 export interface ChatGroupState {
-  groups: Array<{ name: string; members: string[]; posts: Post[] }>;
+  groups: Array<{
+    name: string;
+    members: string[];
+    posts: Post[];
+    keys?: Array<{ author: string; pk: string }>;
+  }>;
 }
 
 export class ChatGroup extends BaseSharedObject {
@@ -55,26 +93,27 @@ export class ChatGroup extends BaseSharedObject {
     if (parsed.op === 'join') {
       let group = this.groups.get(parsed.group);
       if (group === undefined) {
-        group = { members: new Set(), posts: new Map() };
+        group = { members: new Set(), keys: new Map(), posts: new Map() };
         this.groups.set(parsed.group, group);
       }
       group.members.add(parsed.author);
+      if (parsed.pk !== undefined) {
+        group.keys.set(parsed.author, parsed.pk);
+      }
     } else if (parsed.op === 'leave') {
       const group = this.groups.get(parsed.group);
       if (group !== undefined) {
         group.members.delete(parsed.author);
+        group.keys.delete(parsed.author);
         if (group.members.size === 0 && group.posts.size === 0) {
           this.groups.delete(parsed.group);
         }
       }
     } else {
-      this.groups
-        .get(parsed.group)
-        ?.posts.set(postKey(parsed.author, parsed.seq), {
-          author: parsed.author,
-          seq: parsed.seq,
-          text: parsed.text,
-        });
+      const post: Post = { author: parsed.author, seq: parsed.seq };
+      if (parsed.text !== undefined) post.text = parsed.text;
+      if (parsed.box !== undefined) post.box = parsed.box;
+      this.groups.get(parsed.group)?.posts.set(postKey(parsed.author, parsed.seq), post);
     }
   }
 
@@ -88,7 +127,13 @@ export class ChatGroup extends BaseSharedObject {
         if (a.seq > b.seq) return 1;
         return compareCodePoints(a.author, b.author);
       });
-      return { name, members, posts };
+      const entry: ChatGroupState['groups'][number] = { name, members, posts };
+      if (group.keys.size > 0) {
+        entry.keys = Array.from(group.keys.entries())
+          .sort(([a], [b]) => compareCodePoints(a, b))
+          .map(([author, pk]) => ({ author, pk }));
+      }
+      return entry;
     });
     return { groups };
   }
@@ -112,22 +157,34 @@ export class ChatGroup extends BaseSharedObject {
       ) {
         return undefined;
       }
-      return { op, group, author };
+      const pk = obj['pk'];
+      if (pk !== undefined && !validPk(pk)) return undefined;
+      return {
+        op,
+        group,
+        author,
+        ...(pk !== undefined ? { pk } : {}),
+      };
     }
     if (op === 'leave') {
       if (existing === undefined || !existing.members.has(author)) return undefined;
       return { op, group, author };
     }
-    const text = obj['text'];
+    const payload = postPayload(obj);
+    if (payload === undefined) return undefined;
     const seq = obj['seq'];
-    if (typeof text !== 'string') return undefined;
-    const scalars = Array.from(text).length;
-    if (scalars < 1 || scalars > MAX_TEXT) return undefined;
     if (!isInt(seq) || seq < 0 || seq > MAX_SAFE_INT) return undefined;
     if (existing === undefined || !existing.members.has(author)) return undefined;
     if (existing.posts.has(postKey(author, seq)) || existing.posts.size >= MAX_POSTS) {
       return undefined;
     }
-    return { op: 'post', group, author, text, seq };
+    return {
+      op: 'post',
+      group,
+      author,
+      seq,
+      ...(payload.text !== undefined ? { text: payload.text } : {}),
+      ...(payload.box !== undefined ? { box: payload.box } : {}),
+    };
   }
 }

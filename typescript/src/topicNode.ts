@@ -3,8 +3,9 @@
 
 import * as readline from 'node:readline';
 
+import * as box from './box.ts';
 import { relayTargets, TopicGroup, WIRE_TYPE } from './topic.ts';
-import { type JsonValue } from './canonical.ts';
+import { canonicalBytes, type JsonValue } from './canonical.ts';
 import { IMPL } from './features.ts';
 import { ProtocolError } from './errors.ts';
 import { Mesh, parseListen } from './mesh.ts';
@@ -27,6 +28,16 @@ mesh.onApp = (typeName, data) => {
 const listen = parseListen(process.argv[2]);
 await mesh.start(listen.host, listen.port);
 emit({ event: 'ready', addr: mesh.listenAddr, impl: IMPL });
+
+function topicAad(peer: string, topic: string, seq: number): Uint8Array {
+  return canonicalBytes({
+    app: 'topic',
+    op: 'publish',
+    peer,
+    seq,
+    topic,
+  });
+}
 
 function handleTopic(cmd: Record<string, unknown>): Record<string, unknown> | undefined {
   const name = cmd['cmd'];
@@ -56,6 +67,7 @@ function handleTopic(cmd: Record<string, unknown>): Record<string, unknown> | un
       op: 'subscribe',
       topic: cmd['topic'] as string,
       peer: cmd['peer'] as string,
+      ...(cmd['pk'] !== undefined ? { pk: cmd['pk'] as string } : {}),
     };
   } else if (name === 'unsubscribe') {
     message = {
@@ -65,14 +77,47 @@ function handleTopic(cmd: Record<string, unknown>): Record<string, unknown> | un
       peer: cmd['peer'] as string,
     };
   } else if (name === 'publish') {
-    message = {
-      app: 'topic',
-      op: 'publish',
-      topic: cmd['topic'] as string,
-      peer: cmd['peer'] as string,
-      text: cmd['text'] as string,
-      seq: cmd['seq'] as number,
-    };
+    const peer = cmd['peer'] as string;
+    const topic = cmd['topic'] as string;
+    const seq = cmd['seq'] as number;
+    if (cmd['to'] !== undefined && cmd['sk'] !== undefined && cmd['nonce'] !== undefined) {
+      const sealed = box.seal(
+        new TextEncoder().encode(cmd['text'] as string),
+        Uint8Array.from(Buffer.from(cmd['nonce'] as string, 'hex')),
+        Uint8Array.from(Buffer.from(cmd['to'] as string, 'hex')),
+        Uint8Array.from(Buffer.from(cmd['sk'] as string, 'hex')),
+        topicAad(peer, topic, seq),
+      );
+      message = {
+        app: 'topic',
+        op: 'publish',
+        topic,
+        peer,
+        seq,
+        box: Buffer.from(sealed).toString('hex'),
+      };
+    } else {
+      message = {
+        app: 'topic',
+        op: 'publish',
+        topic,
+        peer,
+        text: cmd['text'] as string,
+        seq,
+      };
+    }
+  } else if (name === 'open') {
+    const peer = cmd['peer'] as string;
+    const topic = cmd['topic'] as string;
+    const seq = cmd['seq'] as number;
+    const plain = box.openBox(
+      Uint8Array.from(Buffer.from(cmd['box'] as string, 'hex')),
+      Uint8Array.from(Buffer.from(cmd['pk'] as string, 'hex')),
+      Uint8Array.from(Buffer.from(cmd['sk'] as string, 'hex')),
+      topicAad(peer, topic, seq),
+    );
+    if (plain === null) return { event: 'topic.open_failed' };
+    return { event: 'topic.opened', text: new TextDecoder().decode(plain) };
   } else if (name === 'state') {
     return { event: 'topic.state', state: group.state() };
   } else {

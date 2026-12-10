@@ -7,8 +7,8 @@
 [![License: MIT](https://img.shields.io/github/license/jose-compu/chaincraft-monorepo?style=flat-square)](https://github.com/jose-compu/chaincraft-monorepo/blob/main/LICENSE)
 
 Rust implementation of the Chaincraft wire protocol and object semantics.
-Release **[1.13.0](https://crates.io/crates/chaincraft/1.13.0)** on crates.io.
-1.13.0 adds safer `chain.transfer` checks, `protocol.chat`, and `protocol.pubsub`.
+Release **[1.14.0](https://crates.io/crates/chaincraft/1.14.0)** on crates.io.
+1.14.0 adds safer `chain.transfer` checks, `protocol.chat`, and `protocol.pubsub`.
 48 of 48 registry features.
 
 Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,
@@ -30,7 +30,7 @@ gossips `app.hello`.
 
 ```toml
 [dependencies]
-chaincraft = "1.13.0"
+chaincraft = "1.14.0"
 ```
 
 ```rust

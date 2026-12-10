@@ -40,6 +40,7 @@ FEATURES = frozenset(
         "crypto.ecdsa",
         "crypto.vdf",
         "crypto.vrf",
+        "crypto.box",
         "discovery.peer",
         "discovery.local",
         "discovery.ban",

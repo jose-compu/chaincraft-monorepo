@@ -78,6 +78,84 @@
           ]
         }
       ]
+    },
+    {
+      "name": "sealed post with public keys",
+      "steps": [
+        {
+          "message_json": "{\"app\":\"chat\",\"author\":\"alice\",\"group\":\"general\",\"op\":\"join\",\"pk\":\"8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a\"}",
+          "accepted": true,
+          "groups": [
+            {
+              "name": "general",
+              "members": [
+                "alice"
+              ],
+              "posts": [],
+              "keys": [
+                {
+                  "author": "alice",
+                  "pk": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "message_json": "{\"app\":\"chat\",\"author\":\"bob\",\"group\":\"general\",\"op\":\"join\",\"pk\":\"de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f\"}",
+          "accepted": true,
+          "groups": [
+            {
+              "name": "general",
+              "members": [
+                "alice",
+                "bob"
+              ],
+              "posts": [],
+              "keys": [
+                {
+                  "author": "alice",
+                  "pk": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+                },
+                {
+                  "author": "bob",
+                  "pk": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "message_json": "{\"app\":\"chat\",\"author\":\"alice\",\"box\":\"000102030405060708090a0b95938d32ddf437b19a72eeafdbfb50817d7e59ebf8b9\",\"group\":\"general\",\"op\":\"post\",\"seq\":1}",
+          "accepted": true,
+          "groups": [
+            {
+              "name": "general",
+              "members": [
+                "alice",
+                "bob"
+              ],
+              "posts": [
+                {
+                  "author": "alice",
+                  "seq": 1,
+                  "box": "000102030405060708090a0b95938d32ddf437b19a72eeafdbfb50817d7e59ebf8b9"
+                }
+              ],
+              "keys": [
+                {
+                  "author": "alice",
+                  "pk": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+                },
+                {
+                  "author": "bob",
+                  "pk": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

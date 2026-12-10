@@ -59,6 +59,7 @@ import {
   StateMemento,
   bytesToHex,
   canonicalJson,
+  box,
   control,
   ecdsa,
   decodeDatagram,
@@ -405,6 +406,51 @@ eachCase('vrf.json', 'invalid', (c) => {
       bytes(c['output']),
     ),
     false,
+  );
+});
+
+eachCase('crypto-box.json', 'keys', (c) => {
+  assert.equal(toHex(box.publicKey(bytes(c['secret_key']))), c['public_key']);
+});
+
+eachCase('crypto-box.json', 'roundtrip', (c) => {
+  const aad = bytes(c['aad_hex']);
+  const sealed = box.seal(
+    bytes(c['plaintext_hex']),
+    bytes(c['nonce']),
+    bytes(c['recipient_public']),
+    bytes(c['sender_secret']),
+    aad,
+  );
+  assert.equal(toHex(sealed), c['sealed']);
+  const senderPk = box.publicKey(bytes(c['sender_secret']));
+  const opened = box.openBox(sealed, senderPk, bytes(c['recipient_secret']), aad);
+  assert.deepEqual(opened, bytes(c['plaintext_hex']));
+});
+
+eachCase('crypto-box.json', 'open_reject', (c) => {
+  const aad = bytes(c['aad_hex']);
+  assert.equal(
+    box.openBox(
+      bytes(c['sealed']),
+      bytes(c['sender_public']),
+      bytes(c['recipient_secret']),
+      aad,
+    ),
+    null,
+  );
+});
+
+eachCase('crypto-box.json', 'seal_reject', (c) => {
+  const aad = bytes(c['aad_hex']);
+  assert.throws(() =>
+    box.seal(
+      bytes(c['plaintext_hex']),
+      bytes(c['nonce']),
+      bytes(c['recipient_public']),
+      bytes(c['sender_secret']),
+      aad,
+    ),
   );
 });
 
@@ -1431,6 +1477,7 @@ test('every vector file declares its feature', () => {
     'ecdsa.json',
     'vdf.json',
     'vrf.json',
+    'crypto-box.json',
     'discovery-peer.json',
     'discovery-ban.json',
     'discovery-local.json',

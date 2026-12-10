@@ -23,6 +23,7 @@ pub mod consensus_pox;
 pub mod control;
 pub mod crdt;
 pub mod crypto;
+pub mod crypto_box;
 pub mod dedup;
 pub mod discovery;
 pub mod ecdsa;
