@@ -918,6 +918,55 @@ def test_consensus_pbft_replay(case):
         }, where
 
 
+@cases("consensus-tendermint.json", "replay")
+def test_consensus_tendermint_replay(case):
+    from chaincraft.consensus_tendermint import Tendermint
+
+    obj = Tendermint()
+    for index, step in enumerate(case["steps"]):
+        message = parse_json(step["message_json"])
+        where = f"step {index}"
+        accepted = obj.is_valid(message)
+        assert accepted is step["accepted"], where
+        if accepted:
+            obj.add_message(message)
+        assert obj.state() == {
+            "decided": step["decided"],
+            "height": step["height"],
+            "locked_digest": step["locked_digest"],
+            "locked_round": step["locked_round"],
+            "precommits": step["precommits"],
+            "prevotes": step["prevotes"],
+            "round": step["round"],
+        }, where
+
+
+@cases("consensus-hotstuff.json", "replay")
+def test_consensus_hotstuff_replay(case):
+    from chaincraft.consensus_hotstuff import HotStuff
+
+    obj = HotStuff()
+    for index, step in enumerate(case["steps"]):
+        message = parse_json(step["message_json"])
+        where = f"step {index}"
+        accepted = obj.is_valid(message)
+        assert accepted is step["accepted"], where
+        if accepted:
+            obj.add_message(message)
+        assert obj.state() == {
+            "commit": step["commit"],
+            "commit_qc": step["commit_qc"],
+            "decide": step["decide"],
+            "decided": step["decided"],
+            "locked_digest": step["locked_digest"],
+            "precommit": step["precommit"],
+            "precommit_qc": step["precommit_qc"],
+            "prepare": step["prepare"],
+            "prepare_qc": step["prepare_qc"],
+            "view": step["view"],
+        }, where
+
+
 @cases("consensus-avalanche.json", "replay")
 def test_consensus_avalanche_replay(case):
     from chaincraft.consensus_avalanche import Avalanche

@@ -411,6 +411,30 @@ features:
       rust:       { state: implemented, since: "2026-11-26" }
       typescript: { state: implemented, since: "2026-11-26" }
 
+  - id: consensus.tendermint
+    level: 2
+    backfill: true
+    since: "2026-12-12"
+    spec: SPEC/features/consensus-tendermint.md
+    summary: Tendermint-style propose, prevote, precommit with tick rounds
+    vectors: conformance/vectors/consensus-tendermint.json
+    status:
+      python:     { state: implemented, since: "2026-12-12" }
+      rust:       { state: implemented, since: "2026-12-12" }
+      typescript: { state: implemented, since: "2026-12-12" }
+
+  - id: consensus.hotstuff
+    level: 2
+    backfill: true
+    since: "2026-12-12"
+    spec: SPEC/features/consensus-hotstuff.md
+    summary: HotStuff prepare, pre-commit, commit, decide with quorum certificates
+    vectors: conformance/vectors/consensus-hotstuff.json
+    status:
+      python:     { state: implemented, since: "2026-12-12" }
+      rust:       { state: implemented, since: "2026-12-12" }
+      typescript: { state: implemented, since: "2026-12-12" }
+
   - id: ledger.balance
     level: 2
     spec: SPEC/features/ledger-balance.md

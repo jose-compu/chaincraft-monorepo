@@ -80,6 +80,11 @@ export {
   DEFAULT_K as AVALANCHE_DEFAULT_K,
 } from './consensusAvalanche.ts';
 export { PBFT, DEFAULT_REPLICAS as PBFT_DEFAULT_REPLICAS } from './consensusPbft.ts';
+export {
+  Tendermint,
+  DEFAULT_REPLICAS as TENDERMINT_DEFAULT_REPLICAS,
+} from './consensusTendermint.ts';
+export { HotStuff, DEFAULT_REPLICAS as HOTSTUFF_DEFAULT_REPLICAS } from './consensusHotstuff.ts';
 export { ProofOfStake, DEFAULT_SEED, DEFAULT_VALIDATORS, proposerFor } from './consensusPos.ts';
 export { ProofOfAuthority, blockId as poaBlockId, proposerFor as poaProposerFor } from './consensusPoa.ts';
 export {

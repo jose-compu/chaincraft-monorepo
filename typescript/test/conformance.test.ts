@@ -18,6 +18,8 @@ import {
   CanonicalError,
   Avalanche,
   PBFT,
+  Tendermint,
+  HotStuff,
   ProofOfStake,
   ProofOfAuthority,
   Ouroboros,
@@ -1315,6 +1317,49 @@ eachCase('consensus-pbft.json', 'replay', (c) => {
   }
 });
 
+eachCase('consensus-tendermint.json', 'replay', (c) => {
+  const obj = new Tendermint();
+  for (const [index, step] of c['steps'].entries()) {
+    const message = parseJson(step['message_json']);
+    const where = `step ${index}`;
+    const accepted = obj.isValid(message);
+    assert.equal(accepted, step['accepted'], where);
+    if (accepted) obj.addMessage(message);
+    assert.deepEqual(obj.state(), {
+      decided: step['decided'],
+      height: step['height'],
+      locked_digest: step['locked_digest'],
+      locked_round: step['locked_round'],
+      precommits: step['precommits'],
+      prevotes: step['prevotes'],
+      round: step['round'],
+    }, where);
+  }
+});
+
+eachCase('consensus-hotstuff.json', 'replay', (c) => {
+  const obj = new HotStuff();
+  for (const [index, step] of c['steps'].entries()) {
+    const message = parseJson(step['message_json']);
+    const where = `step ${index}`;
+    const accepted = obj.isValid(message);
+    assert.equal(accepted, step['accepted'], where);
+    if (accepted) obj.addMessage(message);
+    assert.deepEqual(obj.state(), {
+      commit: step['commit'],
+      commit_qc: step['commit_qc'],
+      decide: step['decide'],
+      decided: step['decided'],
+      locked_digest: step['locked_digest'],
+      precommit: step['precommit'],
+      precommit_qc: step['precommit_qc'],
+      prepare: step['prepare'],
+      prepare_qc: step['prepare_qc'],
+      view: step['view'],
+    }, where);
+  }
+});
+
 // --- Level 2 NAT ------------------------------------------------------------
 
 eachCase('discovery-nat.json', 'request', (c) => {
@@ -1489,6 +1534,8 @@ test('every vector file declares its feature', () => {
     'consensus-pow.json',
     'consensus-pos.json',
     'consensus-pbft.json',
+    'consensus-tendermint.json',
+    'consensus-hotstuff.json',
     'consensus-avalanche.json',
     'ledger-balance.json',
     'ledger-utxo.json',

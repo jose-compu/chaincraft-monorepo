@@ -108,12 +108,12 @@ Python, TypeScript and Rust all cover Level 0, Level 1, the Level 2
 registry, a BitTorrent swarm, address URIs, NAT traversal, Avalanche,
 and a last-write-wins CRDT:
 53 of 53 features each (TypeScript 52 implemented plus the UDP framing exemption).
-The spec release is 1.14.1 (`SPEC/release.yaml`). The wire protocol number stays 1.
-Git tag [`v1.14.1`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.1).
-[PyPI `chaincraft` 1.14.1](https://pypi.org/project/chaincraft/1.14.1/),
-[crates.io `chaincraft` 1.14.1](https://crates.io/crates/chaincraft) and
-[npm `@chaincraft/core` 1.14.1](https://www.npmjs.com/package/@chaincraft/core).
-Release 1.14.1 speeds up CI and local pushes with affected test selection, an opt-in
+The spec release is 1.15.0 (`SPEC/release.yaml`). The wire protocol number stays 1.
+Git tag [`v1.15.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.15.0).
+[PyPI `chaincraft` 1.15.0](https://pypi.org/project/chaincraft/1.15.0/),
+[crates.io `chaincraft` 1.15.0](https://crates.io/crates/chaincraft) and
+[npm `@chaincraft/core` 1.15.0](https://www.npmjs.com/package/@chaincraft/core).
+Release 1.15.0 speeds up CI and local pushes with affected test selection, an opt-in
 pre-push hook, dependency caches, and a daily full suite on `main`. Wire behaviour and
 conformance vectors are unchanged from 1.14.0. Release 1.14.0 tightened signed transfers,
 added mesh `protocol.chat` and `protocol.pubsub`, and keeps `node.preset` behaviour from 1.12.2:

@@ -1,0 +1,584 @@
+{
+  "feature": "consensus.hotstuff",
+  "spec": "SPEC/features/consensus-hotstuff.md",
+  "description": "HotStuff object: prepare / pre-commit / commit / decide, quorum 2f+1.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "replicas": [
+    "r0",
+    "r1",
+    "r2",
+    "r3"
+  ],
+  "quorum": 3,
+  "value_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+  "replay": [
+    {
+      "name": "quorum decide",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r0\",\"value\":\"hello\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 1,
+          "prepare_qc": [],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r1\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 2,
+          "prepare_qc": [],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r2\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r0\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 1,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r1\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 2,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r2\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 3,
+          "precommit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"commit\",\"replica\":\"r0\",\"view\":0}",
+          "accepted": true,
+          "commit": 1,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 3,
+          "precommit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"commit\",\"replica\":\"r1\",\"view\":0}",
+          "accepted": true,
+          "commit": 2,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 3,
+          "precommit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"commit\",\"replica\":\"r2\",\"view\":0}",
+          "accepted": true,
+          "commit": 3,
+          "commit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 3,
+          "precommit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"decide\",\"replica\":\"r0\",\"view\":0}",
+          "accepted": true,
+          "commit": 3,
+          "commit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "decide": 1,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 3,
+          "precommit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"decide\",\"replica\":\"r1\",\"view\":0}",
+          "accepted": true,
+          "commit": 3,
+          "commit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "decide": 2,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 3,
+          "precommit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"decide\",\"replica\":\"r2\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [
+            {
+              "digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+              "view": 0
+            }
+          ],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 0,
+          "prepare_qc": [],
+          "view": 1
+        }
+      ]
+    },
+    {
+      "name": "non-leader prepare with value rejected",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r1\",\"value\":\"hello\",\"view\":0}",
+          "accepted": false,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 0,
+          "prepare_qc": [],
+          "view": 0
+        }
+      ]
+    },
+    {
+      "name": "prepare for a later view is valid but ignored",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r0\",\"view\":9}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 0,
+          "prepare_qc": [],
+          "view": 0
+        }
+      ]
+    },
+    {
+      "name": "tick keeps the lock",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r0\",\"value\":\"hello\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 1,
+          "prepare_qc": [],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r1\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 2,
+          "prepare_qc": [],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r2\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r0\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 1,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r1\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 2,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r2\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 3,
+          "precommit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"phase\":\"tick\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 0,
+          "prepare_qc": [],
+          "view": 1
+        }
+      ]
+    },
+    {
+      "name": "prepare against the lock is ignored",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r0\",\"value\":\"hello\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 1,
+          "prepare_qc": [],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r1\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 2,
+          "prepare_qc": [],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r2\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r0\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 1,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r1\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 2,
+          "precommit_qc": [],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"pre-commit\",\"replica\":\"r2\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 3,
+          "precommit_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "prepare": 3,
+          "prepare_qc": [
+            "r0",
+            "r1",
+            "r2"
+          ],
+          "view": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"phase\":\"tick\",\"view\":0}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 0,
+          "prepare_qc": [],
+          "view": 1
+        },
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"d448c0e0f65da7948e3edb7805b5272b54f75f427c33333157324b626f5ca51f\",\"phase\":\"prepare\",\"replica\":\"r1\",\"value\":\"other\",\"view\":1}",
+          "accepted": true,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 0,
+          "prepare_qc": [],
+          "view": 1
+        }
+      ]
+    },
+    {
+      "name": "boolean view rejected",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"hotstuff\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"phase\":\"prepare\",\"replica\":\"r0\",\"value\":\"hello\",\"view\":true}",
+          "accepted": false,
+          "commit": 0,
+          "commit_qc": [],
+          "decide": 0,
+          "decided": [],
+          "locked_digest": "",
+          "precommit": 0,
+          "precommit_qc": [],
+          "prepare": 0,
+          "prepare_qc": [],
+          "view": 0
+        }
+      ]
+    }
+  ]
+}

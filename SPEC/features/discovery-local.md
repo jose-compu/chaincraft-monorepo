@@ -1,6 +1,6 @@
 # discovery.local
 
-**Release:** 1.14.1
+**Release:** 1.15.0
 
 Policy for filling the address book from a neighbor's current peer list.
 
