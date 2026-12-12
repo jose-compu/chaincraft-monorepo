@@ -1,6 +1,6 @@
 # mempool.basic
 
-**Release:** 1.14.1
+**Release:** 1.15.0
 
 Prototype transaction pool. It governs admission and retention: size,
 minimum fee, per-sender cap, time-to-live and replace-by-fee.

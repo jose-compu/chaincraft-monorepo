@@ -1,6 +1,6 @@
 # Chaincraft Object Semantics — v1 (Level 1)
 
-**Release:** 1.14.1
+**Release:** 1.15.0
 
 **Status:** Current
 **Scope:** Level 1. Behaviour that MUST match across implementations so that the same
@@ -49,7 +49,8 @@ that: its state is the messages it has applied, and a later message may fill a
 gap. Publish-subscribe, a chat room, an event stream, a BitTorrent swarm, and the
 content-addressed store are this kind of object. Shared state, when it is
 required, is a separate feature class: `consensus.pow`, `consensus.pos`,
-and `consensus.pbft`, plus a ledger when the protocol is a chain. Those
+`consensus.pbft`, `consensus.tendermint`, and `consensus.hotstuff`, plus a
+ledger when the protocol is a chain. Those
 objects override `add_message` and the snapshot. The others do not.
 
 Every protocol has the same two paths. Gossip is relayed. Control is written

@@ -48,6 +48,8 @@ src/
   consensusBeacon.ts Prototype randomness beacon
   consensusPos.ts    Prototype PoS object
   consensusPbft.ts   Prototype PBFT object
+  consensusTendermint.ts  Prototype Tendermint object
+  consensusHotstuff.ts  Prototype HotStuff object
   ledgerBalance.ts   Prototype account ledger
   ledgerUtxo.ts      Prototype UTXO ledger
   mempool.ts     Prototype transaction pool

@@ -42,6 +42,8 @@ src/
   consensus_beacon.rs  Prototype randomness beacon
   consensus_pos.rs   Prototype PoS object
   consensus_pbft.rs  Prototype PBFT object
+  consensus_tendermint.rs  Prototype Tendermint object
+  consensus_hotstuff.rs  Prototype HotStuff object
   ledger_balance.rs  Prototype account ledger
   ledger_utxo.rs     Prototype UTXO ledger
   mempool.rs     Prototype transaction pool

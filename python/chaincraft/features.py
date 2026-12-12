@@ -48,6 +48,8 @@ FEATURES = frozenset(
         "consensus.pow",
         "consensus.pos",
         "consensus.pbft",
+        "consensus.tendermint",
+        "consensus.hotstuff",
         "consensus.poa",
         "consensus.poet",
         "consensus.avalanche",

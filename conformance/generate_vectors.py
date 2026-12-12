@@ -34,7 +34,9 @@ from chaincraft import (  # noqa: E402
     vrf,
 )
 from chaincraft.consensus_avalanche import Avalanche  # noqa: E402
+from chaincraft.consensus_hotstuff import HotStuff  # noqa: E402
 from chaincraft.consensus_pbft import PBFT  # noqa: E402
+from chaincraft.consensus_tendermint import Tendermint  # noqa: E402
 from chaincraft.consensus_pos import ProofOfStake, proposer_for  # noqa: E402
 from chaincraft.consensus_beacon import (  # noqa: E402
     GENESIS_PREVIOUS,
@@ -2592,6 +2594,200 @@ def consensus_pbft_vectors() -> Dict[str, Any]:
         ),
         "replicas": list(PBFT().replicas),
         "quorum": PBFT().quorum,
+        "value_digest": digest,
+        "replay": replay,
+    }
+
+
+def consensus_tendermint_vectors() -> Dict[str, Any]:
+    value = "hello"
+    digest = merkle_digest(value)
+    height, round_ = 1, 0
+    other_digest = merkle_digest("other")
+
+    def vote(phase: str, replica: str, *, h: int = height, r: int = round_) -> Dict[str, Any]:
+        msg: Dict[str, Any] = {
+            "consensus": "tendermint",
+            "digest": digest,
+            "height": h,
+            "phase": phase,
+            "replica": replica,
+            "round": r,
+        }
+        if phase == "propose":
+            msg["value"] = value
+        return msg
+
+    def tick(h: int = height, r: int = round_) -> Dict[str, Any]:
+        return {
+            "consensus": "tendermint",
+            "height": h,
+            "phase": "tick",
+            "round": r,
+        }
+
+    happy = [
+        vote("propose", "r0"),
+        vote("prevote", "r0"),
+        vote("prevote", "r1"),
+        vote("prevote", "r2"),
+        vote("precommit", "r0"),
+        vote("precommit", "r1"),
+        vote("precommit", "r2"),
+    ]
+    bad_proposer = {**vote("propose", "r1"), "value": value}
+    future_prevote = {**vote("prevote", "r1"), "round": 9}
+    lock_then_tick = [
+        vote("propose", "r0"),
+        vote("prevote", "r0"),
+        vote("prevote", "r1"),
+        vote("prevote", "r2"),
+        tick(),
+    ]
+    propose_against_lock = {
+        "consensus": "tendermint",
+        "digest": other_digest,
+        "height": 1,
+        "phase": "propose",
+        "replica": "r1",
+        "round": 1,
+        "value": "other",
+    }
+    duplicate_prevote = [
+        vote("propose", "r0"),
+        vote("prevote", "r0"),
+        vote("prevote", "r0"),
+    ]
+    replay = [
+        _replay_object("quorum decide", Tendermint, happy),
+        _replay_object("non-proposer propose rejected", Tendermint, [bad_proposer]),
+        _replay_object(
+            "prevote for a later round is valid but ignored",
+            Tendermint,
+            [future_prevote],
+        ),
+        _replay_object("tick keeps the lock", Tendermint, lock_then_tick),
+        _replay_object(
+            "propose against the lock is ignored",
+            Tendermint,
+            lock_then_tick + [propose_against_lock],
+        ),
+        _replay_object(
+            "duplicate prevote does not increase the count",
+            Tendermint,
+            duplicate_prevote,
+        ),
+    ]
+    return {
+        **header(
+            "consensus.tendermint",
+            "SPEC/features/consensus-tendermint.md",
+            "Tendermint object: propose / prevote / precommit, quorum 2f+1.",
+        ),
+        "replicas": list(Tendermint().replicas),
+        "quorum": Tendermint().quorum,
+        "value_digest": digest,
+        "replay": replay,
+    }
+
+
+def consensus_hotstuff_vectors() -> Dict[str, Any]:
+    value = "hello"
+    digest = merkle_digest(value)
+    view = 0
+    other_digest = merkle_digest("other")
+
+    def vote(phase: str, replica: str, *, v: int = view) -> Dict[str, Any]:
+        msg: Dict[str, Any] = {
+            "consensus": "hotstuff",
+            "digest": digest,
+            "phase": phase,
+            "replica": replica,
+            "view": v,
+        }
+        if phase == "prepare" and replica == "r0" and v == 0:
+            msg["value"] = value
+        return msg
+
+    def tick(v: int = view) -> Dict[str, Any]:
+        return {"consensus": "hotstuff", "phase": "tick", "view": v}
+
+    happy = [
+        vote("prepare", "r0"),
+        vote("prepare", "r1"),
+        vote("prepare", "r2"),
+        vote("pre-commit", "r0"),
+        vote("pre-commit", "r1"),
+        vote("pre-commit", "r2"),
+        vote("commit", "r0"),
+        vote("commit", "r1"),
+        vote("commit", "r2"),
+        vote("decide", "r0"),
+        vote("decide", "r1"),
+        vote("decide", "r2"),
+    ]
+    bad_leader_value = {
+        "consensus": "hotstuff",
+        "digest": digest,
+        "phase": "prepare",
+        "replica": "r1",
+        "value": value,
+        "view": 0,
+    }
+    future_prepare = {**vote("prepare", "r0", v=9), "view": 9}
+    lock_then_tick = [
+        vote("prepare", "r0"),
+        vote("prepare", "r1"),
+        vote("prepare", "r2"),
+        vote("pre-commit", "r0"),
+        vote("pre-commit", "r1"),
+        vote("pre-commit", "r2"),
+        tick(),
+    ]
+    prepare_against_lock = {
+        "consensus": "hotstuff",
+        "digest": other_digest,
+        "phase": "prepare",
+        "replica": "r1",
+        "value": "other",
+        "view": 1,
+    }
+    bool_view = {
+        "consensus": "hotstuff",
+        "digest": digest,
+        "phase": "prepare",
+        "replica": "r0",
+        "value": value,
+        "view": True,
+    }
+    replay = [
+        _replay_object("quorum decide", HotStuff, happy),
+        _replay_object(
+            "non-leader prepare with value rejected",
+            HotStuff,
+            [bad_leader_value],
+        ),
+        _replay_object(
+            "prepare for a later view is valid but ignored",
+            HotStuff,
+            [future_prepare],
+        ),
+        _replay_object("tick keeps the lock", HotStuff, lock_then_tick),
+        _replay_object(
+            "prepare against the lock is ignored",
+            HotStuff,
+            lock_then_tick + [prepare_against_lock],
+        ),
+        _replay_object("boolean view rejected", HotStuff, [bool_view]),
+    ]
+    return {
+        **header(
+            "consensus.hotstuff",
+            "SPEC/features/consensus-hotstuff.md",
+            "HotStuff object: prepare / pre-commit / commit / decide, quorum 2f+1.",
+        ),
+        "replicas": list(HotStuff().replicas),
+        "quorum": HotStuff().quorum,
         "value_digest": digest,
         "replay": replay,
     }
@@ -5589,6 +5785,8 @@ def main() -> int:
     write("consensus-pow.json", consensus_pow_vectors())
     write("consensus-pos.json", consensus_pos_vectors())
     write("consensus-pbft.json", consensus_pbft_vectors())
+    write("consensus-tendermint.json", consensus_tendermint_vectors())
+    write("consensus-hotstuff.json", consensus_hotstuff_vectors())
     write("consensus-avalanche.json", consensus_avalanche_vectors())
     print("\nLevel 2 — ledgers")
     write("ledger-balance.json", ledger_balance_vectors())

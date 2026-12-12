@@ -17,6 +17,7 @@ use chaincraft::channel::{self, LoopBus, LoopChannel};
 use chaincraft::cli::NodeSession;
 use chaincraft::consensus_avalanche::Avalanche;
 use chaincraft::consensus_beacon::{pulse_id, RandomnessBeacon, GENESIS_PREVIOUS};
+use chaincraft::consensus_hotstuff::HotStuff;
 use chaincraft::consensus_ouroboros::Ouroboros;
 use chaincraft::consensus_pbft::Pbft;
 use chaincraft::consensus_poa::ProofOfAuthority;
@@ -24,6 +25,7 @@ use chaincraft::consensus_poet::ProofOfElapsedTime;
 use chaincraft::consensus_pos::ProofOfStake;
 use chaincraft::consensus_pow::ProofOfWork;
 use chaincraft::consensus_pox::ProofOfTransfer;
+use chaincraft::consensus_tendermint::Tendermint;
 use chaincraft::control;
 use chaincraft::crdt::CrdtKv;
 use chaincraft::crypto::{public_key_hex, sign, verify, Algorithm};
@@ -1655,6 +1657,162 @@ fn consensus_pbft_replay() {
 }
 
 #[test]
+fn consensus_tendermint_replay() {
+    let doc = load("consensus-tendermint.json");
+    for case in doc["replay"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let mut obj = Tendermint::default_set();
+        for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
+            let where_ = format!("{name} step {index}");
+            let message = parse_json(step["message_json"].as_str().unwrap()).unwrap();
+            let accepted = obj.is_valid(&message);
+            assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
+            if accepted {
+                obj.add_message(&message, None);
+            }
+            let snap = obj.state_snapshot();
+            assert_eq!(
+                snap.height,
+                step["height"].as_i64().unwrap(),
+                "{where_} height"
+            );
+            assert_eq!(
+                snap.round,
+                step["round"].as_i64().unwrap(),
+                "{where_} round"
+            );
+            assert_eq!(
+                snap.locked_round,
+                step["locked_round"].as_i64().unwrap(),
+                "{where_} locked_round"
+            );
+            assert_eq!(
+                snap.locked_digest,
+                step["locked_digest"].as_str().unwrap(),
+                "{where_} locked_digest"
+            );
+            assert_eq!(
+                snap.prevotes,
+                step["prevotes"].as_u64().unwrap() as usize,
+                "{where_} prevotes"
+            );
+            assert_eq!(
+                snap.precommits,
+                step["precommits"].as_u64().unwrap() as usize,
+                "{where_} precommits"
+            );
+            let expected: Vec<(String, i64, i64)> = step["decided"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| {
+                    (
+                        item["digest"].as_str().unwrap().to_owned(),
+                        item["height"].as_i64().unwrap(),
+                        item["round"].as_i64().unwrap(),
+                    )
+                })
+                .collect();
+            let got: Vec<(String, i64, i64)> = snap
+                .decided
+                .iter()
+                .map(|item| (item.digest.clone(), item.height, item.round))
+                .collect();
+            assert_eq!(got, expected, "{where_} decided");
+        }
+    }
+}
+
+#[test]
+fn consensus_hotstuff_replay() {
+    let doc = load("consensus-hotstuff.json");
+    for case in doc["replay"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let mut obj = HotStuff::default_set();
+        for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
+            let where_ = format!("{name} step {index}");
+            let message = parse_json(step["message_json"].as_str().unwrap()).unwrap();
+            let accepted = obj.is_valid(&message);
+            assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
+            if accepted {
+                obj.add_message(&message, None);
+            }
+            let snap = obj.state_snapshot();
+            assert_eq!(snap.view, step["view"].as_i64().unwrap(), "{where_} view");
+            assert_eq!(
+                snap.locked_digest,
+                step["locked_digest"].as_str().unwrap(),
+                "{where_} locked_digest"
+            );
+            assert_eq!(
+                snap.prepare,
+                step["prepare"].as_u64().unwrap() as usize,
+                "{where_} prepare"
+            );
+            assert_eq!(
+                snap.precommit,
+                step["precommit"].as_u64().unwrap() as usize,
+                "{where_} precommit"
+            );
+            assert_eq!(
+                snap.commit,
+                step["commit"].as_u64().unwrap() as usize,
+                "{where_} commit"
+            );
+            assert_eq!(
+                snap.decide,
+                step["decide"].as_u64().unwrap() as usize,
+                "{where_} decide"
+            );
+            assert_eq!(
+                snap.prepare_qc,
+                json_str_list(step.get("prepare_qc")),
+                "{where_} prepare_qc"
+            );
+            assert_eq!(
+                snap.precommit_qc,
+                json_str_list(step.get("precommit_qc")),
+                "{where_} precommit_qc"
+            );
+            assert_eq!(
+                snap.commit_qc,
+                json_str_list(step.get("commit_qc")),
+                "{where_} commit_qc"
+            );
+            let expected: Vec<(String, i64)> = step["decided"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| {
+                    (
+                        item["digest"].as_str().unwrap().to_owned(),
+                        item["view"].as_i64().unwrap(),
+                    )
+                })
+                .collect();
+            let got: Vec<(String, i64)> = snap
+                .decided
+                .iter()
+                .map(|item| (item.digest.clone(), item.view))
+                .collect();
+            assert_eq!(got, expected, "{where_} decided");
+        }
+    }
+}
+
+fn json_str_list(value: Option<&Value>) -> Vec<String> {
+    value
+        .and_then(|v| v.as_array())
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| item.as_str().unwrap().to_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
 fn consensus_avalanche_replay() {
     let doc = load("consensus-avalanche.json");
     for case in doc["replay"].as_array().unwrap() {
@@ -3090,6 +3248,8 @@ fn vector_files_declare_feature() {
         "consensus-pow.json",
         "consensus-pos.json",
         "consensus-pbft.json",
+        "consensus-tendermint.json",
+        "consensus-hotstuff.json",
         "consensus-avalanche.json",
         "ledger-balance.json",
         "ledger-utxo.json",

@@ -1,0 +1,306 @@
+{
+  "feature": "consensus.tendermint",
+  "spec": "SPEC/features/consensus-tendermint.md",
+  "description": "Tendermint object: propose / prevote / precommit, quorum 2f+1.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "replicas": [
+    "r0",
+    "r1",
+    "r2",
+    "r3"
+  ],
+  "quorum": 3,
+  "value_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+  "replay": [
+    {
+      "name": "quorum decide",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"propose\",\"replica\":\"r0\",\"round\":0,\"value\":\"hello\"}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r0\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 1,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r1\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 2,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r2\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "locked_round": 0,
+          "precommits": 0,
+          "prevotes": 3,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"precommit\",\"replica\":\"r0\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "locked_round": 0,
+          "precommits": 1,
+          "prevotes": 3,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"precommit\",\"replica\":\"r1\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "locked_round": 0,
+          "precommits": 2,
+          "prevotes": 3,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"precommit\",\"replica\":\"r2\",\"round\":0}",
+          "accepted": true,
+          "decided": [
+            {
+              "digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+              "height": 1,
+              "round": 0
+            }
+          ],
+          "height": 2,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 0
+        }
+      ]
+    },
+    {
+      "name": "non-proposer propose rejected",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"propose\",\"replica\":\"r1\",\"round\":0,\"value\":\"hello\"}",
+          "accepted": false,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 0
+        }
+      ]
+    },
+    {
+      "name": "prevote for a later round is valid but ignored",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r1\",\"round\":9}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 0
+        }
+      ]
+    },
+    {
+      "name": "tick keeps the lock",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"propose\",\"replica\":\"r0\",\"round\":0,\"value\":\"hello\"}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r0\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 1,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r1\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 2,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r2\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "locked_round": 0,
+          "precommits": 0,
+          "prevotes": 3,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"height\":1,\"phase\":\"tick\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "locked_round": 0,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 1
+        }
+      ]
+    },
+    {
+      "name": "propose against the lock is ignored",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"propose\",\"replica\":\"r0\",\"round\":0,\"value\":\"hello\"}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r0\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 1,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r1\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 2,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r2\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "locked_round": 0,
+          "precommits": 0,
+          "prevotes": 3,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"height\":1,\"phase\":\"tick\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "locked_round": 0,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 1
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"d448c0e0f65da7948e3edb7805b5272b54f75f427c33333157324b626f5ca51f\",\"height\":1,\"phase\":\"propose\",\"replica\":\"r1\",\"round\":1,\"value\":\"other\"}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a",
+          "locked_round": 0,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 1
+        }
+      ]
+    },
+    {
+      "name": "duplicate prevote does not increase the count",
+      "steps": [
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"propose\",\"replica\":\"r0\",\"round\":0,\"value\":\"hello\"}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 0,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r0\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 1,
+          "round": 0
+        },
+        {
+          "message_json": "{\"consensus\":\"tendermint\",\"digest\":\"5aa762ae383fbb727af3c7a36d4940a5b8c40a989452d2304fc958ff3f354e7a\",\"height\":1,\"phase\":\"prevote\",\"replica\":\"r0\",\"round\":0}",
+          "accepted": true,
+          "decided": [],
+          "height": 1,
+          "locked_digest": "",
+          "locked_round": -1,
+          "precommits": 0,
+          "prevotes": 1,
+          "round": 0
+        }
+      ]
+    }
+  ]
+}

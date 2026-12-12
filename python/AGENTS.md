@@ -35,6 +35,8 @@ chaincraft/
   consensus_beacon.py  Prototype randomness beacon
   consensus_pos.py   Prototype PoS object
   consensus_pbft.py  Prototype PBFT object
+  consensus_tendermint.py  Prototype Tendermint object
+  consensus_hotstuff.py  Prototype HotStuff object
   ledger_balance.py  Prototype account ledger
   ledger_utxo.py     Prototype UTXO ledger
   mempool.py     Prototype transaction pool
