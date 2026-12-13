@@ -65,6 +65,8 @@ src/
   bin/features.rs  Prints the manifest as JSON
   bin/node.rs      Wire CLI: connect / send / ids / quit
   bin/bt_node.rs   BitTorrent client on Mesh (`bt.*` commands)
+  dht.rs           Kademlia-style DHT table (`protocol.dht`)
+  bin/dht_node.rs  DHT mesh client (`app.dht`)
 tests/
   conformance.rs Shared vectors from conformance/vectors/
   stream_perf.rs app.stream apply and read throughput

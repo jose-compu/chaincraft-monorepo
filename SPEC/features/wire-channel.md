@@ -1,6 +1,6 @@
 # wire.channel
 
-**Release:** 1.16.0
+**Release:** 1.17.0
 
 Address URIs and an in-process loop channel. UDP, email, WebRTC, forum,
 and the in-process pipe are `SPEC/features/channel-adapters.md`. TCP

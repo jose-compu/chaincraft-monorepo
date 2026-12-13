@@ -76,6 +76,7 @@ FEATURES = frozenset(
         "app.pubsub",
         "app.stream",
         "protocol.crdt-kv",
+        "protocol.dht",
         "chain.transfer",
         "node.preset",
         "protocol.chat",
