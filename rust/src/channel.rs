@@ -60,6 +60,9 @@ pub fn parse_address(raw: &str) -> ParsedAddress {
         }
         return ok(scheme, format!("{scheme}://{rest}"));
     }
+    if raw.starts_with("meshtastic:") || raw.starts_with("Meshtastic:") {
+        return parse_meshtastic(raw);
+    }
     for scheme in ["mailto", "webrtc", "forum", "loop", "pipe"] {
         let prefix = format!("{scheme}:");
         if let Some(rest) = raw.strip_prefix(&prefix) {
@@ -86,6 +89,45 @@ pub fn is_connect_allowed(raw: &str) -> bool {
         return discovery::is_connect_allowed(rest);
     }
     true
+}
+
+fn parse_meshtastic(raw: &str) -> ParsedAddress {
+    const PREFIX: &str = "meshtastic:";
+    if !raw.starts_with(PREFIX) {
+        return fail();
+    }
+    let rest = &raw[PREFIX.len()..];
+    if rest.is_empty() || raw.contains("://") {
+        return fail();
+    }
+    if rest.bytes().any(|b| matches!(b, b'@' | b'?' | b'#')) || rest.ends_with('/') {
+        return fail();
+    }
+    if rest.to_ascii_lowercase().contains("psk") {
+        return fail();
+    }
+    if !meshtastic_rest_valid(rest) {
+        return fail();
+    }
+    ok("meshtastic", raw.to_owned())
+}
+
+fn meshtastic_rest_valid(rest: &str) -> bool {
+    let Some(stem) = rest.strip_prefix('!') else {
+        return false;
+    };
+    let (hex, ch) = match stem.split_once('/') {
+        None => (stem, None),
+        Some((h, c)) => (h, Some(c)),
+    };
+    if hex.len() != 8 || !hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+        return false;
+    }
+    match ch {
+        None => true,
+        Some(s) if s.len() == 1 => matches!(s.as_bytes()[0], b'0'..=b'7'),
+        _ => false,
+    }
 }
 
 fn parse_colon(scheme: &str, rest: &str) -> ParsedAddress {

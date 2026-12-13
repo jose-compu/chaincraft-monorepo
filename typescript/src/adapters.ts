@@ -47,6 +47,10 @@ export class AdapterBus {
   static pipe(): AdapterBus {
     return new AdapterBus('pipe', MAX_PIPE_BYTES);
   }
+
+  static meshtastic(): AdapterBus {
+    return new AdapterBus('meshtastic', 237);
+  }
 }
 
 export class AdapterChannel {

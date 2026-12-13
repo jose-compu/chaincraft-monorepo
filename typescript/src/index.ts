@@ -179,6 +179,18 @@ export {
   MAX_UDP_PAYLOAD,
   MAX_WEBRTC_BYTES,
 } from './adapters.ts';
+export {
+  DATA_PAYLOAD_LEN,
+  DEFAULT_MAX_ENVELOPE_BYTES,
+  DEFAULT_MAX_FRAGMENTS,
+  MESHTASTIC_PORTNUM,
+  FragmentBuffer,
+  type MeshtasticChannel,
+  type ParsedFragment,
+  meshtasticBus,
+  parseFragment,
+  splitEnvelope,
+} from './meshtastic.ts';
 export { NodeSession } from './cli.ts';
 export {
   BitTorrentClient,

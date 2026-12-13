@@ -27,6 +27,7 @@ __all__ = [
     "webrtc_bus",
     "forum_bus",
     "pipe_bus",
+    "meshtastic_bus",
 ]
 
 MAX_UDP_PAYLOAD = MAX_UDP_BYTES
@@ -55,6 +56,12 @@ def forum_bus() -> "AdapterBus":
 
 def pipe_bus() -> "AdapterBus":
     return AdapterBus("pipe", MAX_PIPE_BYTES)
+
+
+def meshtastic_bus() -> "AdapterBus":
+    from .meshtastic import DATA_PAYLOAD_LEN
+
+    return AdapterBus("meshtastic", DATA_PAYLOAD_LEN)
 
 
 class AdapterBus:

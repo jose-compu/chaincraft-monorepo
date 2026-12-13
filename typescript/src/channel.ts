@@ -23,6 +23,7 @@ export function isPeerId(value: string): boolean {
 const LOCAL = /^[A-Za-z0-9._+-]{1,64}$/;
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
 const THREAD = /^[A-Za-z0-9._-]{1,64}$/;
+const MESHTASTIC = /^!([0-9a-f]{8})(?:\/([0-7]))?$/;
 
 function ok(scheme: string, canonical: string): ParsedAddress {
   return { ok: true, scheme, canonical, cap: scheme };
@@ -38,6 +39,9 @@ export function parseAddress(raw: string): ParsedAddress {
     if (/[@/?#]/.test(rest)) return { ...FAIL };
     if (!isValidAddress(rest)) return { ...FAIL };
     return ok(scheme, `${scheme}://${rest}`);
+  }
+  if (raw.startsWith('meshtastic:') || raw.startsWith('Meshtastic:')) {
+    return parseMeshtastic(raw);
   }
   for (const scheme of COLON) {
     const prefix = `${scheme}:`;
@@ -55,6 +59,17 @@ export function isConnectAllowed(raw: string): boolean {
     return hostPortConnectAllowed(rest);
   }
   return true;
+}
+
+function parseMeshtastic(raw: string): ParsedAddress {
+  if (!raw.startsWith('meshtastic:')) return { ...FAIL };
+  const rest = raw.slice('meshtastic:'.length);
+  if (rest.length === 0 || raw.includes('://') || /[@?#]/.test(rest) || rest.endsWith('/')) {
+    return { ...FAIL };
+  }
+  if (rest.toLowerCase().includes('psk')) return { ...FAIL };
+  if (!MESHTASTIC.test(rest)) return { ...FAIL };
+  return ok('meshtastic', raw);
 }
 
 function parseColon(scheme: string, rest: string): ParsedAddress {

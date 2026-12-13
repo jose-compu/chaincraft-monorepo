@@ -4835,6 +4835,322 @@ def channel_peer_vectors() -> Dict[str, Any]:
     }
 
 
+def channel_meshtastic_vectors() -> Dict[str, Any]:
+    from chaincraft.hybrid import LinkMesh
+    from chaincraft.meshtastic import DATA_PAYLOAD_LEN, MESHTASTIC_PORTNUM, meshtastic_bus
+    from chaincraft.adapters import AdapterChannel
+
+    parse_cases: List[Dict[str, Any]] = []
+    for name, raw, ok, scheme, canonical, cap in [
+        ("node", "meshtastic:!00000001", True, "meshtastic", "meshtastic:!00000001", "meshtastic"),
+        ("channel", "meshtastic:!00000001/0", True, "meshtastic", "meshtastic:!00000001/0", "meshtastic"),
+        ("max ch", "meshtastic:!ffffffff/7", True, "meshtastic", "meshtastic:!ffffffff/7", "meshtastic"),
+        ("upper scheme", "Meshtastic:!00000001", False, "", "", ""),
+        ("upper hex", "meshtastic:!0000000A", False, "", "", ""),
+        ("no bang", "meshtastic:00000001", False, "", "", ""),
+        ("7 hex", "meshtastic:!0000001", False, "", "", ""),
+        ("9 hex", "meshtastic:!000000001", False, "", "", ""),
+        ("/8", "meshtastic:!00000001/8", False, "", "", ""),
+        ("/00", "meshtastic:!00000001/00", False, "", "", ""),
+        ("trailing slash", "meshtastic:!00000001/", False, "", "", ""),
+        ("authority", "meshtastic://!00000001", False, "", "", ""),
+        ("userinfo", "meshtastic:user@!00000001", False, "", "", ""),
+        ("query", "meshtastic:!00000001?x", False, "", "", ""),
+        ("fragment", "meshtastic:!00000001#x", False, "", "", ""),
+        ("psk", "meshtastic:!00000001?psk=ab", False, "", "", ""),
+    ]:
+        got = channel.parse_address(raw)
+        parse_cases.append(
+            {
+                "name": name,
+                "input": raw,
+                "ok": ok,
+                "scheme": scheme,
+                "canonical": canonical,
+                "cap": cap,
+            }
+        )
+        assert got == {
+            "ok": ok,
+            "scheme": scheme,
+            "canonical": canonical,
+            "cap": cap,
+        }, name
+
+    connect = []
+    for name, raw in [
+        ("ok", "meshtastic:!00000001"),
+        ("ok ch", "meshtastic:!00000001/0"),
+        ("reject", "meshtastic:!BAD"),
+    ]:
+        connect.append(
+            {
+                "name": name,
+                "input": raw,
+                "allowed": channel.is_connect_allowed(raw),
+            }
+        )
+
+    bus = meshtastic_bus()
+    peers = {"a": AdapterChannel(bus), "b": AdapterChannel(bus)}
+    addr_a = "meshtastic:!00000001"
+    addr_a0 = "meshtastic:!00000001/0"
+    addr_b = "meshtastic:!00000002"
+    payload = "ab"
+    max_ok = "ab" + ("00" * (DATA_PAYLOAD_LEN - 1))
+    over = "00" * (DATA_PAYLOAD_LEN + 1)
+    exchange_steps: List[Dict[str, Any]] = []
+
+    def snap() -> Dict[str, Any]:
+        return {
+            "a_inbox": peers["a"].inbox(),
+            "a_listen": peers["a"].listen_addr,
+            "b_inbox": peers["b"].inbox(),
+            "b_listen": peers["b"].listen_addr,
+        }
+
+    for op in [
+        ("listen", "a", addr_a, None),
+        ("listen", "b", addr_b, None),
+        ("dial", "a", addr_b, None),
+        ("send", "a", addr_b, payload),
+        ("recv", "b", None, None),
+        ("close", "b", None, None),
+        ("send", "a", addr_b, payload),
+    ]:
+        kind = op[0]
+        who = op[1]
+        actor = peers[who]
+        step: Dict[str, Any] = {"op": kind, "who": who}
+        if kind == "listen":
+            step["addr"] = op[2]
+            step["ok"] = actor.listen(op[2])
+        elif kind == "dial":
+            step["addr"] = op[2]
+            step["ok"] = actor.dial(op[2])
+        elif kind == "send":
+            step["addr"] = op[2]
+            step["data"] = op[3]
+            step["ok"] = actor.send(op[2], op[3])
+        elif kind == "recv":
+            step["returned"] = actor.recv()
+        elif kind == "close":
+            actor.close()
+        exchange_steps.append(step)
+        step.update(snap())
+
+    separate_bus = meshtastic_bus()
+    ca = AdapterChannel(separate_bus)
+    cb = AdapterChannel(separate_bus)
+    ca.listen(addr_a)
+    cb.listen(addr_a0)
+    ca.send(addr_a0, payload)
+    separate_inbox = cb.inbox()
+
+    mesh = LinkMesh()
+    join_ok = mesh.join("meshtastic:!00000001")
+
+    payload_cases = []
+    ch = AdapterChannel(meshtastic_bus())
+    ch.listen(addr_a)
+    payload_cases.append(
+        {
+            "name": "237 ok",
+            "hex": max_ok,
+            "send_ok": ch.send(addr_a, max_ok),
+        }
+    )
+    payload_cases.append(
+        {
+            "name": "238 reject",
+            "hex": over,
+            "send_ok": ch.send(addr_a, over),
+        }
+    )
+
+    return {
+        **header(
+            "channel.meshtastic",
+            "SPEC/features/channel-meshtastic.md",
+            "Meshtastic LoRa channel URI and in-memory bus.",
+        ),
+        "data_payload_len": DATA_PAYLOAD_LEN,
+        "portnum": MESHTASTIC_PORTNUM,
+        "parse": parse_cases,
+        "connect": connect,
+        "exchange": exchange_steps,
+        "separate_inbox": separate_inbox,
+        "link_join": join_ok,
+        "payload": payload_cases,
+    }
+
+
+def channel_meshtastic_fragments_vectors() -> Dict[str, Any]:
+    from chaincraft.envelope import Envelope, ProtocolError
+    from chaincraft.meshtastic import (
+        DATA_PAYLOAD_LEN,
+        DEFAULT_MAX_ENVELOPE_BYTES,
+        DEFAULT_MAX_FRAGMENTS,
+        FragmentBuffer,
+        split_envelope,
+        parse_fragment,
+    )
+    from chaincraft.canonical import canonical_json
+
+    def env_bytes(min_len: int, max_len: int | None = None) -> bytes:
+        lo, hi = 1, max(min_len * 3, 8192)
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            body = Envelope.build("app.hello", {"message": "x" * mid}, ts=0).to_bytes()
+            n = len(body)
+            if n < min_len:
+                lo = mid + 1
+            elif max_len is not None and n > max_len:
+                hi = mid - 1
+            else:
+                return body
+        raise ValueError(f"no envelope length in [{min_len}, {max_len}]")
+
+    cases: List[Dict[str, Any]] = []
+
+    slice_cap = (DATA_PAYLOAD_LEN - (104 + 2 * len(str(DEFAULT_MAX_FRAGMENTS)))) // 2
+    assert slice_cap == 64
+    def record_push(buf: FragmentBuffer, datagram: bytes, expect) -> Dict[str, Any]:
+        result = buf.push(datagram)
+        applied = result is not None
+        body = result is not None
+        assert applied == expect["applied"], (datagram[:20], applied, expect)
+        assert body == expect["body"]
+        return {
+            "datagram": datagram.hex(),
+            "ok": True,
+            "applied": applied,
+            "body": body,
+        }
+
+    one_body = Envelope.build("a", {}, ts=0).to_bytes()
+    fr_one = split_envelope(one_body)
+    buf = FragmentBuffer()
+    pushes_one = [
+        record_push(buf, fr_one[0], {"applied": False, "body": False}),
+    ]
+    if len(fr_one) > 1:
+        pushes_one.append(
+            record_push(buf, fr_one[1], {"applied": True, "body": True})
+        )
+    cases.append({"name": "one fragment", "pushes": pushes_one})
+
+    medium = env_bytes(65, 128)
+    parts = split_envelope(medium)
+    assert len(parts) == 2
+    buf = FragmentBuffer()
+    cases.append(
+        {
+            "name": "two fragments out of order",
+            "pushes": [
+                record_push(buf, parts[1], {"applied": False, "body": False}),
+                record_push(buf, parts[0], {"applied": True, "body": True}),
+            ],
+        }
+    )
+
+    buf = FragmentBuffer()
+    cases.append(
+        {
+            "name": "duplicate same slice",
+            "pushes": [
+                record_push(buf, parts[0], {"applied": False, "body": False}),
+                record_push(buf, parts[0], {"applied": False, "body": False}),
+                record_push(buf, parts[1], {"applied": True, "body": True}),
+            ],
+        }
+    )
+
+    alt = bytearray(parts[0])
+    alt[-2] ^= 0x01
+    buf = FragmentBuffer()
+    buf.push(parts[0])
+    conflict: Dict[str, Any] = {"error": "protocol"}
+    try:
+        buf.push(bytes(alt))
+        conflict["raises"] = False
+    except ProtocolError:
+        conflict["raises"] = True
+    finish = record_push(buf, parts[1], {"applied": True, "body": True})
+    cases.append(
+        {
+            "name": "conflict then complete",
+            "first": parts[0].hex(),
+            "alt": bytes(alt).hex(),
+            "conflict": conflict,
+            "push": finish,
+        }
+    )
+
+    rejects: List[Dict[str, Any]] = []
+
+    def reject_fragment(name: str, datagram: bytes) -> None:
+        try:
+            parse_fragment(datagram)
+            rejects.append({"name": name, "ok": False, "datagram": datagram.hex()})
+        except ProtocolError:
+            rejects.append({"name": name, "ok": True, "datagram": datagram.hex()})
+
+    bad_count = canonical_json(
+        {"count": 0, "id": "aa" * 32, "index": 0, "payload": "ab"}
+    ).encode()
+    reject_fragment("count 0", bad_count)
+    bad_index = canonical_json(
+        {"count": 1, "id": "aa" * 32, "index": 1, "payload": "ab"}
+    ).encode()
+    reject_fragment("index gte count", bad_index)
+    bool_index = b'{"count":1,"id":"' + b"aa" * 32 + b'","index":true,"payload":"ab"}'
+    reject_fragment("bool index", bool_index)
+    empty_payload = canonical_json(
+        {"count": 1, "id": "aa" * 32, "index": 0, "payload": ""}
+    ).encode()
+    reject_fragment("empty payload", empty_payload)
+    long_datagram = b"x" * (DATA_PAYLOAD_LEN + 1)
+    reject_fragment("238 byte datagram", long_datagram)
+
+    mismatch_id = split_envelope(one_body)[0]
+    obj = json.loads(mismatch_id.decode())
+    obj["id"] = "bb" * 32
+    wrong_id = canonical_json(obj).encode()
+    buf = FragmentBuffer()
+    buf.push(wrong_id)
+    drop = buf.push(wrong_id)
+    rejects.append(
+        {
+            "name": "id mismatch on complete",
+            "datagram": wrong_id.hex(),
+            "dropped": drop is None,
+        }
+    )
+
+    try:
+        split_envelope(env_bytes(65, 128), max_count=1)
+        rejects.append({"name": "max_count 1 needs two", "ok": False})
+    except ProtocolError:
+        rejects.append({"name": "max_count 1 needs two", "ok": True})
+
+    try:
+        split_envelope(env_bytes(DEFAULT_MAX_ENVELOPE_BYTES + 1, None))
+        rejects.append({"name": "1025 body", "ok": False})
+    except ProtocolError:
+        rejects.append({"name": "1025 body", "ok": True})
+
+    return {
+        **header(
+            "channel.meshtastic.fragments",
+            "SPEC/features/channel-meshtastic.md#fragments",
+            "Meshtastic envelope fragment split and reassembly.",
+        ),
+        "cases": cases,
+        "rejects": rejects,
+    }
+
+
 def channel_hybrid_vectors() -> Dict[str, Any]:
     from chaincraft.envelope import Envelope
     from chaincraft.hybrid import LinkMesh, hello_caps
@@ -5807,6 +6123,8 @@ def main() -> int:
     write("channel-adapters.json", adapter_vectors())
     write("channel-peer.json", channel_peer_vectors())
     write("channel-hybrid.json", channel_hybrid_vectors())
+    write("channel-meshtastic.json", channel_meshtastic_vectors())
+    write("channel-meshtastic-fragments.json", channel_meshtastic_fragments_vectors())
     print("\nLevel 2 — publish-subscribe")
     write("app-pubsub.json", app_pubsub_vectors())
     print("\nLevel 2 — event stream")

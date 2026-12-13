@@ -26,6 +26,7 @@ _THREAD = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _FAIL: Dict[str, Any] = {"ok": False, "scheme": "", "canonical": "", "cap": ""}
 _AUTHORITY = ("tcp", "udp")
 _COLON = ("mailto", "webrtc", "forum", "loop", "pipe")
+_MESHTASTIC = re.compile(r"^!([0-9a-f]{8})(?:/([0-7]))?$")
 
 
 def parse_address(raw: Any) -> Dict[str, Any]:
@@ -40,6 +41,8 @@ def parse_address(raw: Any) -> Dict[str, Any]:
         if not is_valid_address(rest):
             return dict(_FAIL)
         return _ok(scheme, f"{scheme}://{rest}")
+    if raw.startswith("meshtastic:") or raw.startswith("Meshtastic:"):
+        return _parse_meshtastic(raw)
     for scheme in _COLON:
         prefix = f"{scheme}:"
         if raw.startswith(prefix):
@@ -65,6 +68,22 @@ def is_connect_allowed(raw: str) -> bool:
 
 def _ok(scheme: str, canonical: str) -> Dict[str, Any]:
     return {"ok": True, "scheme": scheme, "canonical": canonical, "cap": scheme}
+
+
+def _parse_meshtastic(raw: str) -> Dict[str, Any]:
+    if not raw.startswith("meshtastic:"):
+        return dict(_FAIL)
+    rest = raw[len("meshtastic:") :]
+    if not rest or "://" in raw or any(ch in rest for ch in "@?#"):
+        return dict(_FAIL)
+    if rest.endswith("/") or "//" in rest:
+        return dict(_FAIL)
+    lower = rest.lower()
+    if "psk" in lower:
+        return dict(_FAIL)
+    if _MESHTASTIC.fullmatch(rest) is None:
+        return dict(_FAIL)
+    return _ok("meshtastic", raw)
 
 
 def _parse_colon(scheme: str, rest: str) -> Dict[str, Any]:
