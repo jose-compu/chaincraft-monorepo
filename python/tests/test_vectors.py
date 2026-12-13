@@ -1274,6 +1274,157 @@ def test_channel_adapters_sequence(case):
         assert peers["b"].inbox() == step["b_inbox"], where
 
 
+# --- Level 2 channel.meshtastic ---------------------------------------------
+
+
+@cases("channel-meshtastic.json", "parse")
+def test_channel_meshtastic_parse(case):
+    from chaincraft.channel import parse_address
+
+    assert parse_address(case["input"]) == {
+        "ok": case["ok"],
+        "scheme": case["scheme"],
+        "canonical": case["canonical"],
+        "cap": case["cap"],
+    }
+
+
+@cases("channel-meshtastic.json", "connect")
+def test_channel_meshtastic_connect(case):
+    from chaincraft.channel import is_connect_allowed
+
+    assert is_connect_allowed(case["input"]) is case["allowed"]
+
+
+def test_channel_meshtastic_exchange():
+    from chaincraft.adapters import AdapterChannel
+    from chaincraft.meshtastic import meshtastic_bus
+
+    bus = meshtastic_bus()
+    peers = {"a": AdapterChannel(bus), "b": AdapterChannel(bus)}
+    steps = load("channel-meshtastic.json")["exchange"]
+    for index, step in enumerate(steps):
+        where = f"step {index} ({step['op']})"
+        actor = peers[step["who"]]
+        op = step["op"]
+        if op == "listen":
+            assert actor.listen(step["addr"]) is step["ok"], where
+        elif op == "dial":
+            assert actor.dial(step["addr"]) is step["ok"], where
+        elif op == "send":
+            assert actor.send(step["addr"], step["data"]) is step["ok"], where
+        elif op == "recv":
+            assert actor.recv() == step["returned"], where
+        elif op == "close":
+            actor.close()
+        else:
+            raise AssertionError(f"unknown op {op}")
+        assert peers["a"].listen_addr == step["a_listen"], where
+        assert peers["b"].listen_addr == step["b_listen"], where
+        assert peers["a"].inbox() == step["a_inbox"], where
+        assert peers["b"].inbox() == step["b_inbox"], where
+
+
+def test_channel_meshtastic_vector_sidecars():
+    import json
+    from pathlib import Path
+
+    from chaincraft.adapters import AdapterChannel
+    from chaincraft.hybrid import LinkMesh
+    from chaincraft.meshtastic import MESHTASTIC_PORTNUM, meshtastic_bus
+
+    root = Path(__file__).resolve().parents[2]
+    data = json.loads((root / "conformance/vectors/channel-meshtastic.json").read_text())
+    assert data["portnum"] == MESHTASTIC_PORTNUM
+    assert data["data_payload_len"] == 237
+    bus = meshtastic_bus()
+    ca = AdapterChannel(bus)
+    cb = AdapterChannel(bus)
+    ca.listen("meshtastic:!00000001")
+    cb.listen("meshtastic:!00000001/0")
+    ca.send("meshtastic:!00000001/0", "ab")
+    assert cb.inbox() == data["separate_inbox"]
+    assert LinkMesh().join("meshtastic:!00000001") is data["link_join"]
+    for row in data["payload"]:
+        ch = AdapterChannel(meshtastic_bus())
+        ch.listen("meshtastic:!00000001")
+        assert ch.send("meshtastic:!00000001", row["hex"]) is row["send_ok"]
+
+
+@cases("channel-meshtastic-fragments.json", "cases")
+def test_channel_meshtastic_fragments_cases(case):
+    from chaincraft.envelope import ProtocolError
+    from chaincraft.meshtastic import FragmentBuffer
+
+    if case["name"] == "conflict then complete":
+        buf = FragmentBuffer()
+        buf.push(bytes.fromhex(case["first"]))
+        assert case["conflict"]["raises"] is True
+        with pytest.raises(ProtocolError):
+            buf.push(bytes.fromhex(case["alt"]))
+        result = buf.push(bytes.fromhex(case["push"]["datagram"]))
+        assert (result is not None) == case["push"]["applied"]
+        return
+    buf = FragmentBuffer()
+    for index, push in enumerate(case["pushes"]):
+        where = f"push {index}"
+        result = buf.push(bytes.fromhex(push["datagram"]))
+        assert push["ok"], where
+        assert (result is not None) == push["applied"], where
+        assert (result is not None) == push["body"], where
+
+
+@cases("channel-meshtastic-fragments.json", "rejects")
+def test_channel_meshtastic_fragments_rejects(case):
+    from chaincraft.envelope import ProtocolError
+    from chaincraft.meshtastic import FragmentBuffer, parse_fragment
+
+    if case["name"] == "id mismatch on complete":
+        buf = FragmentBuffer()
+        datagram = bytes.fromhex(case["datagram"])
+        buf.push(datagram)
+        assert buf.push(datagram) is None
+        assert case["dropped"] is True
+        return
+    if case["name"] in ("max_count 1 needs two", "1025 body"):
+        from chaincraft.meshtastic import DEFAULT_MAX_ENVELOPE_BYTES, split_envelope
+        from chaincraft.envelope import Envelope, ProtocolError as PErr
+
+        if case["name"] == "max_count 1 needs two":
+            body = None
+            lo, hi = 65, 128
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                candidate = Envelope.build(
+                    "app.hello", {"message": "x" * mid}, ts=0
+                ).to_bytes()
+                if len(candidate) < 65:
+                    lo = mid + 1
+                elif len(candidate) > 128:
+                    hi = mid - 1
+                else:
+                    body = candidate
+                    break
+            with pytest.raises(PErr):
+                split_envelope(body, max_count=1)
+        else:
+            lo, hi = DEFAULT_MAX_ENVELOPE_BYTES + 1, DEFAULT_MAX_ENVELOPE_BYTES + 8000
+            msg = "x" * hi
+            body = Envelope.build("app.hello", {"message": msg}, ts=0).to_bytes()
+            while len(body) < DEFAULT_MAX_ENVELOPE_BYTES + 1:
+                msg += "x" * 512
+                body = Envelope.build("app.hello", {"message": msg}, ts=0).to_bytes()
+            with pytest.raises(PErr):
+                split_envelope(body)
+        assert case["ok"] is True
+        return
+    if case.get("ok") is True:
+        with pytest.raises(ProtocolError):
+            parse_fragment(bytes.fromhex(case["datagram"]))
+    else:
+        parse_fragment(bytes.fromhex(case["datagram"]))
+
+
 # --- Level 2 BitTorrent -----------------------------------------------------
 
 

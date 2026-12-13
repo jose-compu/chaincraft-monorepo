@@ -3154,6 +3154,128 @@ fn channel_peer_transcript() {
 }
 
 #[test]
+fn channel_meshtastic_parse() {
+    use chaincraft::channel::parse_address;
+
+    let doc = load("channel-meshtastic.json");
+    for case in doc["parse"].as_array().unwrap() {
+        let got = parse_address(case["input"].as_str().unwrap());
+        assert_eq!(got.ok, case["ok"].as_bool().unwrap(), "{}", case["name"]);
+        assert_eq!(
+            got.scheme,
+            case["scheme"].as_str().unwrap(),
+            "{}",
+            case["name"]
+        );
+        assert_eq!(
+            got.canonical,
+            case["canonical"].as_str().unwrap(),
+            "{}",
+            case["name"]
+        );
+        assert_eq!(got.cap, case["cap"].as_str().unwrap(), "{}", case["name"]);
+    }
+}
+
+#[test]
+fn channel_meshtastic_exchange() {
+    use chaincraft::adapters::{AdapterBus, AdapterChannel};
+
+    let doc = load("channel-meshtastic.json");
+    let bus = AdapterBus::meshtastic();
+    let mut a = AdapterChannel::new(&bus);
+    let mut b = AdapterChannel::new(&bus);
+    for (index, step) in doc["exchange"].as_array().unwrap().iter().enumerate() {
+        let where_ = format!("step {index}");
+        let who = step["who"].as_str().unwrap();
+        let actor = if who == "a" { &mut a } else { &mut b };
+        match step["op"].as_str().unwrap() {
+            "listen" => assert_eq!(
+                actor.listen(step["addr"].as_str().unwrap()),
+                step["ok"].as_bool().unwrap(),
+                "{where_}"
+            ),
+            "dial" => assert_eq!(
+                actor.dial(step["addr"].as_str().unwrap()),
+                step["ok"].as_bool().unwrap(),
+                "{where_}"
+            ),
+            "send" => assert_eq!(
+                actor.send(
+                    step["addr"].as_str().unwrap(),
+                    step["data"].as_str().unwrap()
+                ),
+                step["ok"].as_bool().unwrap(),
+                "{where_}"
+            ),
+            "recv" => {
+                let got: Vec<_> = actor
+                    .recv()
+                    .into_iter()
+                    .map(|item| (item.from, item.data))
+                    .collect();
+                let expected: Vec<_> = step["returned"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|item| {
+                        (
+                            item["from"].as_str().unwrap().to_owned(),
+                            item["data"].as_str().unwrap().to_owned(),
+                        )
+                    })
+                    .collect();
+                assert_eq!(got, expected, "{where_}");
+            }
+            "close" => actor.close(),
+            other => panic!("unknown op {other}"),
+        }
+    }
+}
+
+#[test]
+fn channel_meshtastic_fragments() {
+    use chaincraft::error::Error;
+    use chaincraft::meshtastic::{parse_fragment, FragmentBuffer};
+
+    let doc = load("channel-meshtastic-fragments.json");
+    for case in doc["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        if name == "conflict then complete" {
+            let mut buf = FragmentBuffer::new();
+            let first = hex::decode(case["first"].as_str().unwrap()).unwrap();
+            let alt = hex::decode(case["alt"].as_str().unwrap()).unwrap();
+            buf.push(&first).unwrap();
+            assert!(case["conflict"]["raises"].as_bool().unwrap());
+            assert!(matches!(buf.push(&alt), Err(Error::Protocol(_))));
+            let finish = hex::decode(case["push"]["datagram"].as_str().unwrap()).unwrap();
+            assert!(buf.push(&finish).unwrap().is_some());
+            continue;
+        }
+        let mut buf = FragmentBuffer::new();
+        for (index, push) in case["pushes"].as_array().unwrap().iter().enumerate() {
+            let datagram = hex::decode(push["datagram"].as_str().unwrap()).unwrap();
+            let result = buf.push(&datagram).unwrap();
+            assert_eq!(
+                result.is_some(),
+                push["applied"].as_bool().unwrap(),
+                "{name} {index}"
+            );
+        }
+    }
+    for case in doc["rejects"].as_array().unwrap() {
+        if case["name"].as_str().unwrap() == "id mismatch on complete" {
+            continue;
+        }
+        if !case.get("datagram").is_some() {
+            continue;
+        }
+        let datagram = hex::decode(case["datagram"].as_str().unwrap()).unwrap();
+        assert!(parse_fragment(&datagram).is_err(), "{}", case["name"]);
+    }
+}
+
+#[test]
 fn channel_hybrid_transcript() {
     use chaincraft::hybrid::{self, LinkMesh};
 
@@ -3264,6 +3386,8 @@ fn vector_files_declare_feature() {
         "channel-adapters.json",
         "channel-peer.json",
         "channel-hybrid.json",
+        "channel-meshtastic.json",
+        "channel-meshtastic-fragments.json",
         "app-pubsub.json",
         "app-stream.json",
         "protocol-crdt-kv.json",

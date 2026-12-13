@@ -6,12 +6,12 @@ content-addressed store. Consensus, ledgers, and sync are a feature class in
 the same library, not the default.
 
 Three implementations — Python, Rust, and TypeScript — are held at **100%
-feature parity**. The spec release is **1.15.0** (`SPEC/release.yaml`). The
+feature parity**. The spec release is **1.16.0** (`SPEC/release.yaml`). The
 wire envelope `v` stays **1**. Tagged
-[`v1.15.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.15.0).
-Published: [PyPI `chaincraft` 1.15.0](https://pypi.org/project/chaincraft/1.15.0/),
-[crates.io `chaincraft` 1.15.0](https://crates.io/crates/chaincraft/1.15.0),
-[npm `@chaincraft/core` 1.15.0](https://www.npmjs.com/package/@chaincraft/core).
+[`v1.16.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.16.0).
+Published: [PyPI `chaincraft` 1.16.0](https://pypi.org/project/chaincraft/1.16.0/),
+[crates.io `chaincraft` 1.16.0](https://crates.io/crates/chaincraft/1.16.0),
+[npm `@chaincraft/core` 1.16.0](https://www.npmjs.com/package/@chaincraft/core).
 
 Parity is a CI gate, not a promise. This document states the commitment, the
 machinery that enforces it, what has already shipped, and what comes next.
@@ -210,6 +210,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.14.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.0) | `crypto.box`, opt-in sealed `protocol.chat` and `protocol.pubsub` | [#13](https://github.com/jose-compu/chaincraft-monorepo/issues/13) |
 | [1.14.1](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.1) | Faster CI: affected tests, opt-in pre-push hook, daily full suite | |
 | [1.15.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.15.0) | Tendermint-style BFT and HotStuff (`consensus.tendermint`, `consensus.hotstuff`) | [#6](https://github.com/jose-compu/chaincraft-monorepo/issues/6) |
+| [1.16.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.16.0) | Meshtastic LoRa channel and envelope fragments (`channel.meshtastic`) | [#61](https://github.com/jose-compu/chaincraft-monorepo/issues/61), [#62](https://github.com/jose-compu/chaincraft-monorepo/issues/62) |
 
 Consensus already in the library: PoW, PoS, PBFT, Tendermint, HotStuff, PoA,
 PoET, Avalanche (Slush / Snowflake / Snowball), the VRF beacon, PoX, and
@@ -226,7 +227,7 @@ stays the interop default.
 
 ### Next
 
-- **1.16.0** — [#12](https://github.com/jose-compu/chaincraft-monorepo/issues/12)
+- **1.17.0** — [#12](https://github.com/jose-compu/chaincraft-monorepo/issues/12)
   Pedagogical Kademlia-style DHT.
 
 ### Later 1.x
@@ -272,13 +273,16 @@ These extend adapters that already exist as in-memory or localhost buses.
   Live WebRTC data channels (ICE), beyond the in-memory bus.
 - [#32](https://github.com/jose-compu/chaincraft-monorepo/issues/32) —
   Live web-forum / append-only thread adapter.
-- [#61](https://github.com/jose-compu/chaincraft-monorepo/issues/61),
-  [#62](https://github.com/jose-compu/chaincraft-monorepo/issues/62),
-  [#63](https://github.com/jose-compu/chaincraft-monorepo/issues/63),
+- [#63](https://github.com/jose-compu/chaincraft-monorepo/issues/63),
   [#65](https://github.com/jose-compu/chaincraft-monorepo/issues/65),
   [#66](https://github.com/jose-compu/chaincraft-monorepo/issues/66) —
-  Meshtastic LoRa channel, fragment size, hybrid hop, host companion, and
-  firmware extra.
+  Meshtastic hybrid hop, host companion, and firmware extra.
+- Reticulum (RNS) channel adapter — local WiFi auto-discovery
+  (`AutoInterface`), encrypted mesh messaging and file transfer, and an
+  optional RNode LoRa long-range hop.
+- Bitchat-style Bluetooth LE mesh (~7 hops, offline-first) with Nostr relay
+  fallback when the internet is available.
+- Briar-style privacy-focused local + Tor transport channel.
 
 ### 2.0
 
@@ -299,13 +303,13 @@ Full parity implies **lockstep releases**. All three packages and
 `SPEC/release.yaml` carry the same version:
 
 ```
-chaincraft (PyPI)          1.15.0
-chaincraft (crates.io)     1.15.0
-@chaincraft/core (npm)     1.15.0
-SPEC/release.yaml          1.15.0
+chaincraft (PyPI)          1.16.0
+chaincraft (crates.io)     1.16.0
+@chaincraft/core (npm)     1.16.0
+SPEC/release.yaml          1.16.0
 ```
 
-The git tag is `v1.15.0`. A later minor version still ships all three together.
+The git tag is `v1.16.0`. A later minor version still ships all three together.
 A language cannot ship a minor version alone, because a minor version means a
 new feature, and a new feature means all three have it.
 

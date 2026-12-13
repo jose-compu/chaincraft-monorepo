@@ -8,7 +8,7 @@
  * Add an ID here only when the feature is implemented and its vectors pass.
  */
 
-export const VERSION = '1.15.0';
+export const VERSION = '1.16.0';
 export const WIRE_VERSION = 1;
 export const IMPL = `ts-chaincraft/${VERSION}`;
 export const LANGUAGE = 'typescript';
@@ -69,6 +69,7 @@ export const FEATURES: readonly string[] = [
   'channel.hybrid',
   'channel.forum',
   'channel.pipe',
+  'channel.meshtastic',
   'app.pubsub',
   'app.stream',
   'protocol.crdt-kv',

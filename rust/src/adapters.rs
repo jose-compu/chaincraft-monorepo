@@ -62,6 +62,10 @@ impl AdapterBus {
     pub fn pipe() -> Self {
         Self::new("pipe", MAX_PIPE_BYTES)
     }
+
+    pub fn meshtastic() -> Self {
+        crate::meshtastic::meshtastic_bus()
+    }
 }
 
 pub struct AdapterChannel {

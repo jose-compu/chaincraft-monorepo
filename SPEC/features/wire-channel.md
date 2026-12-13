@@ -1,6 +1,6 @@
 # wire.channel
 
-**Release:** 1.15.0
+**Release:** 1.16.0
 
 Address URIs and an in-process loop channel. UDP, email, WebRTC, forum,
 and the in-process pipe are `SPEC/features/channel-adapters.md`. TCP
@@ -26,6 +26,9 @@ is unchanged.
 | `forum` | `forum:<profile>:<thread>` | `forum` |
 | `loop` | `loop:<name>` | `loop` |
 | `pipe` | `pipe:<name>` | `pipe` |
+| `meshtastic` | `meshtastic:!<8 hex>` [`/<0-7>`] | `meshtastic` |
+
+Meshtastic URIs are specified in `SPEC/features/channel-meshtastic.md`.
 
 Schemes are lowercase. `TCP://…` is rejected.
 
@@ -53,12 +56,14 @@ lowercase hex id remains valid. The same grammar is `channel.peer`.
    `tcp` or `udp`. The rest MUST be a valid `discovery.peer` address and
    MUST NOT contain `@`, `/`, `?` or `#`. `canonical` is
    `scheme://` + rest.
-3. Else if `raw` starts with `mailto:`, `webrtc:`, `forum:`, `loop:`, or
+3. Else if `raw` starts with `meshtastic:`, parse as that scheme. `canonical`
+   is the full input (no case folding). See `channel-meshtastic.md`.
+4. Else if `raw` starts with `mailto:`, `webrtc:`, `forum:`, `loop:`, or
    `pipe:`, parse the rest as that scheme. `canonical` is `scheme:` + the
    accepted rest (no case folding).
-4. Else if `raw` is a valid `discovery.peer` address, succeed as
+5. Else if `raw` is a valid `discovery.peer` address, succeed as
    `scheme=tcp`, `canonical=tcp://` + raw, `cap=tcp`.
-5. Else reject.
+6. Else reject.
 
 On rejection every field other than `ok` is the empty string.
 

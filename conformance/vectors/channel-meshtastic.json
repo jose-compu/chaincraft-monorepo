@@ -1,0 +1,256 @@
+{
+  "feature": "channel.meshtastic",
+  "spec": "SPEC/features/channel-meshtastic.md",
+  "description": "Meshtastic LoRa channel URI and in-memory bus.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "data_payload_len": 237,
+  "portnum": 256,
+  "parse": [
+    {
+      "name": "node",
+      "input": "meshtastic:!00000001",
+      "ok": true,
+      "scheme": "meshtastic",
+      "canonical": "meshtastic:!00000001",
+      "cap": "meshtastic"
+    },
+    {
+      "name": "channel",
+      "input": "meshtastic:!00000001/0",
+      "ok": true,
+      "scheme": "meshtastic",
+      "canonical": "meshtastic:!00000001/0",
+      "cap": "meshtastic"
+    },
+    {
+      "name": "max ch",
+      "input": "meshtastic:!ffffffff/7",
+      "ok": true,
+      "scheme": "meshtastic",
+      "canonical": "meshtastic:!ffffffff/7",
+      "cap": "meshtastic"
+    },
+    {
+      "name": "upper scheme",
+      "input": "Meshtastic:!00000001",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "upper hex",
+      "input": "meshtastic:!0000000A",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "no bang",
+      "input": "meshtastic:00000001",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "7 hex",
+      "input": "meshtastic:!0000001",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "9 hex",
+      "input": "meshtastic:!000000001",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "/8",
+      "input": "meshtastic:!00000001/8",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "/00",
+      "input": "meshtastic:!00000001/00",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "trailing slash",
+      "input": "meshtastic:!00000001/",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "authority",
+      "input": "meshtastic://!00000001",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "userinfo",
+      "input": "meshtastic:user@!00000001",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "query",
+      "input": "meshtastic:!00000001?x",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "fragment",
+      "input": "meshtastic:!00000001#x",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    },
+    {
+      "name": "psk",
+      "input": "meshtastic:!00000001?psk=ab",
+      "ok": false,
+      "scheme": "",
+      "canonical": "",
+      "cap": ""
+    }
+  ],
+  "connect": [
+    {
+      "name": "ok",
+      "input": "meshtastic:!00000001",
+      "allowed": true
+    },
+    {
+      "name": "ok ch",
+      "input": "meshtastic:!00000001/0",
+      "allowed": true
+    },
+    {
+      "name": "reject",
+      "input": "meshtastic:!BAD",
+      "allowed": false
+    }
+  ],
+  "exchange": [
+    {
+      "op": "listen",
+      "who": "a",
+      "addr": "meshtastic:!00000001",
+      "ok": true,
+      "a_inbox": [],
+      "a_listen": "meshtastic:!00000001",
+      "b_inbox": [],
+      "b_listen": ""
+    },
+    {
+      "op": "listen",
+      "who": "b",
+      "addr": "meshtastic:!00000002",
+      "ok": true,
+      "a_inbox": [],
+      "a_listen": "meshtastic:!00000001",
+      "b_inbox": [],
+      "b_listen": "meshtastic:!00000002"
+    },
+    {
+      "op": "dial",
+      "who": "a",
+      "addr": "meshtastic:!00000002",
+      "ok": true,
+      "a_inbox": [],
+      "a_listen": "meshtastic:!00000001",
+      "b_inbox": [],
+      "b_listen": "meshtastic:!00000002"
+    },
+    {
+      "op": "send",
+      "who": "a",
+      "addr": "meshtastic:!00000002",
+      "data": "ab",
+      "ok": true,
+      "a_inbox": [],
+      "a_listen": "meshtastic:!00000001",
+      "b_inbox": [
+        {
+          "data": "ab",
+          "from": "meshtastic:!00000001"
+        }
+      ],
+      "b_listen": "meshtastic:!00000002"
+    },
+    {
+      "op": "recv",
+      "who": "b",
+      "returned": [
+        {
+          "data": "ab",
+          "from": "meshtastic:!00000001"
+        }
+      ],
+      "a_inbox": [],
+      "a_listen": "meshtastic:!00000001",
+      "b_inbox": [],
+      "b_listen": "meshtastic:!00000002"
+    },
+    {
+      "op": "close",
+      "who": "b",
+      "a_inbox": [],
+      "a_listen": "meshtastic:!00000001",
+      "b_inbox": [],
+      "b_listen": ""
+    },
+    {
+      "op": "send",
+      "who": "a",
+      "addr": "meshtastic:!00000002",
+      "data": "ab",
+      "ok": false,
+      "a_inbox": [],
+      "a_listen": "meshtastic:!00000001",
+      "b_inbox": [],
+      "b_listen": ""
+    }
+  ],
+  "separate_inbox": [
+    {
+      "data": "ab",
+      "from": "meshtastic:!00000001"
+    }
+  ],
+  "link_join": false,
+  "payload": [
+    {
+      "name": "237 ok",
+      "hex": "ab0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "send_ok": true
+    },
+    {
+      "name": "238 reject",
+      "hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "send_ok": false
+    }
+  ]
+}

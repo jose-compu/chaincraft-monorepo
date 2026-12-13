@@ -51,6 +51,7 @@ import {
   LoopChannel,
   isChannelConnectAllowed,
   parseAddress,
+  FragmentBuffer,
   Deduplicator,
   fees,
   LocalDiscovery,
@@ -1262,6 +1263,52 @@ eachCase('channel-adapters.json', 'sequence', (c) => {
   }
 });
 
+eachCase('channel-meshtastic.json', 'parse', (c) => {
+  assert.deepEqual(parseAddress(c['input']), {
+    ok: c['ok'],
+    scheme: c['scheme'],
+    canonical: c['canonical'],
+    cap: c['cap'],
+  });
+});
+
+test('channel-meshtastic exchange', () => {
+  const doc = load('channel-meshtastic.json') as Record<string, unknown>;
+  const bus = AdapterBus.meshtastic();
+  const peers = { a: new AdapterChannel(bus), b: new AdapterChannel(bus) };
+  for (const [index, step] of (doc['exchange'] as Array<Record<string, unknown>>).entries()) {
+    const where = `step ${index}`;
+    const actor = peers[step['who'] as 'a' | 'b'];
+    const op = step['op'] as string;
+    if (op === 'listen') assert.equal(actor.listen(step['addr'] as string), step['ok'], where);
+    else if (op === 'dial') assert.equal(actor.dial(step['addr'] as string), step['ok'], where);
+    else if (op === 'send') {
+      assert.equal(actor.send(step['addr'] as string, step['data'] as string), step['ok'], where);
+    } else if (op === 'recv') assert.deepEqual(actor.recv(), step['returned'], where);
+    else if (op === 'close') actor.close();
+    else assert.fail(`unknown op ${op}`);
+  }
+});
+
+eachCase('channel-meshtastic-fragments.json', 'cases', (c) => {
+  const name = c['name'] as string;
+  if (name === 'conflict then complete') {
+    const buf = new FragmentBuffer();
+    buf.push(hexToBytes(c['first'] as string));
+    assert.equal(c['conflict']['raises'], true);
+    assert.throws(() => buf.push(hexToBytes(c['alt'] as string)), ProtocolError);
+    assert.ok(buf.push(hexToBytes((c['push'] as { datagram: string }).datagram)));
+    return;
+  }
+  const buf = new FragmentBuffer();
+  for (const [index, push] of (c['pushes'] as Array<Record<string, unknown>>).entries()) {
+    const where = `push ${index}`;
+    const datagram = hexToBytes(push['datagram'] as string);
+    const result = buf.push(datagram);
+    assert.equal(result !== null, push['applied'], where);
+  }
+});
+
 eachCase('bittorrent-swarm.json', 'replay', (c) => {
   const obj = new Swarm();
   const digest = c['info_hash'];
@@ -1550,6 +1597,8 @@ test('every vector file declares its feature', () => {
     'channel-adapters.json',
     'channel-peer.json',
     'channel-hybrid.json',
+    'channel-meshtastic.json',
+    'channel-meshtastic-fragments.json',
     'app-pubsub.json',
     'app-stream.json',
     'protocol-crdt-kv.json',
