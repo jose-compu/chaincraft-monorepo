@@ -51,6 +51,8 @@ chaincraft/
   mesh.py        TCP mesh (listen, hello, dedup, relay)
   node.py        Wire CLI: connect / send / ids / quit
   bt_node.py     BitTorrent client on Mesh (`bt.*` commands)
+  dht.py         Kademlia-style DHT table (`protocol.dht`)
+  dht_node.py    DHT mesh client (`app.dht`)
   dedup.py       Seen-digest set and relay gate (§7)
   memento.py     StateMemento (semantics-v1 §4)
   object.py      SharedObject contract; prototypes override receive

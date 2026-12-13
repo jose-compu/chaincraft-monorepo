@@ -1,6 +1,6 @@
 # protocol.pubsub
 
-**Release:** 1.16.0
+**Release:** 1.17.0
 
 Topic-scoped publish/subscribe with subscriber state and a pinned relay rule.
 Envelope `type` is `app.topic`. This is not `app.pubsub`, which keeps room logs

@@ -1,6 +1,6 @@
 {
   "name": "@chaincraft/core",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "description": "A platform for decentralized protocols — wire, objects, and pedagogical consensus",
   "license": "MIT",
   "type": "module",
@@ -58,7 +58,8 @@
     "node": "node src/node.ts",
     "bt-node": "node src/btNode.ts",
     "chat-node": "node src/chatNode.ts",
-    "topic-node": "node src/topicNode.ts"
+    "topic-node": "node src/topicNode.ts",
+    "dht-node": "node src/dhtNode.ts"
   },
   "dependencies": {
     "@noble/ciphers": "^1.3.0",

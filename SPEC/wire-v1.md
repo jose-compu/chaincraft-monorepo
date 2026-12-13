@@ -1,6 +1,6 @@
 # Chaincraft Wire Protocol — v1 (Level 0)
 
-**Release:** 1.16.0
+**Release:** 1.17.0
 
 **Status:** Current
 **Protocol version on the wire:** `1`

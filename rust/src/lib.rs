@@ -27,6 +27,7 @@ pub mod crdt;
 pub mod crypto;
 pub mod crypto_box;
 pub mod dedup;
+pub mod dht;
 pub mod discovery;
 pub mod ecdsa;
 pub mod envelope;

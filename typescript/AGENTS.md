@@ -64,6 +64,8 @@ src/
   mesh.ts        TCP mesh (listen, hello, dedup, relay)
   node.ts        Wire CLI: connect / send / ids / quit
   btNode.ts      BitTorrent client on Mesh (`bt.*` commands)
+  dht.ts         Kademlia-style DHT table (`protocol.dht`)
+  dhtNode.ts     DHT mesh client (`app.dht`)
   dedup.ts       Seen-digest set and relay gate (§7)
   memento.ts     StateMemento (semantics-v1 §4)
   object.ts      SharedObject contract; prototypes override receive

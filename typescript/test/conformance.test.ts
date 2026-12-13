@@ -31,6 +31,7 @@ import {
   ProofOfWork,
   BalanceLedger,
   CrdtKv,
+  DhtTable,
   PubSub,
   ChatGroup,
   TopicGroup,
@@ -854,6 +855,23 @@ eachCase('app-pubsub.json', 'replay', (c) => {
   }
 });
 
+eachCase('protocol-dht.json', 'replay', (c) => {
+  const obj = new DhtTable(c['self_id'] as string);
+  for (const [index, step] of c['steps'].entries()) {
+    const message = parseJson(step['message_json']);
+    const where = `${c['name']} step ${index}`;
+    const accepted = obj.isValid(message);
+    assert.equal(accepted, step['accepted'], where);
+    if (accepted) obj.receive(message);
+    assert.deepEqual(obj.state(), {
+      self: step['self'],
+      buckets: step['buckets'],
+      values: step['values'],
+      last: step['last'],
+    });
+  }
+});
+
 eachCase('protocol-crdt-kv.json', 'replay', (c) => {
   const obj = new CrdtKv();
   for (const [index, step] of c['steps'].entries()) {
@@ -1602,6 +1620,7 @@ test('every vector file declares its feature', () => {
     'app-pubsub.json',
     'app-stream.json',
     'protocol-crdt-kv.json',
+    'protocol-dht.json',
     'protocol-chat.json',
     'protocol-pubsub.json',
     'chain-transfer.json',

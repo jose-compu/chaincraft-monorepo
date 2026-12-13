@@ -1555,6 +1555,27 @@ def test_app_pubsub_replay(case):
         assert obj.state() == {"rooms": step["rooms"]}, where
 
 
+@cases("protocol-dht.json", "replay")
+def test_protocol_dht_replay(case):
+    from chaincraft.dht import DhtTable
+
+    obj = DhtTable(case["self_id"])
+    for index, step in enumerate(case["steps"]):
+        message = parse_json(step["message_json"])
+        where = f"{case['name']} step {index}"
+        accepted = obj.is_valid(message)
+        assert accepted is step["accepted"], where
+        if accepted:
+            obj.receive(message)
+        expected = {
+            "self": step["self"],
+            "buckets": step["buckets"],
+            "values": step["values"],
+            "last": step["last"],
+        }
+        assert obj.state() == expected, where
+
+
 @cases("protocol-crdt-kv.json", "replay")
 def test_protocol_crdt_kv_replay(case):
     from chaincraft.crdt import CrdtKv

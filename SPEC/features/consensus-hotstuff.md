@@ -1,6 +1,6 @@
 # consensus.hotstuff
 
-**Release:** 1.16.0
+**Release:** 1.17.0
 
 Pedagogical HotStuff-style views (prepare / pre-commit / commit / decide).
 One replica's log, driven by messages — it does not broadcast. A `tick`

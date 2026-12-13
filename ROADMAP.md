@@ -6,12 +6,12 @@ content-addressed store. Consensus, ledgers, and sync are a feature class in
 the same library, not the default.
 
 Three implementations — Python, Rust, and TypeScript — are held at **100%
-feature parity**. The spec release is **1.16.0** (`SPEC/release.yaml`). The
+feature parity**. The spec release is **1.17.0** (`SPEC/release.yaml`). The
 wire envelope `v` stays **1**. Tagged
-[`v1.16.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.16.0).
-Published: [PyPI `chaincraft` 1.16.0](https://pypi.org/project/chaincraft/1.16.0/),
-[crates.io `chaincraft` 1.16.0](https://crates.io/crates/chaincraft/1.16.0),
-[npm `@chaincraft/core` 1.16.0](https://www.npmjs.com/package/@chaincraft/core).
+[`v1.17.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.17.0).
+Published: [PyPI `chaincraft` 1.17.0](https://pypi.org/project/chaincraft/1.17.0/),
+[crates.io `chaincraft` 1.17.0](https://crates.io/crates/chaincraft/1.17.0),
+[npm `@chaincraft/core` 1.17.0](https://www.npmjs.com/package/@chaincraft/core).
 
 Parity is a CI gate, not a promise. This document states the commitment, the
 machinery that enforces it, what has already shipped, and what comes next.
@@ -72,8 +72,8 @@ porting is manual. Both are now solvable:
    report months later. The tree currently holds conformance cases across 45
    vector files under `conformance/vectors/`.
 3. **A machine-readable parity registry.** `SPEC/features.yaml` records every
-   feature and its status per language. All 55 features are implemented in
-   Python and Rust; TypeScript implements 54, plus the UDP framing exemption.
+   feature and its status per language. All 56 features are implemented in
+   Python and Rust; TypeScript implements 55, plus the UDP framing exemption.
 4. **A CI gate that fails on drift.** `tools/parity_check.py` cross-checks the
    registry against what each implementation reports, and enforces the 14-day
    porting deadline.
@@ -211,6 +211,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.14.1](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.1) | Faster CI: affected tests, opt-in pre-push hook, daily full suite | |
 | [1.15.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.15.0) | Tendermint-style BFT and HotStuff (`consensus.tendermint`, `consensus.hotstuff`) | [#6](https://github.com/jose-compu/chaincraft-monorepo/issues/6) |
 | [1.16.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.16.0) | Meshtastic LoRa channel and envelope fragments (`channel.meshtastic`) | [#61](https://github.com/jose-compu/chaincraft-monorepo/issues/61), [#62](https://github.com/jose-compu/chaincraft-monorepo/issues/62) |
+| [1.17.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.17.0) | Pedagogical Kademlia-style DHT (`protocol.dht`) | [#12](https://github.com/jose-compu/chaincraft-monorepo/issues/12) |
 
 Consensus already in the library: PoW, PoS, PBFT, Tendermint, HotStuff, PoA,
 PoET, Avalanche (Slush / Snowflake / Snowball), the VRF beacon, PoX, and
@@ -224,11 +225,6 @@ stays the interop default.
 ---
 
 ## 6. Upcoming
-
-### Next
-
-- **1.17.0** — [#12](https://github.com/jose-compu/chaincraft-monorepo/issues/12)
-  Pedagogical Kademlia-style DHT.
 
 ### Later 1.x
 
@@ -303,13 +299,13 @@ Full parity implies **lockstep releases**. All three packages and
 `SPEC/release.yaml` carry the same version:
 
 ```
-chaincraft (PyPI)          1.16.0
-chaincraft (crates.io)     1.16.0
-@chaincraft/core (npm)     1.16.0
-SPEC/release.yaml          1.16.0
+chaincraft (PyPI)          1.17.0
+chaincraft (crates.io)     1.17.0
+@chaincraft/core (npm)     1.17.0
+SPEC/release.yaml          1.17.0
 ```
 
-The git tag is `v1.16.0`. A later minor version still ships all three together.
+The git tag is `v1.17.0`. A later minor version still ships all three together.
 A language cannot ship a minor version alone, because a minor version means a
 new feature, and a new feature means all three have it.
 

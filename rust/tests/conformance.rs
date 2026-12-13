@@ -2998,6 +2998,36 @@ fn app_pubsub_replay() {
 }
 
 #[test]
+fn protocol_dht_replay() {
+    use chaincraft::dht::DhtTable;
+    let doc = load("protocol-dht.json");
+    for case in doc["replay"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let self_id = case["self_id"].as_str().unwrap();
+        let mut obj = DhtTable::new(self_id).unwrap();
+        for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
+            let where_ = format!("{name} step {index}");
+            let message = parse_json(step["message_json"].as_str().unwrap()).unwrap();
+            let accepted = obj.is_valid(&message);
+            assert_eq!(accepted, step["accepted"].as_bool().unwrap(), "{where_}");
+            if accepted {
+                assert!(obj.add_message(&message, None).is_none(), "{where_}");
+            }
+            let expected = JsonValue::object([
+                (
+                    "self".into(),
+                    JsonValue::String(step["self"].as_str().unwrap().into()),
+                ),
+                ("buckets".into(), to_json_value(&step["buckets"]).unwrap()),
+                ("values".into(), to_json_value(&step["values"]).unwrap()),
+                ("last".into(), to_json_value(&step["last"]).unwrap()),
+            ]);
+            assert_eq!(obj.state_value(), expected, "{where_}");
+        }
+    }
+}
+
+#[test]
 fn protocol_crdt_kv_replay() {
     let doc = load("protocol-crdt-kv.json");
     for case in doc["replay"].as_array().unwrap() {
@@ -3391,6 +3421,7 @@ fn vector_files_declare_feature() {
         "app-pubsub.json",
         "app-stream.json",
         "protocol-crdt-kv.json",
+        "protocol-dht.json",
         "protocol-chat.json",
         "protocol-pubsub.json",
         "chain-transfer.json",

@@ -67,6 +67,7 @@ from chaincraft.consensus_pox import (  # noqa: E402
 from chaincraft.ban import BanSet, classify_inbound  # noqa: E402
 from chaincraft.consensus_pow import ProofOfWork, block_id, mine  # noqa: E402
 from chaincraft.crdt import MAX_KEYS, CrdtKv  # noqa: E402
+from chaincraft.dht import K as DHT_K, MAX_VALUES as DHT_MAX_VALUES, DhtTable  # noqa: E402
 from chaincraft.fees import charge, estimate, next_base_fee, select  # noqa: E402
 from chaincraft.ledger_balance import BalanceLedger  # noqa: E402
 from chaincraft.pubsub import MAX_MEMBERS, MAX_POSTS, MAX_ROOMS, MAX_TEXT, PubSub  # noqa: E402
@@ -4661,6 +4662,123 @@ def app_stream_vectors() -> Dict[str, Any]:
     }
 
 
+def _pid(n: int) -> str:
+    return f"{n:064x}"
+
+
+def _replay_dht(name: str, self_id: str, messages: List[Any]) -> Dict[str, Any]:
+    obj = DhtTable(self_id)
+    steps = []
+    for message in messages:
+        accepted = obj.is_valid(message)
+        if accepted:
+            obj.receive(message)
+        steps.append(
+            {
+                "message_json": _message_json(message),
+                "accepted": accepted,
+                **obj.state(),
+            }
+        )
+    return {"name": name, "self_id": self_id, "steps": steps}
+
+
+def _dht_ping(from_id: str, to_id: str) -> Dict[str, Any]:
+    return {"app": "dht", "from": from_id, "op": "ping", "to": to_id}
+
+
+def _dht_store(from_id: str, key: str, value: str) -> Dict[str, Any]:
+    return {"app": "dht", "from": from_id, "op": "store", "key": key, "value": value}
+
+
+def _dht_find_node(from_id: str, target: str) -> Dict[str, Any]:
+    return {"app": "dht", "from": from_id, "op": "find_node", "target": target}
+
+
+def _dht_find_value(from_id: str, key: str) -> Dict[str, Any]:
+    return {"app": "dht", "from": from_id, "op": "find_value", "key": key}
+
+
+def protocol_dht_vectors() -> Dict[str, Any]:
+    zero = "0" * 64
+    bucket0 = _pid(1)
+    bucket255 = _pid(1 << 255)
+
+    def pings(*from_ids: str) -> List[Dict[str, Any]]:
+        return [_dht_ping(node, zero) for node in from_ids]
+
+    bucket_fill = [_pid(256 + i) for i in range(DHT_K + 1)]
+    value_keys = [_pid(i) for i in range(DHT_MAX_VALUES + 2)]
+
+    replay = [
+        _replay_dht("ping bucket 0", zero, pings(bucket0)),
+        _replay_dht("ping bucket 255", zero, pings(bucket255)),
+        _replay_dht("two bucket-1 ids order", zero, pings(_pid(2), _pid(3))),
+        _replay_dht("duplicate ping accepted", zero, pings(bucket0, bucket0)),
+        _replay_dht("fifth id same bucket not stored", zero, pings(*bucket_fill)),
+        _replay_dht("ping to not self rejected", zero, [_dht_ping(bucket0, bucket0)]),
+        _replay_dht("from equals self rejected", zero, [_dht_ping(zero, zero)]),
+        _replay_dht(
+            "uppercase hex rejected",
+            zero,
+            [{"app": "dht", "from": bucket0.upper(), "op": "ping", "to": zero}],
+        ),
+        _replay_dht(
+            "empty store value rejected",
+            zero,
+            [_dht_store(bucket0, bucket0, "")],
+        ),
+        _replay_dht(
+            "store then find_value hit",
+            zero,
+            [
+                _dht_store(bucket0, _pid(99), "ab"),
+                _dht_find_value(bucket0, _pid(99)),
+            ],
+        ),
+        _replay_dht(
+            "find_value miss returns closest",
+            zero,
+            [
+                *pings(*[_pid(256 + i) for i in range(6)]),
+                _dht_find_value(bucket0, _pid(5000)),
+            ],
+        ),
+        _replay_dht(
+            "find_node empty table",
+            zero,
+            [_dht_find_node(bucket0, bucket0)],
+        ),
+        _replay_dht(
+            "replace key no new slot",
+            zero,
+            [
+                _dht_store(bucket0, _pid(99), "aa"),
+                _dht_store(bucket0, _pid(99), "bbcc"),
+            ],
+        ),
+        _replay_dht(
+            "33rd new key rejected",
+            zero,
+            [_dht_store(bucket0, key, "aa") for key in value_keys],
+        ),
+        _replay_dht(
+            "unknown op rejected",
+            zero,
+            [{"app": "dht", "from": bucket0, "op": "noop"}],
+        ),
+    ]
+    return {
+        **header(
+            "protocol.dht",
+            "SPEC/features/protocol-dht.md",
+            "Kademlia-style routing table with ping, store, find_node, find_value.",
+        ),
+        "k": DHT_K,
+        "replay": replay,
+    }
+
+
 def protocol_crdt_kv_vectors() -> Dict[str, Any]:
     def set_(key: str, writer: str, ts: int, value: str) -> Dict[str, Any]:
         return {
@@ -6131,6 +6249,7 @@ def main() -> int:
     write("app-stream.json", app_stream_vectors())
     print("\nLevel 2 — CRDT key-value")
     write("protocol-crdt-kv.json", protocol_crdt_kv_vectors())
+    write("protocol-dht.json", protocol_dht_vectors())
     print("\nLevel 2 — mesh protocols")
     write("protocol-chat.json", protocol_chat_vectors())
     write("protocol-pubsub.json", protocol_pubsub_vectors())
