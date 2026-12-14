@@ -28,6 +28,7 @@ __all__ = [
     "forum_bus",
     "pipe_bus",
     "meshtastic_bus",
+    "reticulum_bus",
 ]
 
 MAX_UDP_PAYLOAD = MAX_UDP_BYTES
@@ -62,6 +63,12 @@ def meshtastic_bus() -> "AdapterBus":
     from .meshtastic import DATA_PAYLOAD_LEN
 
     return AdapterBus("meshtastic", DATA_PAYLOAD_LEN)
+
+
+def reticulum_bus() -> "AdapterBus":
+    from .reticulum import MAX_PACKET_BYTES
+
+    return AdapterBus("reticulum", MAX_PACKET_BYTES)
 
 
 class AdapterBus:

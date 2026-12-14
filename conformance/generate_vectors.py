@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "conformance"))
 sys.path.insert(0, str(REPO / "python"))
 # The Level 1 fixture objects live under tests/ because they are conformance
 # scaffolding, not shipped API. See SPEC/semantics-v1.md section 8.
@@ -5269,6 +5270,18 @@ def channel_meshtastic_fragments_vectors() -> Dict[str, Any]:
     }
 
 
+def channel_reticulum_vectors() -> Dict[str, Any]:
+    from reticulum_vector_defs import channel_reticulum_vectors as build_reticulum
+
+    return build_reticulum(header)
+
+
+def channel_reticulum_mesh_vectors() -> Dict[str, Any]:
+    from reticulum_vector_defs import channel_reticulum_mesh_vectors as build_mesh
+
+    return build_mesh(header)
+
+
 def channel_hybrid_vectors() -> Dict[str, Any]:
     from chaincraft.envelope import Envelope
     from chaincraft.hybrid import LinkMesh, hello_caps
@@ -6243,6 +6256,8 @@ def main() -> int:
     write("channel-hybrid.json", channel_hybrid_vectors())
     write("channel-meshtastic.json", channel_meshtastic_vectors())
     write("channel-meshtastic-fragments.json", channel_meshtastic_fragments_vectors())
+    write("channel-reticulum.json", channel_reticulum_vectors())
+    write("channel-reticulum-mesh.json", channel_reticulum_mesh_vectors())
     print("\nLevel 2 — publish-subscribe")
     write("app-pubsub.json", app_pubsub_vectors())
     print("\nLevel 2 — event stream")

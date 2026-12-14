@@ -48,6 +48,7 @@ pub mod peer;
 pub mod pipeline;
 pub mod preset;
 pub mod pubsub;
+pub mod reticulum;
 pub mod storage;
 pub mod stream;
 pub mod topic;

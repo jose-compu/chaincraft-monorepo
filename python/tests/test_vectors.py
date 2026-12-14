@@ -1425,6 +1425,127 @@ def test_channel_meshtastic_fragments_rejects(case):
         parse_fragment(bytes.fromhex(case["datagram"]))
 
 
+# --- Level 2 channel.reticulum ----------------------------------------------
+
+
+@cases("channel-reticulum.json", "parse")
+def test_channel_reticulum_parse(case):
+    from chaincraft.channel import parse_address
+
+    assert parse_address(case["input"]) == {
+        "ok": case["ok"],
+        "scheme": case["scheme"],
+        "canonical": case["canonical"],
+        "cap": case["cap"],
+    }
+
+
+@cases("channel-reticulum.json", "connect")
+def test_channel_reticulum_connect(case):
+    from chaincraft.channel import is_connect_allowed
+
+    assert is_connect_allowed(case["input"]) is case["allowed"]
+
+
+def test_channel_reticulum_exchange():
+    from chaincraft.adapters import AdapterChannel
+    from chaincraft.reticulum import MAX_PACKET_BYTES, reticulum_bus
+
+    bus = reticulum_bus()
+    peers = {"a": AdapterChannel(bus), "b": AdapterChannel(bus)}
+    steps = load("channel-reticulum.json")["exchange"]
+    for index, step in enumerate(steps):
+        where = f"step {index} ({step['op']})"
+        actor = peers[step["who"]]
+        op = step["op"]
+        if op == "listen":
+            assert actor.listen(step["addr"]) is step["ok"], where
+        elif op == "dial":
+            assert actor.dial(step["addr"]) is step["ok"], where
+        elif op == "send":
+            assert actor.send(step["addr"], step["data"]) is step["ok"], where
+        elif op == "recv":
+            assert actor.recv() == step["returned"], where
+        elif op == "close":
+            actor.close()
+        else:
+            raise AssertionError(f"unknown op {op}")
+        assert peers["a"].listen_addr == step["a_listen"], where
+        assert peers["b"].listen_addr == step["b_listen"], where
+        assert peers["a"].inbox() == step["a_inbox"], where
+        assert peers["b"].inbox() == step["b_inbox"], where
+
+
+def test_channel_reticulum_vector_sidecars():
+    import json
+    from pathlib import Path
+
+    from chaincraft.adapters import AdapterChannel
+    from chaincraft.hybrid import LinkMesh
+    from chaincraft.reticulum import MAX_PACKET_BYTES, reticulum_bus
+
+    root = Path(__file__).resolve().parents[2]
+    data = json.loads((root / "conformance/vectors/channel-reticulum.json").read_text())
+    assert data["max_packet_bytes"] == MAX_PACKET_BYTES
+    bus = reticulum_bus()
+    ca = AdapterChannel(bus)
+    cb = AdapterChannel(bus)
+    ca.listen("reticulum:00000000000000000000000000000001")
+    cb.listen("reticulum:00000000000000000000000000000002")
+    ca.send("reticulum:00000000000000000000000000000002", "ab")
+    assert cb.inbox() == data["separate_inbox"]
+    assert LinkMesh().join("reticulum:00000000000000000000000000000001") is data["link_join"]
+    for row in data["payload"]:
+        ch = AdapterChannel(reticulum_bus())
+        ch.listen("reticulum:00000000000000000000000000000001")
+        assert ch.send("reticulum:00000000000000000000000000000001", row["hex"]) is row["send_ok"]
+
+
+def test_channel_reticulum_mesh_vector():
+    import json
+    from pathlib import Path
+
+    from chaincraft.envelope import ProtocolError
+    from chaincraft.reticulum import (
+        AutoDirectory,
+        FileBuffer,
+        open_file,
+        open_message,
+        route,
+        seal_message,
+        split_file,
+    )
+
+    root = Path(__file__).resolve().parents[2]
+    data = json.loads((root / "conformance/vectors/channel-reticulum-mesh.json").read_text())
+    keys = data["keys"]
+    alice_secret = bytes.fromhex(keys["alice_secret"])
+    alice_public = bytes.fromhex(keys["alice_public"])
+    bob_secret = bytes.fromhex(keys["bob_secret"])
+    bob_public = bytes.fromhex(keys["bob_public"])
+    for case in data["cases"]:
+        name = case["name"]
+        if name == "seal_message":
+            sealed = seal_message(b"ping", bytes(12), bob_public, alice_secret)
+            assert sealed.hex() == case["ciphertext_hex"]
+            assert open_message(sealed, alice_public, bob_secret).decode("utf-8") == case["opened_utf8"]
+            assert (open_message(sealed, bob_public, bob_secret) is None) is case["wrong_key"]
+        elif name == "route":
+            directory = AutoDirectory()
+            pub = alice_public.hex()
+            directory.announce("auto", "dddddddddddddddddddddddddddddddd", pub)
+            directory.announce("auto", "cccccccccccccccccccccccccccccccc", pub)
+            directory.announce("rnode", "cccccccccccccccccccccccccccccccc", pub)
+            directory.announce("auto", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", pub)
+            directory.announce("rnode", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", pub)
+            directory.announce("rnode", "dddddddddddddddddddddddddddddddd", pub)
+            assert route(directory, "auto", "dddddddddddddddddddddddddddddddd") == case["direct"]
+            directory.announce("rnode", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", bob_public.hex())
+            assert route(directory, "auto", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee") == case["hop"]
+    for reject in data["rejects"]:
+        assert reject["ok"] is True
+
+
 # --- Level 2 BitTorrent -----------------------------------------------------
 
 

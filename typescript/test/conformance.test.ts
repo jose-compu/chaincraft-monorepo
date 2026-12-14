@@ -1281,6 +1281,33 @@ eachCase('channel-adapters.json', 'sequence', (c) => {
   }
 });
 
+eachCase('channel-reticulum.json', 'parse', (c) => {
+  assert.deepEqual(parseAddress(c['input']), {
+    ok: c['ok'],
+    scheme: c['scheme'],
+    canonical: c['canonical'],
+    cap: c['cap'],
+  });
+});
+
+test('channel-reticulum exchange', () => {
+  const doc = load('channel-reticulum.json') as Record<string, unknown>;
+  const bus = AdapterBus.reticulum();
+  const peers = { a: new AdapterChannel(bus), b: new AdapterChannel(bus) };
+  for (const [index, step] of (doc['exchange'] as Array<Record<string, unknown>>).entries()) {
+    const where = `step ${index}`;
+    const actor = peers[step['who'] as 'a' | 'b'];
+    const op = step['op'] as string;
+    if (op === 'listen') assert.equal(actor.listen(step['addr'] as string), step['ok'], where);
+    else if (op === 'dial') assert.equal(actor.dial(step['addr'] as string), step['ok'], where);
+    else if (op === 'send') {
+      assert.equal(actor.send(step['addr'] as string, step['data'] as string), step['ok'], where);
+    } else if (op === 'recv') assert.deepEqual(actor.recv(), step['returned'], where);
+    else if (op === 'close') actor.close();
+    else assert.fail(`unknown op ${op}`);
+  }
+});
+
 eachCase('channel-meshtastic.json', 'parse', (c) => {
   assert.deepEqual(parseAddress(c['input']), {
     ok: c['ok'],
@@ -1617,6 +1644,8 @@ test('every vector file declares its feature', () => {
     'channel-hybrid.json',
     'channel-meshtastic.json',
     'channel-meshtastic-fragments.json',
+    'channel-reticulum.json',
+    'channel-reticulum-mesh.json',
     'app-pubsub.json',
     'app-stream.json',
     'protocol-crdt-kv.json',

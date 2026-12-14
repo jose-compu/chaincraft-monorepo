@@ -63,6 +63,10 @@ impl AdapterBus {
         Self::new("pipe", MAX_PIPE_BYTES)
     }
 
+    pub fn reticulum() -> Self {
+        crate::reticulum::reticulum_bus()
+    }
+
     pub fn meshtastic() -> Self {
         crate::meshtastic::meshtastic_bus()
     }

@@ -639,6 +639,16 @@ features:
       rust:       { state: implemented, since: "2026-12-13" }
       typescript: { state: implemented, since: "2026-12-13" }
 
+  - id: channel.reticulum
+    level: 2
+    spec: SPEC/features/channel-reticulum.md
+    summary: Reticulum-style channel URI, in-memory bus, discovery, and file chunks
+    vectors: conformance/vectors/channel-reticulum.json
+    status:
+      python:     { state: implemented, since: "2026-12-14" }
+      rust:       { state: implemented, since: "2026-12-14" }
+      typescript: { state: implemented, since: "2026-12-14" }
+
   - id: app.pubsub
     level: 2
     spec: SPEC/features/app-pubsub.md
