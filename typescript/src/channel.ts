@@ -24,6 +24,7 @@ const LOCAL = /^[A-Za-z0-9._+-]{1,64}$/;
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
 const THREAD = /^[A-Za-z0-9._-]{1,64}$/;
 const MESHTASTIC = /^!([0-9a-f]{8})(?:\/([0-7]))?$/;
+const RETICULUM = /^[0-9a-f]{32}$/;
 
 function ok(scheme: string, canonical: string): ParsedAddress {
   return { ok: true, scheme, canonical, cap: scheme };
@@ -39,6 +40,9 @@ export function parseAddress(raw: string): ParsedAddress {
     if (/[@/?#]/.test(rest)) return { ...FAIL };
     if (!isValidAddress(rest)) return { ...FAIL };
     return ok(scheme, `${scheme}://${rest}`);
+  }
+  if (raw.startsWith('reticulum:') || raw.startsWith('Reticulum:')) {
+    return parseReticulum(raw);
   }
   if (raw.startsWith('meshtastic:') || raw.startsWith('Meshtastic:')) {
     return parseMeshtastic(raw);
@@ -59,6 +63,16 @@ export function isConnectAllowed(raw: string): boolean {
     return hostPortConnectAllowed(rest);
   }
   return true;
+}
+
+function parseReticulum(raw: string): ParsedAddress {
+  if (!raw.startsWith('reticulum:')) return { ...FAIL };
+  const rest = raw.slice('reticulum:'.length);
+  if (rest.length === 0 || raw.includes('://') || /[@?#]/.test(rest) || rest.endsWith('/') || rest.includes('/')) {
+    return { ...FAIL };
+  }
+  if (!RETICULUM.test(rest)) return { ...FAIL };
+  return ok('reticulum', raw);
 }
 
 function parseMeshtastic(raw: string): ParsedAddress {

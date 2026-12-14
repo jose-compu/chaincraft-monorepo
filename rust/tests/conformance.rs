@@ -3264,6 +3264,114 @@ fn channel_meshtastic_exchange() {
 }
 
 #[test]
+fn channel_reticulum_parse() {
+    use chaincraft::channel::parse_address;
+
+    let doc = load("channel-reticulum.json");
+    for case in doc["parse"].as_array().unwrap() {
+        let got = parse_address(case["input"].as_str().unwrap());
+        assert_eq!(got.ok, case["ok"].as_bool().unwrap(), "{}", case["name"]);
+        assert_eq!(
+            got.scheme,
+            case["scheme"].as_str().unwrap(),
+            "{}",
+            case["name"]
+        );
+        assert_eq!(
+            got.canonical,
+            case["canonical"].as_str().unwrap(),
+            "{}",
+            case["name"]
+        );
+        assert_eq!(got.cap, case["cap"].as_str().unwrap(), "{}", case["name"]);
+    }
+}
+
+#[test]
+fn channel_reticulum_exchange() {
+    use chaincraft::adapters::{AdapterBus, AdapterChannel};
+
+    let doc = load("channel-reticulum.json");
+    let bus = AdapterBus::reticulum();
+    let mut a = AdapterChannel::new(&bus);
+    let mut b = AdapterChannel::new(&bus);
+    for (index, step) in doc["exchange"].as_array().unwrap().iter().enumerate() {
+        let where_ = format!("step {index}");
+        let who = step["who"].as_str().unwrap();
+        let actor = if who == "a" { &mut a } else { &mut b };
+        match step["op"].as_str().unwrap() {
+            "listen" => assert_eq!(
+                actor.listen(step["addr"].as_str().unwrap()),
+                step["ok"].as_bool().unwrap(),
+                "{where_}"
+            ),
+            "dial" => assert_eq!(
+                actor.dial(step["addr"].as_str().unwrap()),
+                step["ok"].as_bool().unwrap(),
+                "{where_}"
+            ),
+            "send" => assert_eq!(
+                actor.send(
+                    step["addr"].as_str().unwrap(),
+                    step["data"].as_str().unwrap()
+                ),
+                step["ok"].as_bool().unwrap(),
+                "{where_}"
+            ),
+            "recv" => {
+                let got: Vec<_> = actor
+                    .recv()
+                    .into_iter()
+                    .map(|item| (item.from, item.data))
+                    .collect();
+                let expected: Vec<_> = step["returned"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|item| {
+                        (
+                            item["from"].as_str().unwrap().to_owned(),
+                            item["data"].as_str().unwrap().to_owned(),
+                        )
+                    })
+                    .collect();
+                assert_eq!(got, expected, "{where_}");
+            }
+            "close" => actor.close(),
+            other => panic!("unknown op {other}"),
+        }
+    }
+}
+
+#[test]
+fn channel_reticulum_mesh_seal() {
+    use chaincraft::reticulum::{open_message, seal_message};
+
+    let doc = load("channel-reticulum-mesh.json");
+    let keys = &doc["keys"];
+    let alice_secret = hex::decode(keys["alice_secret"].as_str().unwrap()).unwrap();
+    let alice_public = hex::decode(keys["alice_public"].as_str().unwrap()).unwrap();
+    let bob_secret = hex::decode(keys["bob_secret"].as_str().unwrap()).unwrap();
+    let bob_public = hex::decode(keys["bob_public"].as_str().unwrap()).unwrap();
+    let case = doc["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "seal_message")
+        .unwrap();
+    let sealed = seal_message(b"ping", &[0u8; 12], &bob_public, &alice_secret).unwrap();
+    assert_eq!(
+        sealed,
+        hex::decode(case["ciphertext_hex"].as_str().unwrap()).unwrap()
+    );
+    let opened = open_message(&sealed, &alice_public, &bob_secret).unwrap();
+    assert_eq!(opened.as_deref(), Some(b"ping".as_ref()));
+    assert!(open_message(&sealed, &bob_public, &bob_secret)
+        .unwrap()
+        .is_none());
+}
+
+#[test]
 fn channel_meshtastic_fragments() {
     use chaincraft::error::Error;
     use chaincraft::meshtastic::{parse_fragment, FragmentBuffer};
@@ -3418,6 +3526,8 @@ fn vector_files_declare_feature() {
         "channel-hybrid.json",
         "channel-meshtastic.json",
         "channel-meshtastic-fragments.json",
+        "channel-reticulum.json",
+        "channel-reticulum-mesh.json",
         "app-pubsub.json",
         "app-stream.json",
         "protocol-crdt-kv.json",

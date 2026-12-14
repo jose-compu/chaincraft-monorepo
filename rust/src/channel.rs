@@ -60,6 +60,9 @@ pub fn parse_address(raw: &str) -> ParsedAddress {
         }
         return ok(scheme, format!("{scheme}://{rest}"));
     }
+    if raw.starts_with("reticulum:") || raw.starts_with("Reticulum:") {
+        return parse_reticulum(raw);
+    }
     if raw.starts_with("meshtastic:") || raw.starts_with("Meshtastic:") {
         return parse_meshtastic(raw);
     }
@@ -89,6 +92,27 @@ pub fn is_connect_allowed(raw: &str) -> bool {
         return discovery::is_connect_allowed(rest);
     }
     true
+}
+
+fn parse_reticulum(raw: &str) -> ParsedAddress {
+    const PREFIX: &str = "reticulum:";
+    if !raw.starts_with(PREFIX) {
+        return fail();
+    }
+    let rest = &raw[PREFIX.len()..];
+    if rest.is_empty() || raw.contains("://") {
+        return fail();
+    }
+    if rest.bytes().any(|b| matches!(b, b'@' | b'?' | b'#'))
+        || rest.ends_with('/')
+        || rest.contains('/')
+    {
+        return fail();
+    }
+    if rest.len() != 32 || !rest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+        return fail();
+    }
+    ok("reticulum", raw.to_owned())
 }
 
 fn parse_meshtastic(raw: &str) -> ParsedAddress {

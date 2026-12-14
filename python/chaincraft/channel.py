@@ -27,6 +27,7 @@ _FAIL: Dict[str, Any] = {"ok": False, "scheme": "", "canonical": "", "cap": ""}
 _AUTHORITY = ("tcp", "udp")
 _COLON = ("mailto", "webrtc", "forum", "loop", "pipe")
 _MESHTASTIC = re.compile(r"^!([0-9a-f]{8})(?:/([0-7]))?$")
+_RETICULUM = re.compile(r"^[0-9a-f]{32}$")
 
 
 def parse_address(raw: Any) -> Dict[str, Any]:
@@ -41,6 +42,8 @@ def parse_address(raw: Any) -> Dict[str, Any]:
         if not is_valid_address(rest):
             return dict(_FAIL)
         return _ok(scheme, f"{scheme}://{rest}")
+    if raw.startswith("reticulum:") or raw.startswith("Reticulum:"):
+        return _parse_reticulum(raw)
     if raw.startswith("meshtastic:") or raw.startswith("Meshtastic:"):
         return _parse_meshtastic(raw)
     for scheme in _COLON:
@@ -68,6 +71,19 @@ def is_connect_allowed(raw: str) -> bool:
 
 def _ok(scheme: str, canonical: str) -> Dict[str, Any]:
     return {"ok": True, "scheme": scheme, "canonical": canonical, "cap": scheme}
+
+
+def _parse_reticulum(raw: str) -> Dict[str, Any]:
+    if not raw.startswith("reticulum:"):
+        return dict(_FAIL)
+    rest = raw[len("reticulum:") :]
+    if not rest or "://" in raw or any(ch in rest for ch in "@?#"):
+        return dict(_FAIL)
+    if rest.endswith("/") or "/" in rest:
+        return dict(_FAIL)
+    if _RETICULUM.fullmatch(rest) is None:
+        return dict(_FAIL)
+    return _ok("reticulum", raw)
 
 
 def _parse_meshtastic(raw: str) -> Dict[str, Any]:

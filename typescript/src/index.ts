@@ -199,6 +199,25 @@ export {
   parseFragment,
   splitEnvelope,
 } from './meshtastic.ts';
+export {
+  MAX_PACKET_BYTES,
+  DEFAULT_MAX_CHUNKS,
+  DEFAULT_MAX_FILE_BYTES,
+  MSG_AAD,
+  FILE_AAD,
+  reticulumBus,
+  type ReticulumChannel,
+  AutoDirectory,
+  sealMessage,
+  openMessage,
+  splitFile,
+  FileBuffer,
+  openFile,
+  route,
+  parseFragment as parseReticulumFragment,
+  type ParsedFragment as ParsedReticulumFragment,
+  type Announcement,
+} from './reticulum.ts';
 export { NodeSession } from './cli.ts';
 export {
   BitTorrentClient,

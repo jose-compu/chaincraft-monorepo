@@ -48,6 +48,10 @@ export class AdapterBus {
     return new AdapterBus('pipe', MAX_PIPE_BYTES);
   }
 
+  static reticulum(): AdapterBus {
+    return new AdapterBus('reticulum', 512);
+  }
+
   static meshtastic(): AdapterBus {
     return new AdapterBus('meshtastic', 237);
   }
