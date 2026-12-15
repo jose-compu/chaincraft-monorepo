@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Chaincraft 1.19.0 Playground — try @chaincraft/core/browser live with no install">
+  <title>Playground — Chaincraft 1.19.0</title>
+  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="icon" href="chaincraft-logo.png" type="image/png">
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo-link" href="index.html">
+      <img src="chaincraft-logo-text.png" alt="Chaincraft" width="160" height="40">
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="index.html#why">Why</a>
+      <a href="index.html#stack">Stack</a>
+      <a href="index.html#hello">Hello</a>
+      <a href="playground.html" aria-current="page">Playground</a>
+      <a href="index.html#install">Install</a>
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.19.0" target="_blank" rel="noopener">v1.19.0</a>
+      <a href="https://github.com/jose-compu/chaincraft-monorepo" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <header class="hero">
+      <img class="hero-logo" src="chaincraft-logo-full.png" alt="Chaincraft voxel chain logo" width="200" height="200">
+      <h1>Browser playground</h1>
+      <p class="tagline">Open-source framework for peer-to-peer protocols</p>
+      <p class="section-lead playground-lead">
+        These panels load <code>@chaincraft/core@1.19.0/browser</code> from a CDN and run entirely in your browser — no install and no server.
+      </p>
+    </header>
+
+    <section id="playground-install" class="alt-bg" aria-labelledby="pg-install-heading">
+      <h2 id="pg-install-heading">Install (optional)</h2>
+      <p class="section-lead">The demos below need only this page. To use Chaincraft in your own project:</p>
+      <pre class="code-block"><code class="language-bash">pip install chaincraft==1.19.0
+cargo add chaincraft@1.19.0
+npm install @chaincraft/core@1.19.0</code></pre>
+      <p>Browser entry (no TCP mesh):</p>
+      <pre class="code-block"><code class="language-javascript">import { Envelope, BrowserMesh } from "@chaincraft/core/browser";</code></pre>
+    </section>
+
+    <section id="playground-demos" aria-labelledby="pg-demos-heading">
+      <h2 id="pg-demos-heading">Live demos</h2>
+      <p class="section-lead">
+        Library loaded from
+        <code>https://esm.sh/@chaincraft/core@1.19.0/browser</code>.
+        Edit inputs and press Run.
+      </p>
+
+      <div class="demo-grid">
+        <article class="demo-card" id="demo-canonical">
+          <h3>Canonical JSON and payload digest</h3>
+          <p class="demo-desc">Sort object keys canonically and compute the SHA-256 payload digest used as envelope <code>id</code>.</p>
+          <label class="demo-label" for="canonical-input">JSON object</label>
+          <textarea id="canonical-input" class="demo-input" rows="4" spellcheck="false">{"message":"Hello, Chaincraft!","seq":1}</textarea>
+          <button type="button" class="btn demo-run">Run</button>
+          <pre class="demo-output" aria-live="polite" hidden></pre>
+        </article>
+
+        <article class="demo-card" id="demo-envelope">
+          <h3>Envelope builder</h3>
+          <p class="demo-desc">Build a wire envelope with a fixed timestamp and show canonical JSON plus its id.</p>
+          <label class="demo-label" for="envelope-type">type</label>
+          <input id="envelope-type" class="demo-input demo-input-single" type="text" value="app.hello" spellcheck="false">
+          <label class="demo-label" for="envelope-data">data (JSON)</label>
+          <textarea id="envelope-data" class="demo-input" rows="3" spellcheck="false">{"message":"Hello, Chaincraft!"}</textarea>
+          <button type="button" class="btn demo-run">Run</button>
+          <pre class="demo-output" aria-live="polite" hidden></pre>
+        </article>
+
+        <article class="demo-card" id="demo-address">
+          <h3>Address parser</h3>
+          <p class="demo-desc">Try <code>tcp://</code>, <code>udp://</code>, <code>webrtc:</code>, or <code>reticulum:</code> URIs and see canonical form or rejection.</p>
+          <label class="demo-label" for="address-input">Address</label>
+          <textarea id="address-input" class="demo-input" rows="3" spellcheck="false">tcp://127.0.0.1:9735
+webrtc:alice-peer-01
+reticulum:0123456789abcdef0123456789abcdef</textarea>
+          <button type="button" class="btn demo-run">Run</button>
+          <pre class="demo-output" aria-live="polite" hidden></pre>
+        </article>
+
+        <article class="demo-card" id="demo-mesh">
+          <h3>Two-peer browser mesh</h3>
+          <p class="demo-desc">Pair two <code>MemoryLink</code> peers on one <code>BrowserMesh</code>, gossip a message, and show <code>take()</code> with duplicate suppression.</p>
+          <p class="demo-note">Uses in-memory links only (no WebRTC broker).</p>
+          <button type="button" class="btn demo-run">Run mesh demo</button>
+          <pre class="demo-output" aria-live="polite" hidden></pre>
+        </article>
+
+        <article class="demo-card" id="demo-object">
+          <h3>Shared object counter</h3>
+          <p class="demo-desc">Apply JSON messages through a small <code>BaseSharedObject</code> subclass that sums <code>delta</code> fields.</p>
+          <label class="demo-label" for="object-messages">Messages (one JSON object per line)</label>
+          <textarea id="object-messages" class="demo-input" rows="4" spellcheck="false">{"delta": 1}
+{"delta": 2}
+{"delta": -1}</textarea>
+          <button type="button" class="btn demo-run">Run</button>
+          <pre class="demo-output" aria-live="polite" hidden></pre>
+        </article>
+      </div>
+
+      <p class="note">
+        <strong>Future work:</strong> a live two-tab WebRTC demo using <code>fetchPeerId</code> and PeerJS needs a stable public broker; it is not wired here.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <img src="chaincraft-logo.png" alt="" width="48" height="48">
+    <p>Chaincraft 1.19.0 — MIT licensed · Open-source framework for peer-to-peer protocols</p>
+    <p>
+      <a href="index.html">Home</a> ·
+      <a href="https://github.com/jose-compu/chaincraft-monorepo">GitHub</a> ·
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.19.0">v1.19.0</a>
+    </p>
+  </footer>
+
+  <script type="module">
+    const CC_URL = "https://esm.sh/@chaincraft/core@1.19.0/browser";
+    let cc;
+
+    async function loadChaincraft() {
+      if (cc) return cc;
+      cc = await import(CC_URL);
+      return cc;
+    }
+
+    function showOutput(card, text, isError) {
+      const pre = card.querySelector(".demo-output");
+      pre.hidden = false;
+      pre.textContent = text;
+      pre.classList.toggle("demo-output-error", Boolean(isError));
+    }
+
+    function parseJsonInput(text) {
+      const ccMod = cc;
+      return ccMod.parseJson(text.trim());
+    }
+
+    document.querySelector("#demo-canonical .demo-run").addEventListener("click", async () => {
+      const card = document.getElementById("demo-canonical");
+      try {
+        await loadChaincraft();
+        const raw = document.getElementById("canonical-input").value;
+        const value = parseJsonInput(raw);
+        const canonical = cc.canonicalJson(value);
+        const digest = cc.payloadDigest(value);
+        showOutput(card, `canonical:\n${canonical}\n\ndigest (id):\n${digest}`);
+      } catch (e) {
+        showOutput(card, String(e.message || e), true);
+      }
+    });
+
+    document.querySelector("#demo-envelope .demo-run").addEventListener("click", async () => {
+      const card = document.getElementById("demo-envelope");
+      try {
+        await loadChaincraft();
+        const type = document.getElementById("envelope-type").value.trim();
+        const data = parseJsonInput(document.getElementById("envelope-data").value);
+        const env = cc.Envelope.build(type, data, { ts: 0 });
+        showOutput(card, `id:\n${env.id}\n\njson:\n${env.toJson()}`);
+      } catch (e) {
+        showOutput(card, String(e.message || e), true);
+      }
+    });
+
+    document.querySelector("#demo-address .demo-run").addEventListener("click", async () => {
+      const card = document.getElementById("demo-address");
+      try {
+        await loadChaincraft();
+        const lines = document.getElementById("address-input").value.split("\n").map((l) => l.trim()).filter(Boolean);
+        const rows = lines.map((addr) => {
+          const p = cc.parseAddress(addr);
+          if (!p.ok) return `${addr}\n  → rejected`;
+          return `${addr}\n  → ok scheme=${p.scheme} canonical=${p.canonical}`;
+        });
+        showOutput(card, rows.join("\n\n"));
+      } catch (e) {
+        showOutput(card, String(e.message || e), true);
+      }
+    });
+
+    document.querySelector("#demo-mesh .demo-run").addEventListener("click", async () => {
+      const card = document.getElementById("demo-mesh");
+      try {
+        await loadChaincraft();
+        const mesh = new cc.BrowserMesh();
+        const alice = "webrtc:alice-demo";
+        const bob = "webrtc:bob-demo";
+        if (!mesh.join(alice) || !mesh.join(bob)) throw new Error("join failed");
+        const linkAlice = new cc.MemoryLink();
+        const linkBob = new cc.MemoryLink();
+        cc.MemoryLink.pair(linkAlice, linkBob);
+        if (!mesh.attach(alice, linkAlice) || !mesh.attach(bob, linkBob)) throw new Error("attach failed");
+
+        const helloData = { v: 1, impl: "chaincraft-browser/1.19.0", caps: ["digest-sync", "gossip"] };
+        const id1 = mesh.send(alice, "ctl.hello", helloData);
+        if (!id1) throw new Error("send failed");
+
+        for (const text of mesh.drainLink(bob)) {
+          mesh.deliver(alice, text);
+        }
+        const firstTake = mesh.take(bob);
+
+        const dupEnv = cc.Envelope.build("app.hello", { message: "duplicate test" }, { ts: 0 });
+        mesh.deliver(alice, dupEnv.toJson());
+        mesh.deliver(alice, dupEnv.toJson());
+        const relay = mesh.take(bob);
+
+        const lines = [
+          `sent ctl.hello id: ${id1}`,
+          `take(bob) after hello relay: ${JSON.stringify(firstTake)}`,
+          `gossip id (duplicate delivered twice): ${dupEnv.id}`,
+          `take(bob) relay count: ${relay.length} (expected 1)`,
+          `relay: ${JSON.stringify(relay)}`,
+        ];
+        showOutput(card, lines.join("\n"));
+      } catch (e) {
+        showOutput(card, String(e.message || e), true);
+      }
+    });
+
+    document.querySelector("#demo-object .demo-run").addEventListener("click", async () => {
+      const card = document.getElementById("demo-object");
+      try {
+        await loadChaincraft();
+        class Counter extends cc.BaseSharedObject {
+          constructor() {
+            super();
+            this.total = 0;
+          }
+          receive(message) {
+            if (message && typeof message === "object" && !Array.isArray(message)) {
+              const d = message.delta;
+              if (typeof d === "number" && Number.isFinite(d)) this.total += d;
+            }
+          }
+        }
+        const counter = new Counter();
+        const lines = [];
+        const rawLines = document.getElementById("object-messages").value.split("\n").map((l) => l.trim()).filter(Boolean);
+        for (const line of rawLines) {
+          const msg = parseJsonInput(line);
+          if (!counter.isValid(msg)) {
+            lines.push(`rejected: ${line}`);
+            continue;
+          }
+          counter.receive(msg);
+          lines.push(`applied ${line} → total=${counter.total}`);
+        }
+        showOutput(card, lines.join("\n"));
+      } catch (e) {
+        showOutput(card, String(e.message || e), true);
+      }
+    });
+  </script>
+</body>
+</html>
