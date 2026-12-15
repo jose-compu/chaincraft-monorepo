@@ -8,9 +8,9 @@
 [![License: MIT](https://img.shields.io/github/license/jose-compu/chaincraft-monorepo?style=flat-square)](https://github.com/jose-compu/chaincraft-monorepo/blob/main/LICENSE)
 
 Reference implementation of the Chaincraft wire protocol and object semantics.
-Release **[1.18.0](https://pypi.org/project/chaincraft/1.18.0/)** on PyPI.
-1.18.0 adds `channel.reticulum` (Reticulum-style in-memory bus, discovery, sealed files).
-61 of 61 registry features are implemented in Python.
+Release **[1.19.0](https://pypi.org/project/chaincraft/1.19.0/)** on PyPI.
+1.19.0 adds `channel.browser` (browser mesh over a WebRTC data-channel string link).
+62 of 62 registry features are implemented in Python.
 
 Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,
 BitTorrent swarms, and content-addressed stores.

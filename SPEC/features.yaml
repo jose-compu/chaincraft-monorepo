@@ -649,6 +649,16 @@ features:
       rust:       { state: implemented, since: "2026-12-14" }
       typescript: { state: implemented, since: "2026-12-14" }
 
+  - id: channel.browser
+    level: 2
+    spec: SPEC/features/channel-browser.md
+    summary: Browser mesh over a WebRTC data-channel string link
+    vectors: conformance/vectors/channel-browser.json
+    status:
+      python:     { state: implemented, since: "2026-12-15" }
+      rust:       { state: implemented, since: "2026-12-15" }
+      typescript: { state: implemented, since: "2026-12-15" }
+
   - id: app.pubsub
     level: 2
     spec: SPEC/features/app-pubsub.md

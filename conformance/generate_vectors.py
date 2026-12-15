@@ -5358,6 +5358,151 @@ def channel_hybrid_vectors() -> Dict[str, Any]:
     }
 
 
+def channel_browser_vectors() -> Dict[str, Any]:
+    from chaincraft.browser import BrowserMesh, MemoryLink
+    from chaincraft.envelope import Envelope
+
+    uuid = "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8"
+    hex64 = "webrtc:abababababababababababababababababababababababababababababababab"
+    hello = {
+        "v": 1,
+        "impl": "chaincraft-browser/1.19.0",
+        "caps": ["digest-sync", "gossip"],
+    }
+
+    join_mesh = BrowserMesh()
+    joins: List[Dict[str, Any]] = [
+        {"name": "uuid", "addr": uuid, "ok": join_mesh.join(uuid)},
+        {
+            "name": "hex64",
+            "addr": hex64,
+            "ok": join_mesh.join(hex64),
+        },
+        {"name": "duplicate uuid", "addr": uuid, "ok": join_mesh.join(uuid)},
+        {"name": "tcp", "addr": "tcp://127.0.0.1:9735", "ok": join_mesh.join("tcp://127.0.0.1:9735")},
+        {"name": "empty", "addr": "", "ok": join_mesh.join("")},
+        {"name": "bad id", "addr": "webrtc:bad id", "ok": join_mesh.join("webrtc:bad id")},
+        {
+            "name": "65 chars",
+            "addr": "webrtc:" + ("a" * 65),
+            "ok": join_mesh.join("webrtc:" + ("a" * 65)),
+        },
+        {"name": "dot", "addr": "webrtc:ab.cd", "ok": join_mesh.join("webrtc:ab.cd")},
+    ]
+
+    steps: List[Dict[str, Any]] = []
+    left = BrowserMesh()
+    right = BrowserMesh()
+    link_a = MemoryLink()
+    link_b = MemoryLink()
+    MemoryLink.pair(link_a, link_b)
+
+    def record_join(mesh: BrowserMesh, addr: str, label: str) -> None:
+        steps.append({"op": "join", "mesh": label, "addr": addr, "ok": mesh.join(addr)})
+
+    def record_attach(mesh: BrowserMesh, addr: str, label: str, link_idx: int) -> None:
+        link = link_a if link_idx == 0 else link_b
+        steps.append(
+            {
+                "op": "attach",
+                "mesh": label,
+                "addr": addr,
+                "link": link_idx,
+                "ok": mesh.attach(addr, link),
+            }
+        )
+
+    def record_send(mesh: BrowserMesh, local: str, label: str, type_name: str, data: Dict[str, Any]) -> None:
+        steps.append(
+            {
+                "op": "send",
+                "mesh": label,
+                "local": local,
+                "type": type_name,
+                "data": json.dumps(data, separators=(",", ":"), ensure_ascii=False),
+                "id": mesh.send(local, type_name, data),
+            }
+        )
+
+    def record_flush(from_addr: str, to_mesh: BrowserMesh, to_label: str, link_idx: int) -> None:
+        link = link_a if link_idx == 0 else link_b
+        pending = list(link.pending)
+        link.pending.clear()
+        for text in pending:
+            steps.append(
+                {
+                    "op": "deliver",
+                    "mesh": to_label,
+                    "from": from_addr,
+                    "text": text,
+                    "ok": to_mesh.deliver(from_addr, text),
+                }
+            )
+
+    def record_take(mesh: BrowserMesh, addr: str, label: str) -> None:
+        steps.append({"op": "take", "mesh": label, "addr": addr, "inbox": mesh.take(addr)})
+
+    record_join(left, uuid, "a")
+    record_join(right, hex64, "b")
+    record_attach(left, uuid, "a", 0)
+    record_attach(right, hex64, "b", 1)
+    record_send(left, uuid, "a", "ctl.hello", hello)
+    hello_env = Envelope.build("ctl.hello", hello, ts=0)
+    hello_text = hello_env.to_json()
+    steps.append({"op": "hello_text", "text": hello_text})
+    record_flush(uuid, right, "b", 1)
+    record_take(right, hex64, "b")
+    record_send(right, hex64, "b", "ctl.hello", hello)
+    record_flush(hex64, left, "a", 0)
+    record_take(left, uuid, "a")
+
+    lone = BrowserMesh()
+    lone.join(uuid)
+    steps.append(
+        {
+            "op": "send",
+            "mesh": "solo",
+            "local": uuid,
+            "type": "ctl.hello",
+            "data": json.dumps(hello, separators=(",", ":"), ensure_ascii=False),
+            "id": lone.send(uuid, "ctl.hello", hello),
+        }
+    )
+
+    dup = BrowserMesh()
+    dup.join(hex64)
+    dup.attach(hex64, MemoryLink())
+    env_id = dup.send(hex64, "app.ping", {"n": 1})
+    text = Envelope.build("app.ping", {"n": 1}, ts=0).to_json()
+    first = dup.deliver(uuid, text)
+    second = dup.deliver(uuid, text)
+    inbox_len = len(dup.take(hex64))
+    steps.append(
+        {
+            "op": "deliver_dup",
+            "id": env_id,
+            "first": first,
+            "second": second,
+            "len": inbox_len,
+        }
+    )
+
+    bad = BrowserMesh()
+    bad.join(uuid)
+    bad.attach(uuid, MemoryLink())
+    steps.append({"op": "deliver_bad", "empty": bad.deliver(uuid, ""), "big": bad.deliver(uuid, "x" * 65508), "nope": bad.deliver(uuid, "nope")})
+
+    return {
+        **header(
+            "channel.browser",
+            "SPEC/features/channel-browser.md",
+            "Browser mesh over a WebRTC data-channel string link.",
+        ),
+        "joins": joins,
+        "steps": steps,
+    }
+
+
 def _chain_transfer_step_state(chain: Any) -> Dict[str, Any]:
     st = chain.state()
     return {
@@ -6254,6 +6399,7 @@ def main() -> int:
     write("channel-adapters.json", adapter_vectors())
     write("channel-peer.json", channel_peer_vectors())
     write("channel-hybrid.json", channel_hybrid_vectors())
+    write("channel-browser.json", channel_browser_vectors())
     write("channel-meshtastic.json", channel_meshtastic_vectors())
     write("channel-meshtastic-fragments.json", channel_meshtastic_fragments_vectors())
     write("channel-reticulum.json", channel_reticulum_vectors())

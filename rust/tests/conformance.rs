@@ -4,6 +4,7 @@
 //! test pass.
 
 use std::any::Any;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -3184,6 +3185,132 @@ fn channel_peer_transcript() {
 }
 
 #[test]
+fn channel_browser_transcript() {
+    use chaincraft::browser::{BrowserMesh, MemoryLink};
+    use chaincraft::canonical::parse_json;
+
+    let doc = load("channel-browser.json");
+    let mut probe = BrowserMesh::new();
+    for case in doc["joins"].as_array().unwrap() {
+        let addr = case["addr"].as_str().unwrap();
+        assert_eq!(
+            probe.join(addr),
+            case["ok"].as_bool().unwrap(),
+            "{}",
+            case["name"]
+        );
+    }
+    let mut meshes: BTreeMap<&str, BrowserMesh> = BTreeMap::new();
+    meshes.insert("a", BrowserMesh::new());
+    meshes.insert("b", BrowserMesh::new());
+    meshes.insert("solo", BrowserMesh::new());
+    let mut links = [MemoryLink::new(), MemoryLink::new()];
+    let (left, right) = links.split_at_mut(1);
+    MemoryLink::pair(&mut left[0], &mut right[0]);
+    for step in doc["steps"].as_array().unwrap() {
+        match step["op"].as_str().unwrap() {
+            "join" => {
+                let mesh = step["mesh"].as_str().unwrap();
+                let addr = step["addr"].as_str().unwrap();
+                assert_eq!(
+                    meshes.get_mut(mesh).unwrap().join(addr),
+                    step["ok"].as_bool().unwrap(),
+                    "{addr}"
+                );
+            }
+            "attach" => {
+                let mesh = step["mesh"].as_str().unwrap();
+                let addr = step["addr"].as_str().unwrap();
+                let idx = step["link"].as_u64().unwrap() as usize;
+                let link = std::mem::take(&mut links[idx]);
+                assert_eq!(
+                    meshes.get_mut(mesh).unwrap().attach(addr, link),
+                    step["ok"].as_bool().unwrap()
+                );
+            }
+            "send" => {
+                let mesh = step["mesh"].as_str().unwrap();
+                let local = step["local"].as_str().unwrap();
+                let data = parse_json(step["data"].as_str().unwrap()).unwrap();
+                let got =
+                    meshes
+                        .get_mut(mesh)
+                        .unwrap()
+                        .send(local, step["type"].as_str().unwrap(), data);
+                let expect = step["id"].as_str().map(str::to_owned);
+                assert_eq!(got, expect, "{local}");
+            }
+            "hello_text" => {
+                assert!(step["text"].as_str().unwrap().contains("ctl.hello"));
+            }
+            "deliver" => {
+                let mesh = step["mesh"].as_str().unwrap();
+                let from = step["from"].as_str().unwrap();
+                let text = step["text"].as_str().unwrap();
+                assert_eq!(
+                    meshes.get_mut(mesh).unwrap().deliver(from, text),
+                    step["ok"].as_bool().unwrap(),
+                    "{from}"
+                );
+            }
+            "take" => {
+                let mesh = step["mesh"].as_str().unwrap();
+                let addr = step["addr"].as_str().unwrap();
+                let got: Vec<Value> = meshes
+                    .get_mut(mesh)
+                    .unwrap()
+                    .take(addr)
+                    .into_iter()
+                    .map(|item| {
+                        serde_json::json!({
+                            "id": item.id,
+                            "type": item.type_name,
+                            "from": item.from,
+                        })
+                    })
+                    .collect();
+                assert_eq!(Value::Array(got), step["inbox"], "{addr}");
+            }
+            "deliver_dup" => {
+                let mut mesh = BrowserMesh::new();
+                let hex64 =
+                    "webrtc:abababababababababababababababababababababababababababababababab";
+                let uuid = "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8";
+                mesh.join(hex64);
+                mesh.attach(hex64, MemoryLink::new());
+                let text = chaincraft::Envelope::build(
+                    "app.ping",
+                    parse_json(r#"{"n":1}"#).unwrap(),
+                    Some(0),
+                )
+                .unwrap()
+                .to_json()
+                .unwrap();
+                assert_eq!(mesh.deliver(uuid, &text), step["first"].as_bool().unwrap());
+                assert_eq!(mesh.deliver(uuid, &text), step["second"].as_bool().unwrap());
+                assert_eq!(
+                    mesh.take(hex64).len(),
+                    step["len"].as_u64().unwrap() as usize
+                );
+            }
+            "deliver_bad" => {
+                let mut mesh = BrowserMesh::new();
+                let uuid = "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8";
+                mesh.join(uuid);
+                mesh.attach(uuid, MemoryLink::new());
+                assert_eq!(mesh.deliver(uuid, ""), step["empty"].as_bool().unwrap());
+                assert_eq!(
+                    mesh.deliver(uuid, &"x".repeat(65508)),
+                    step["big"].as_bool().unwrap()
+                );
+                assert_eq!(mesh.deliver(uuid, "nope"), step["nope"].as_bool().unwrap());
+            }
+            other => panic!("unknown op {other}"),
+        }
+    }
+}
+
+#[test]
 fn channel_meshtastic_parse() {
     use chaincraft::channel::parse_address;
 
@@ -3524,6 +3651,7 @@ fn vector_files_declare_feature() {
         "channel-adapters.json",
         "channel-peer.json",
         "channel-hybrid.json",
+        "channel-browser.json",
         "channel-meshtastic.json",
         "channel-meshtastic-fragments.json",
         "channel-reticulum.json",

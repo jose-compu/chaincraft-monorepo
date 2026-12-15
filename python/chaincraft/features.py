@@ -74,6 +74,7 @@ FEATURES = frozenset(
         "channel.pipe",
         "channel.meshtastic",
         "channel.reticulum",
+        "channel.browser",
         "app.pubsub",
         "app.stream",
         "protocol.crdt-kv",

@@ -1,6 +1,6 @@
 # Chaincraft Object Semantics — v1 (Level 1)
 
-**Release:** 1.18.0
+**Release:** 1.19.0
 
 **Status:** Current
 **Scope:** Level 1. Behaviour that MUST match across implementations so that the same

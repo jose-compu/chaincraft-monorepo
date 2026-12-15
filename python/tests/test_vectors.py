@@ -1772,6 +1772,67 @@ def test_channel_peer_transcript():
             raise AssertionError(step["op"])
 
 
+def test_channel_browser_transcript():
+    from chaincraft.browser import BrowserMesh, MemoryLink
+
+    doc = load("channel-browser.json")
+    probe = BrowserMesh()
+    for case in doc["joins"]:
+        assert probe.join(case["addr"]) is case["ok"], case["name"]
+
+    meshes = {
+        "a": BrowserMesh(),
+        "b": BrowserMesh(),
+        "solo": BrowserMesh(),
+    }
+    links = [MemoryLink(), MemoryLink()]
+    MemoryLink.pair(links[0], links[1])
+    for step in doc["steps"]:
+        op = step["op"]
+        if op == "join":
+            assert meshes[step["mesh"]].join(step["addr"]) is step["ok"], step["addr"]
+        elif op == "attach":
+            link = links[step["link"]]
+            assert meshes[step["mesh"]].attach(step["addr"], link) is step["ok"]
+        elif op == "send":
+            assert (
+                meshes[step["mesh"]].send(
+                    step["local"], step["type"], json.loads(step["data"])
+                )
+                == step["id"]
+            ), step["local"]
+        elif op == "hello_text":
+            assert step["text"]
+        elif op == "deliver":
+            assert (
+                meshes[step["mesh"]].deliver(step["from"], step["text"]) is step["ok"]
+            ), step["from"]
+        elif op == "take":
+            assert meshes[step["mesh"]].take(step["addr"]) == step["inbox"], step["addr"]
+        elif op == "deliver_dup":
+            from chaincraft.envelope import Envelope
+
+            mesh = BrowserMesh()
+            hex64 = "webrtc:abababababababababababababababababababababababababababababababab"
+            uuid = "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8"
+            mesh.join(hex64)
+            mesh.attach(hex64, MemoryLink())
+            text = Envelope.build("app.ping", {"n": 1}, ts=0).to_json()
+            assert mesh.deliver(uuid, text) is step["first"]
+            assert mesh.deliver(uuid, text) is step["second"]
+            assert len(mesh.take(hex64)) == step["len"]
+        elif op == "deliver_bad":
+            mesh = BrowserMesh()
+            uuid = "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8"
+            mesh.join(uuid)
+            mesh.attach(uuid, MemoryLink())
+            assert mesh.deliver(uuid, "") is step["empty"]
+            assert mesh.deliver(uuid, "x" * 65508) is step["big"]
+            assert mesh.deliver(uuid, "nope") is step["nope"]
+        else:
+            raise AssertionError(op)
+
+
 def test_channel_hybrid_transcript():
     from chaincraft.hybrid import LinkMesh, hello_caps
 
