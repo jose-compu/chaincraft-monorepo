@@ -7,8 +7,8 @@
 [![License: MIT](https://img.shields.io/github/license/jose-compu/chaincraft-monorepo?style=flat-square)](https://github.com/jose-compu/chaincraft-monorepo/blob/main/LICENSE)
 
 Rust implementation of the Chaincraft wire protocol and object semantics.
-Release **[1.18.0](https://crates.io/crates/chaincraft/1.18.0)** on crates.io.
-1.18.0 adds `channel.reticulum` (Reticulum-style in-memory bus, discovery, sealed files).
+Release **[1.19.0](https://crates.io/crates/chaincraft/1.19.0)** on crates.io.
+1.19.0 adds `channel.browser` (browser mesh over a WebRTC data-channel string link).
 61 of 61 registry features.
 
 Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,
@@ -30,7 +30,7 @@ gossips `app.hello`.
 
 ```toml
 [dependencies]
-chaincraft = "1.18.0"
+chaincraft = "1.19.0"
 ```
 
 ```rust

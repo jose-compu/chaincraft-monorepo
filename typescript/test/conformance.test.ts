@@ -1565,6 +1565,69 @@ test('channel.peer transcript', async () => {
   }
 });
 
+test('channel.browser transcript', async () => {
+  const { BrowserMesh, MemoryLink } = await import('../src/browserMesh.ts');
+  const { Envelope } = await import('../src/envelope.ts');
+  const doc = load('channel-browser.json');
+  const probe = new BrowserMesh();
+  for (const item of doc['joins'] as Array<{ name: string; addr: string; ok: boolean }>) {
+    assert.equal(probe.join(item.addr), item.ok, item.name);
+  }
+  const meshes: Record<string, InstanceType<typeof BrowserMesh>> = {
+    a: new BrowserMesh(),
+    b: new BrowserMesh(),
+    solo: new BrowserMesh(),
+  };
+  const links = [new MemoryLink(), new MemoryLink()];
+  MemoryLink.pair(links[0]!, links[1]!);
+  const hex64 = 'webrtc:abababababababababababababababababababababababababababababababab';
+  const uuid = 'webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8';
+  for (const step of doc['steps'] as Array<Record<string, unknown>>) {
+    const op = String(step['op']);
+    if (op === 'join') {
+      assert.equal(meshes[String(step['mesh'])]!.join(String(step['addr'])), step['ok']);
+    } else if (op === 'attach') {
+      const link = links[Number(step['link'])]!;
+      assert.equal(meshes[String(step['mesh'])]!.attach(String(step['addr']), link), step['ok']);
+    } else if (op === 'send') {
+      assert.equal(
+        meshes[String(step['mesh'])]!.send(
+          String(step['local']),
+          String(step['type']),
+          JSON.parse(String(step['data'])),
+        ),
+        step['id'] ?? undefined,
+      );
+    } else if (op === 'hello_text') {
+      assert.ok(String(step['text']).includes('ctl.hello'));
+    } else if (op === 'deliver') {
+      assert.equal(
+        meshes[String(step['mesh'])]!.deliver(String(step['from']), String(step['text'])),
+        step['ok'],
+      );
+    } else if (op === 'take') {
+      assert.deepEqual(meshes[String(step['mesh'])]!.take(String(step['addr'])), step['inbox']);
+    } else if (op === 'deliver_dup') {
+      const mesh = new BrowserMesh();
+      mesh.join(hex64);
+      mesh.attach(hex64, new MemoryLink());
+      const text = Envelope.build('app.ping', { n: 1 }, { ts: 0 }).toJson();
+      assert.equal(mesh.deliver(uuid, text), step['first']);
+      assert.equal(mesh.deliver(uuid, text), step['second']);
+      assert.equal(mesh.take(hex64).length, step['len']);
+    } else if (op === 'deliver_bad') {
+      const mesh = new BrowserMesh();
+      mesh.join(uuid);
+      mesh.attach(uuid, new MemoryLink());
+      assert.equal(mesh.deliver(uuid, ''), step['empty']);
+      assert.equal(mesh.deliver(uuid, 'x'.repeat(65508)), step['big']);
+      assert.equal(mesh.deliver(uuid, 'nope'), step['nope']);
+    } else {
+      assert.fail(op);
+    }
+  }
+});
+
 test('channel.hybrid transcript', async () => {
   const { LinkMesh, helloCaps } = await import('../src/hybrid.ts');
   const doc = load('channel-hybrid.json');
@@ -1642,6 +1705,7 @@ test('every vector file declares its feature', () => {
     'channel-adapters.json',
     'channel-peer.json',
     'channel-hybrid.json',
+    'channel-browser.json',
     'channel-meshtastic.json',
     'channel-meshtastic-fragments.json',
     'channel-reticulum.json',

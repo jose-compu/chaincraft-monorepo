@@ -6,9 +6,18 @@
  * `new Peer(id, peerOptions())`.
  */
 
+export {
+  canonicalJson,
+  parseJson,
+  canonicalBytes,
+  payloadDigest,
+  bytesToHex,
+  hexToBytes,
+} from './canonical.ts';
 export { Envelope } from './envelope.ts';
 export { BaseSharedObject } from './object.ts';
 export { parseAddress } from './channel.ts';
+export { BrowserMesh, MemoryLink } from './browserMesh.ts';
 export {
   DEFAULT_PEER_ORIGIN,
   PEER_KEY,

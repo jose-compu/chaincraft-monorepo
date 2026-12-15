@@ -107,21 +107,21 @@ dispatched to coding agents automatically. See `ROADMAP.md` §4.
 Python, TypeScript and Rust all cover Level 0, Level 1, the Level 2
 registry, a BitTorrent swarm, address URIs, NAT traversal, Avalanche,
 and a last-write-wins CRDT:
-61 of 61 registry features each (TypeScript 60 implemented plus the UDP framing exemption).
-The spec release is 1.18.0 (`SPEC/release.yaml`). The wire protocol number stays 1.
-Git tag [`v1.18.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.18.0).
-[PyPI `chaincraft` 1.18.0](https://pypi.org/project/chaincraft/1.18.0/),
-[crates.io `chaincraft` 1.18.0](https://crates.io/crates/chaincraft) and
-[npm `@chaincraft/core` 1.18.0](https://www.npmjs.com/package/@chaincraft/core).
-Release 1.18.0 adds `channel.reticulum`, an in-memory Reticulum-style adapter with segment
-discovery, sealed messages and files over `crypto.box`, and one-hop relay routing.
+62 of 62 registry features each (TypeScript 61 implemented plus the UDP framing exemption).
+The spec release is 1.19.0 (`SPEC/release.yaml`). The wire protocol number stays 1.
+Git tag [`v1.19.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.19.0).
+[PyPI `chaincraft` 1.19.0](https://pypi.org/project/chaincraft/1.19.0/),
+[crates.io `chaincraft` 1.19.0](https://crates.io/crates/chaincraft) and
+[npm `@chaincraft/core` 1.19.0](https://www.npmjs.com/package/@chaincraft/core).
+Release 1.19.0 adds `channel.browser`: canonical JSON and a `BrowserMesh` over a WebRTC
+data-channel string link on `@chaincraft/core/browser`.
 Release 1.14.0 tightened signed transfers,
 added mesh `protocol.chat` and `protocol.pubsub`, and keeps `node.preset` behaviour from 1.12.2:
 consensus optional config keys,
 object `state()` on preset handles, and expanded conformance vectors.
 Wire envelope `v` stays 1.
 Render the release banner locally: `python3 brand/render.py --scale 1 banner --version 1.12.2 --headline "Preset config and state"`.
-`@chaincraft/core/browser` fetches a PeerJS id and does not import the TCP mesh.
+`@chaincraft/core/browser` exchanges envelopes on a data channel and does not import the TCP mesh.
 The default broker is `https://dechess-org-peerjs.vercel.app`.
 The one exemption in the registry is `wire.framing-udp` for TypeScript, since browsers have no
 raw UDP socket and UDP is optional at Level 0.

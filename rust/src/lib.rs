@@ -5,6 +5,7 @@
 pub mod adapters;
 pub mod ban;
 pub mod bittorrent;
+pub mod browser;
 pub mod canonical;
 pub mod chain;
 pub mod chain_driver;

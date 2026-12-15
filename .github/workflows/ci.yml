@@ -344,11 +344,17 @@ jobs:
         run: |
           node --input-type=module -e "
             import { canonicalJson, payloadDigest } from './dist/index.js';
+            import { canonicalJson as browserCanon, BrowserMesh } from './dist/browser.js';
+            import { readFileSync } from 'node:fs';
             const digest = payloadDigest({});
             if (canonicalJson({ b: 1, a: 2 }) !== '{\"a\":2,\"b\":1}') throw new Error('canonical');
             if (digest !== '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a') {
               throw new Error('digest');
             }
+            if (browserCanon({ b: 1, a: 2 }) !== '{\"a\":2,\"b\":1}') throw new Error('browser canonical');
+            if (typeof BrowserMesh !== 'function') throw new Error('browser mesh');
+            const browserText = readFileSync('./dist/browser.js', 'utf8');
+            if (browserText.includes('node:')) throw new Error('browser imports node');
             console.log('compiled output runs on node ' + process.version);
           "
 
