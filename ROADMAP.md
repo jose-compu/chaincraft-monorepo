@@ -283,6 +283,20 @@ These extend adapters that already exist as in-memory or localhost buses.
   fallback when the internet is available.
 - Briar-style privacy-focused local + Tor transport channel.
 
+**Dissemination and routing**
+
+- Yggdrasil-style resolution with a spanning tree and bloom filters, as an
+  alternative to a Kademlia-style DHT (`protocol.dht`). Each node keeps a
+  position in a spanning tree, and peers exchange bloom filters that summarize
+  what is reachable through each link (keys, peers, or topics). Lookups and
+  messages then follow the tree links whose filters match. It is an opt-in
+  dissemination strategy for larger meshes, selectable per node or through a
+  `node.preset` option, next to the existing relay modes such as `flood` and
+  `scoped` in `protocol.pubsub`. Flooding or gossip stays the default for small
+  networks, where it is simpler and good enough. Open questions: the
+  false-positive rate and filter size, rebuilding the tree under churn, and
+  how it interacts with existing digest deduplication and shared objects.
+
 ### 2.0
 
 2.0 is reserved for a breaking change that cannot ship as a 1.x minor —
