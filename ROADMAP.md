@@ -283,19 +283,48 @@ These extend adapters that already exist as in-memory or localhost buses.
   fallback when the internet is available.
 - Briar-style privacy-focused local + Tor transport channel.
 
-**Dissemination and routing**
+**Yggdrasil-style routing**
 
-- Yggdrasil-style resolution with a spanning tree and bloom filters, as an
-  alternative to a Kademlia-style DHT (`protocol.dht`). Each node keeps a
-  position in a spanning tree, and peers exchange bloom filters that summarize
-  what is reachable through each link (keys, peers, or topics). Lookups and
-  messages then follow the tree links whose filters match. It is an opt-in
-  dissemination strategy for larger meshes, selectable per node or through a
-  `node.preset` option, next to the existing relay modes such as `flood` and
-  `scoped` in `protocol.pubsub`. Flooding or gossip stays the default for small
-  networks, where it is simpler and good enough. Open questions: the
-  false-positive rate and filter size, rebuilding the tree under churn, and
-  how it interacts with existing digest deduplication and shared objects.
+Yggdrasil is brought in the way Reticulum and Meshtastic were: a pedagogical
+feature specified in `SPEC/`, pinned by conformance vectors, and shipped in
+lockstep across Python, Rust, and TypeScript. Envelope `v` stays 1.
+
+- **Native routing strategy.** Each node is a router. Routing is mostly
+  shortest-path greedy routing over a spanning tree, and peers exchange bloom
+  filters that summarize what is reachable through each link (keys, peers, or
+  topics). Lookups and messages follow the tree links whose filters match,
+  instead of a Kademlia-style DHT (`protocol.dht`). Nodes stay reachable in a
+  sparse network, and behind NAT once a peering exists, and the tree re-forms
+  when a link fails. This is an opt-in dissemination strategy for larger
+  meshes, chosen per node or through a `node.preset` option, next to the
+  `flood` and `scoped` relay modes of `protocol.pubsub`. Flooding or gossip
+  stays the default for small networks, where it is simpler and good enough.
+  A working name is `protocol.yggdrasil`, carried as gossip like `app.dht`.
+- **Identity and addressing.** Each node has a location-independent
+  cryptographic identity. Yggdrasil derives a stable IPv6 address in
+  `200::/7` from the public key, and the address stays with the node when it
+  moves. In Chaincraft the identity would be an existing node key (Ed25519 or
+  the X25519 key of `crypto.box`). A `yggdrasil:<ipv6>` form would join the
+  address schemes of `wire.channel`, next to `reticulum:` and `meshtastic:`.
+- **Peering and discovery.** Peerings run over any IP link (TCP or TLS in
+  Yggdrasil today). Nearby nodes on the same LAN find each other by
+  multicast. This maps onto the channel adapters and local discovery, with
+  `ctl.hello.listen` still one `host:port`.
+- **Interop over an existing overlay.** Separate from the native strategy, a
+  node could carry Chaincraft envelopes over a running Yggdrasil network,
+  either by using a local Yggdrasil daemon's IPv6 addresses as a plain
+  transport or by joining a public peer. This is a channel adapter in the
+  sense of `channel.meshtastic`, where the other network already routes.
+  Yggdrasil is an alpha research project and its wire format may change, so
+  interop is experimental and gated on a supported version.
+- **Non-goals.** No anonymity guarantee, unlike Tor or I2P. No exit nodes,
+  and not a VPN product. Joining a public peer bridges the local network with
+  that peer's network.
+- **Open questions.** Bloom filter size and false-positive rate; rebuilding
+  the spanning tree under churn; how tree routing interacts with digest
+  deduplication and shared objects; how tree and filter announcements are
+  authenticated and bound to the node identity; which key an address is
+  derived from; and which Yggdrasil wire version an interop adapter accepts.
 
 ### 2.0
 
