@@ -143,6 +143,7 @@ await demoBrowserPreset(presetName, log);</textarea>
               <button type="button" class="btn demo-run">Run preset</button>
               <button type="button" class="btn btn-secondary demo-copy-invite" data-preset="dynamic">Copy invite link</button>
               <button type="button" class="btn btn-secondary demo-open-tab" data-preset="dynamic">Open peer in new tab</button>
+              <button type="button" class="btn btn-secondary demo-preset-action" disabled>Produce block</button>
             </div>
           </div>
           <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
@@ -159,6 +160,7 @@ await demoBrowserPreset(presetName, log);</textarea>
   <script type="module">
     const CC_URL = "https://esm.sh/@chaincraft/core@1.20.0/browser";
     const PEERJS_URL = "https://esm.sh/peerjs@1.5.4";
+    const CONNECT_TIMEOUT_MS = 20000;
     let lib;
 
     async function loadLib() {
@@ -227,129 +229,339 @@ await demoBrowserPreset(presetName, log);</textarea>
 
     function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
-    async function demoPeerEnvelope(log) {
-      const { fetchPeerId, peerOptions, Envelope, openPeerSession } = await loadLib();
+    function shortId(id) { return String(id).slice(0, 8); }
+
+    function nonce() {
+      const a = new Uint8Array(8);
+      crypto.getRandomValues(a);
+      return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function asText(data) {
+      if (typeof data === "string") return data;
+      if (data instanceof ArrayBuffer) return new TextDecoder().decode(data);
+      if (ArrayBuffer.isView(data)) return new TextDecoder().decode(data);
+      if (data && typeof data === "object") return JSON.stringify(data);
+      return String(data);
+    }
+
+    function reasonOf(err) {
+      if (!err) return "unknown error";
+      const type = err.type ? `${err.type}: ` : "";
+      return `${type}${err.message || String(err)}`;
+    }
+
+    // One live session per card. Running a card again closes the previous session,
+    // so an old host or guest never keeps listening in the background.
+    const sessions = new Map();
+
+    function newSession(cardId) {
+      const prev = sessions.get(cardId);
+      if (prev) prev.close();
+      const s = {
+        closed: false,
+        peers: [],
+        close() {
+          this.closed = true;
+          for (const p of this.peers) { try { p.destroy(); } catch {} }
+        },
+      };
+      sessions.set(cardId, s);
+      return s;
+    }
+
+    async function openLocalPeer(session) {
+      const { fetchPeerId, peerOptions } = await loadLib();
       const Peer = (await import(PEERJS_URL)).default;
-      const remote = params().peer;
-      if (remote) {
-        const session = await openPeerSession({ Peer, token: "playground" });
-        const link = session.connect(`webrtc:${remote}`);
-        await wait(2000);
-        const env = Envelope.build("app.hello", { message: "from playground" }, { ts: 0 });
-        link.send(env.toJson());
-        let got = false;
-        const deadline = Date.now() + 4000;
-        while (Date.now() < deadline) {
-          if (link.pending.length) {
-            log(`host replied:\n${link.pending.join("\n")}`);
-            got = true;
-            break;
-          }
-          await wait(200);
-        }
-        if (!got) {
-          log("Could not reach host. The host tab may be closed or unreachable.");
-        } else {
-          log(`dialed ${remote}, sent envelope`);
-        }
-        return;
-      }
       const id = await fetchPeerId();
       const peer = new Peer(id, peerOptions());
+      session.peers.push(peer);
       await new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error("peer open timeout")), 30000);
-        peer.on("open", () => {
-          clearTimeout(t);
-          resolve();
-        });
+        const t = setTimeout(() => reject(new Error("timed out registering with the PeerJS broker")), 30000);
+        peer.on("open", () => { clearTimeout(t); resolve(); });
+        peer.on("error", (err) => { clearTimeout(t); reject(new Error(reasonOf(err))); });
       });
-      window.__hostPeerId = id;
-      peer.on("connection", (conn) => {
-        conn.on("data", (data) => {
-          if (typeof data === "string") log(`received envelope:\n${data}`);
+      return { peer, id };
+    }
+
+    // Dials the host and resolves only when the data connection is really open.
+    // Rejects on peer-unavailable, a connection error, or after about 20 s.
+    async function dialHost(session, remoteId) {
+      const { peer, id } = await openLocalPeer(session);
+      const conn = peer.connect(remoteId, { reliable: true });
+      if (!conn) throw new Error("could not create a data connection");
+      await new Promise((resolve, reject) => {
+        let done = false;
+        const finish = (err) => {
+          if (done) return;
+          done = true;
+          clearTimeout(t);
+          err ? reject(err) : resolve();
+        };
+        const t = setTimeout(
+          () => finish(new Error(`timed out after ${CONNECT_TIMEOUT_MS / 1000} s waiting for the connection to open`)),
+          CONNECT_TIMEOUT_MS,
+        );
+        conn.on("open", () => finish());
+        conn.on("error", (err) => finish(new Error(reasonOf(err))));
+        conn.on("close", () => finish(new Error("connection closed before it opened")));
+        peer.on("error", (err) => finish(new Error(reasonOf(err))));
+      });
+      return { peer, id, conn };
+    }
+
+    function unreachable(log, remote, err) {
+      log(`Could not reach host ${remote}: ${reasonOf(err)}. The host tab may be closed or unreachable.`);
+    }
+
+    async function demoPeerEnvelope(log) {
+      const { Envelope } = await loadLib();
+      const session = newSession("peer-envelope");
+      const remote = params().peer;
+      if (remote) {
+        let dialed;
+        try {
+          dialed = await dialHost(session, remote);
+        } catch (err) {
+          unreachable(log, remote, err);
+          return;
+        }
+        const { conn, id } = dialed;
+        log(`connected to host ${remote}`);
+        const reply = new Promise((resolve) => {
+          const t = setTimeout(() => resolve(null), CONNECT_TIMEOUT_MS);
+          conn.on("data", (data) => { clearTimeout(t); resolve(asText(data)); });
+          conn.on("close", () => { clearTimeout(t); resolve(null); });
         });
+        const env = Envelope.build(
+          "app.hello",
+          { message: "from playground", from: id, nonce: nonce() },
+          { ts: 0 },
+        );
+        conn.send(env.toJson());
+        log(`sent envelope ${env.id.slice(0, 12)} to host`);
+        const got = await reply;
+        if (session.closed) return;
+        if (got === null) {
+          log(`Connected to host ${remote}, but no reply arrived within ${CONNECT_TIMEOUT_MS / 1000} s.`);
+        } else {
+          log(`host replied:\n${got}`);
+        }
+        conn.on("data", (data) => log(`host sent:\n${asText(data)}`));
+        conn.on("close", () => log("host closed the connection."));
+        return;
+      }
+      const { peer, id } = await openLocalPeer(session);
+      window.__hostPeerId = id;
+      const seen = new Set();
+      peer.on("connection", (conn) => {
+        const guest = conn.peer;
+        conn.on("open", () => log(`peer joined: ${guest}`));
+        conn.on("data", (data) => {
+          const text = asText(data);
+          let env;
+          try {
+            env = Envelope.parse(text, { nowMs: 0 });
+          } catch (err) {
+            log(`ignored invalid message from ${guest}: ${reasonOf(err)}`);
+            return;
+          }
+          if (seen.has(env.id)) {
+            log(`duplicate envelope ${env.id.slice(0, 12)} from ${guest} ignored`);
+            return;
+          }
+          seen.add(env.id);
+          log(`received envelope from ${guest}:\n${text}`);
+          const ack = Envelope.build(
+            "app.hello",
+            { message: "hello back from host", reply_to: env.id, nonce: nonce() },
+            { ts: 0 },
+          );
+          conn.send(ack.toJson());
+          log(`replied to ${guest} with ${ack.id.slice(0, 12)}`);
+        });
+        conn.on("close", () => log(`peer left: ${guest}`));
       });
       log(`host ready webrtc:${id}\nShare your invite link. Keep this tab open.`);
     }
 
     async function demoBrowserPreset(name, log) {
-      const { startBrowser, fetchPeerId, peerOptions, MemoryLink, openPeerSession } =
-        await loadLib();
+      const { startBrowser, Envelope, payloadDigest, MemoryLink } = await loadLib();
       const cfg = presetConfig(name);
+      const protocol = cfg.protocol;
+      const appType = `app.${protocol}`;
       const remote = params().peer;
-      const Peer = (await import(PEERJS_URL)).default;
+      const session = newSession("preset");
+      const card = document.getElementById("demo-preset");
+      const actionBtn = card.querySelector(".demo-preset-action");
+      actionBtn.disabled = true;
 
-      const memoryLinkFromConn = (conn) => {
-        const link = new MemoryLink((text) => conn.send(text));
-        conn.on("data", (data) => {
-          if (typeof data === "string") link.pending.push(data);
-        });
-        return link;
+      // Applied app messages in apply order, replayed to each peer that joins.
+      const history = [];
+      const historyIds = new Set();
+      const remember = (text) => {
+        try {
+          const env = Envelope.parse(text, { nowMs: 0 });
+          if (env.type !== appType || historyIds.has(env.id)) return;
+          historyIds.add(env.id);
+          history.push(text);
+        } catch {}
       };
 
-      const pumpDeliver = (handle, remoteAddr, pendingQueue, log) => {
-        const tick = () => {
-          while (pendingQueue.length) {
-            handle.deliver(remoteAddr, pendingQueue.shift());
-            log(`state: ${JSON.stringify(handle.state())}`);
+      const minePowBlock = (handle, miner) => {
+        const st = handle.state();
+        const parent = st.tip || "";
+        const height = (st.height || 0) + 1;
+        const payload = `block by ${miner}`;
+        for (let n = 0; n < 5000000; n++) {
+          const digest = payloadDigest({ height, miner, nonce: n, parent, payload });
+          if (digest.startsWith("0")) {
+            return { consensus: "pow", height, miner, nonce: n, parent, payload };
           }
-          requestAnimationFrame(tick);
+        }
+        return undefined;
+      };
+
+      // Record locally created messages even when no peer is attached yet,
+      // so a peer that joins later still receives them.
+      const trackLocal = (handle) => {
+        const origSubmit = handle.submit.bind(handle);
+        handle.submit = (message) => {
+          const ok = origSubmit(message);
+          if (ok) remember(Envelope.build(appType, message, { ts: 0 }).toJson());
+          return ok;
         };
-        tick();
+        if (protocol === "transfer") {
+          const origProduce = handle.produce.bind(handle);
+          handle.produce = (time, producer) => {
+            const block = origProduce(time, producer);
+            if (block !== undefined) remember(Envelope.build("app.transfer", block, { ts: 0 }).toJson());
+            return block;
+          };
+        }
+      };
+
+      const setupActions = (handle, who) => {
+        trackLocal(handle);
+        const isTransfer = protocol === "transfer";
+        actionBtn.textContent = isTransfer ? "Produce block" : protocol === "pow" ? "Mine block" : "Submit message";
+        let counter = 0;
+        actionBtn.onclick = () => {
+          if (session.closed) return;
+          counter += 1;
+          let ok = false;
+          if (isTransfer) {
+            const block = handle.produce(Math.floor(Date.now() / 1000), "alice");
+            ok = block !== undefined;
+            if (ok) log(`produced block at height ${block.header?.height ?? "?"}`);
+          } else if (protocol === "pow") {
+            const block = minePowBlock(handle, who);
+            ok = block !== undefined && handle.submit(block);
+            if (ok) log(`mined block at height ${block.height}`);
+          } else if (protocol === "crdt") {
+            ok = handle.submit({ app: "crdt", op: "set", key: "note", writer: who, ts: Date.now(), value: `hello ${counter} from ${who}` });
+            if (ok) log(`submitted crdt set note by ${who}`);
+          } else if (protocol === "pubsub") {
+            handle.submit({ app: "pubsub", op: "subscribe", room: "playground", author: who });
+            ok = handle.submit({ app: "pubsub", op: "publish", room: "playground", author: who, text: `hello ${counter} from ${who}`, seq: counter });
+            if (ok) log(`published to room playground as ${who}`);
+          }
+          if (!ok) { log("action rejected by the preset"); return; }
+          log(`state: ${JSON.stringify(handle.state())}`);
+        };
+        actionBtn.disabled = false;
       };
 
       if (remote) {
-        const session = await openPeerSession({ Peer, token: "playground" });
-        const hostAddr = `webrtc:${remote}`;
-        const handle = startBrowser({ ...cfg, webrtc: session.addr, peers: [hostAddr] });
-        const bl = session.connect(hostAddr);
-        const link = new MemoryLink((text) => bl.send(text));
-        handle.attach(hostAddr, link);
-        pumpDeliver(handle, hostAddr, bl.pending, log);
-        await wait(2500);
-        let touched = bl.pending.length > 0;
-        if (cfg.protocol === "transfer") {
-          handle.produce(1, "alice");
-          await wait(800);
-          touched = true;
-        }
-        if (!touched) {
-          log("Could not reach host. The host tab may be closed or unreachable.");
+        let dialed;
+        try {
+          dialed = await dialHost(session, remote);
+        } catch (err) {
+          unreachable(log, remote, err);
           return;
         }
-        log(JSON.stringify(handle.ready("chaincraft-browser/1.20.0"), null, 2));
-        log(`joined host ${remote}: ${JSON.stringify(handle.state())}`);
+        const { conn, id } = dialed;
+        const hostAddr = `webrtc:${remote}`;
+        log(`connected to host ${remote}`);
+        const handle = startBrowser({ ...cfg, webrtc: `webrtc:${id}`, peers: [hostAddr] });
+        handle.attach(hostAddr, new MemoryLink((text) => { remember(text); conn.send(text); }));
+        conn.on("data", (data) => {
+          const text = asText(data);
+          const before = JSON.stringify(handle.state());
+          const ok = handle.deliver(hostAddr, text);
+          remember(text);
+          const after = JSON.stringify(handle.state());
+          if (!ok) log("ignored invalid message from host");
+          else if (before !== after) log(`state update: ${after}`);
+          else log(`received message from host (state unchanged): ${after}`);
+        });
+        conn.on("close", () => log("host closed the connection. The host tab may have been closed."));
+        log(`joined host ${remote} as ${protocol} peer webrtc:${id}`);
+        log(`state: ${JSON.stringify(handle.state())}`);
+        log("The host syncs its stored messages on join. Use the action button to add a block or message.");
+        setupActions(handle, `peer-${shortId(id)}`);
         return;
       }
 
-      const id = await fetchPeerId();
-      const peer = new Peer(id, peerOptions());
-      await new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error("peer open timeout")), 30000);
-        peer.on("open", () => {
-          clearTimeout(t);
-          resolve();
-        });
-      });
+      const { peer, id } = await openLocalPeer(session);
       const hostAddr = `webrtc:${id}`;
       const handle = startBrowser({ ...cfg, webrtc: hostAddr, peers: [] });
       window.__hostPeerId = id;
+      const guests = new Map(); // raddr -> conn
+
+      const relayFrom = (fromAddr, text, envId) => {
+        for (const [raddr, c] of guests) {
+          if (raddr === fromAddr || !c.open) continue;
+          const items = handle.take(raddr);
+          if (items.some((it) => it.id === envId)) {
+            c.send(text);
+            log(`relayed ${envId.slice(0, 12)} from ${fromAddr} to ${raddr}`);
+          }
+        }
+      };
+
       peer.on("connection", (conn) => {
+        const raddr = `webrtc:${conn.peer}`;
         conn.on("open", () => {
-          const raddr = `webrtc:${conn.peer}`;
           handle.joinPeer(raddr);
-          const link = memoryLinkFromConn(conn);
-          handle.attach(raddr, link);
-          pumpDeliver(handle, raddr, link.pending, log);
+          handle.attach(raddr, new MemoryLink((text) => { remember(text); conn.send(text); }));
+          handle.take(raddr);
+          guests.set(raddr, conn);
           log(`peer joined: ${raddr}`);
+          for (const text of history) conn.send(text);
+          log(`sent ${history.length} stored message(s) to ${raddr} for sync`);
+        });
+        conn.on("data", (data) => {
+          const text = asText(data);
+          let env;
+          try { env = Envelope.parse(text, { nowMs: 0 }); } catch { log(`ignored invalid message from ${raddr}`); return; }
+          const known = historyIds.has(env.id);
+          handle.deliver(raddr, text);
+          handle.take(hostAddr);
+          if (known) return;
+          remember(text);
+          log(`received ${env.type} ${env.id.slice(0, 12)} from ${raddr}`);
+          relayFrom(raddr, text, env.id);
+          log(`state: ${JSON.stringify(handle.state())}`);
+        });
+        conn.on("close", () => {
+          if (guests.delete(raddr)) log(`peer left: ${raddr}`);
         });
       });
       log(JSON.stringify(handle.ready("chaincraft-browser/1.20.0"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
-      log("Share the invite link and keep this tab open.");
+      log(`host ready webrtc:${id}\nShare the invite link and keep this tab open.`);
+      setupActions(handle, "host");
     }
 
+    // Per-card run guard: a click while a run of the same card is still starting is
+    // ignored, so auto-boot plus a quick click cannot start the same flow twice.
+    const busy = new Set();
+
     async function runInCard(card, fn) {
+      const key = card.id;
+      if (busy.has(key)) return;
+      busy.add(key);
       const out = card.querySelector(".demo-output");
       const lines = [];
       const log = (x) => { lines.push(String(x)); out.textContent = lines.join("\n"); };
@@ -373,6 +585,8 @@ await demoBrowserPreset(presetName, log);</textarea>
       } catch (e) {
         out.classList.add("demo-output-error");
         log(e?.message || e);
+      } finally {
+        busy.delete(key);
       }
     }
 
@@ -406,12 +620,14 @@ await demoBrowserPreset(presetName, log);</textarea>
       });
     });
 
+    let booted = false;
     const boot = params();
     if (boot.preset && boot.preset !== "peer") {
       const sel = document.getElementById("preset-select");
       if (sel && [...sel.options].some((o) => o.value === boot.preset)) sel.value = boot.preset;
     }
-    if (boot.peer) {
+    if (boot.peer && !booted) {
+      booted = true;
       queueMicrotask(() => {
         if (boot.preset && boot.preset !== "peer") {
           document.querySelector("#demo-preset .demo-run")?.click();
