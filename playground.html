@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Chaincraft 1.20.1 Playground lets you try @chaincraft/core/browser live with no install">
   <title>Playground | Chaincraft 1.20.1</title>
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=14">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
 </head>
 <body>
@@ -36,31 +36,48 @@
     </header>
 
     <section id="playground-demos" aria-labelledby="pg-demos-heading">
-      <h2 id="pg-demos-heading">Live demos</h2>
-
       <div class="playground-shell" id="playground-shell">
+        <h2 id="pg-demos-heading" class="playground-shell-title">Live demos</h2>
+
         <div class="playground-toolbar">
-          <label class="demo-label" for="example-select">Example</label>
-          <select id="example-select" class="demo-input demo-input-single" aria-describedby="example-desc"></select>
-          <p id="example-desc" class="demo-desc"></p>
+          <div class="playground-toolbar-fields">
+            <label class="demo-label" for="example-select">Example</label>
+            <select id="example-select" class="demo-input demo-input-single" aria-describedby="example-desc"></select>
+            <p id="example-desc" class="demo-desc playground-example-desc"></p>
+          </div>
           <div class="playground-actions">
-            <button type="button" class="btn" id="pg-run">Run</button>
-            <button type="button" class="btn btn-secondary" id="pg-clear">Clear</button>
-            <button type="button" class="btn btn-secondary pg-live-only" id="pg-copy-invite" hidden>Copy invite link</button>
-            <button type="button" class="btn btn-secondary pg-live-only" id="pg-open-tab" hidden>Open peer in new tab</button>
-            <button type="button" class="btn btn-secondary pg-preset-only" id="pg-preset-action" disabled hidden>Submit message</button>
+            <div class="playground-actions-primary">
+              <button type="button" class="btn btn-run" id="pg-run">Run</button>
+              <button type="button" class="btn btn-secondary" id="pg-clear">Clear console</button>
+            </div>
+            <div class="playground-actions-live pg-live-only" hidden>
+              <button type="button" class="btn btn-secondary" id="pg-copy-invite" disabled>Copy invite link</button>
+              <button type="button" class="btn btn-secondary" id="pg-open-tab" disabled>Open peer in new tab</button>
+              <button type="button" class="btn btn-secondary pg-preset-only" id="pg-preset-action" disabled hidden>Submit message</button>
+            </div>
           </div>
         </div>
 
-        <div class="playground-frame demo-row">
-          <div class="demo-source">
-            <div class="code-editor-wrap">
-              <pre class="code-highlight" aria-hidden="true"><code id="code-highlight"></code></pre>
-              <textarea class="demo-code" id="demo-code" spellcheck="false" wrap="off" aria-label="Example code"></textarea>
+        <div class="playground-frame">
+          <div class="playground-pane playground-pane-code">
+            <div class="pane-chrome">
+              <span class="pane-title"><span class="pane-dot" aria-hidden="true"></span> CODE · JavaScript</span>
+            </div>
+            <div class="pane-body pane-body-editor">
+              <div class="code-editor-wrap">
+                <pre class="code-highlight" aria-hidden="true"><code id="code-highlight"></code></pre>
+                <textarea class="demo-code" id="demo-code" spellcheck="false" wrap="off" aria-label="Example code"></textarea>
+              </div>
             </div>
           </div>
-          <div class="demo-console playground-console">
-            <pre class="demo-output" id="demo-output" aria-live="polite"></pre>
+          <div class="playground-pane playground-pane-console playground-console">
+            <div class="pane-chrome pane-chrome-console">
+              <span class="pane-title"><span class="pane-dot pane-dot-dim" aria-hidden="true"></span> CONSOLE · Output</span>
+              <button type="button" class="pane-mini-btn" id="pg-console-clear">Clear</button>
+            </div>
+            <div class="pane-body pane-body-console">
+              <pre class="demo-output" id="demo-output" aria-live="polite"></pre>
+            </div>
           </div>
         </div>
       </div>
@@ -1260,6 +1277,9 @@ await demoPeerEnvelope(log);`,
 
     function updateToolbarForExample(ex) {
       const live = !!ex.live;
+      const shell = document.getElementById("playground-shell");
+      shell.classList.toggle("is-live", live);
+      shell.classList.toggle("is-preset", !!(live && ex.preset));
       document.querySelectorAll(".pg-live-only").forEach((el) => { el.hidden = !live; });
       const presetBtn = document.getElementById("pg-preset-action");
       presetBtn.hidden = !(live && ex.preset);
@@ -1328,10 +1348,13 @@ await demoPeerEnvelope(log);`,
     }
 
     document.getElementById("pg-run").addEventListener("click", () => runPlayground());
-    document.getElementById("pg-clear").addEventListener("click", () => {
+    function clearConsole() {
       outEl.textContent = "";
       outEl.classList.remove("demo-output-error");
-    });
+    }
+
+    document.getElementById("pg-clear").addEventListener("click", clearConsole);
+    document.getElementById("pg-console-clear").addEventListener("click", clearConsole);
 
     document.getElementById("pg-copy-invite").addEventListener("click", async () => {
       const ex = currentExample();
