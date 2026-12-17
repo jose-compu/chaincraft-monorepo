@@ -346,17 +346,20 @@ log('bob state:', JSON.stringify(bob.state()));`,
             desc: "Submit pre-prepare, prepare, and commit messages; inspect executed log.",
             live: false,
             code: `const node = startBrowser({ protocol: 'pbft', replicas: ['r0', 'r1', 'r2', 'r3'], webrtc: 'webrtc:pbft', peers: [] });
-const digest = payloadDigest({ op: 'transfer', amount: 1 });
+const value = 'hello';
+const digest = payloadDigest(value);
 const view = 0;
 const sequence = 1;
-const mk = (phase, replica) => ({
-  consensus: 'pbft', phase, view, sequence, digest, replica,
-});
+const mk = (phase, replica) => {
+  const msg = { consensus: 'pbft', phase, view, sequence, digest, replica };
+  if (phase === 'pre-prepare') msg.value = value;
+  return msg;
+};
 for (const msg of [mk('pre-prepare', 'r0'), mk('prepare', 'r0'), mk('prepare', 'r1'), mk('prepare', 'r2'), mk('commit', 'r0'), mk('commit', 'r1'), mk('commit', 'r2')]) {
   const ok = node.submit(msg);
   log(\`\${msg.phase} \${msg.replica}: \${ok}\`);
 }
-log('state:', JSON.stringify(node.state()));`,
+log('state: ' + JSON.stringify(node.state()));`,
           },
           {
             id: "pos-offline",
@@ -697,6 +700,28 @@ await demoPeerEnvelope(log);`,
       }
     }
 
+    const PBFT_ROUND_STEPS = [
+      { phase: "pre-prepare", replica: "r0" },
+      { phase: "prepare", replica: "r0" },
+      { phase: "prepare", replica: "r1" },
+      { phase: "prepare", replica: "r2" },
+      { phase: "commit", replica: "r0" },
+      { phase: "commit", replica: "r1" },
+      { phase: "commit", replica: "r2" },
+    ];
+
+    function ensurePbftRound(ctx, st, payloadDigest) {
+      const view = st.view ?? 0;
+      const sequence = st.sequence ?? 1;
+      if (ctx.pbftSeq !== sequence || !ctx.pbftQueue?.length) {
+        ctx.pbftSeq = sequence;
+        ctx.pbftValue = `playground-pbft-seq-${sequence}`;
+        ctx.pbftDigest = payloadDigest(ctx.pbftValue);
+        ctx.pbftQueue = PBFT_ROUND_STEPS.map((step) => ({ ...step }));
+      }
+      return { view, sequence };
+    }
+
     function presetConfig(name) {
       const base = { peers: [] };
       const table = {
@@ -779,26 +804,28 @@ await demoPeerEnvelope(log);`,
         return ok;
       }
       if (name === "pbft") {
-        const digest = ctx.pbftDigest || payloadDigest({ op: "playground", seq: 1 });
-        ctx.pbftDigest = digest;
-        const phases = ctx.pbftQueue || [
-          { phase: "pre-prepare", replica: "r0" },
-          { phase: "prepare", replica: "r0" },
-          { phase: "prepare", replica: "r1" },
-          { phase: "prepare", replica: "r2" },
-          { phase: "commit", replica: "r0" },
-          { phase: "commit", replica: "r1" },
-          { phase: "commit", replica: "r2" },
-        ];
-        ctx.pbftQueue = phases;
-        const step = phases.shift();
-        if (!step) { log("PBFT round complete"); return false; }
+        ensurePbftRound(ctx, st, payloadDigest);
+        const step = ctx.pbftQueue.shift();
+        if (!step) return false;
         const view = st.view ?? 0;
-        const sequence = st.sequence ?? 1;
-        ok = handle.submit({
-          consensus: "pbft", phase: step.phase, view, sequence, digest, replica: step.replica,
-        });
-        if (ok) log(`PBFT ${step.phase} from ${step.replica}`);
+        const sequence = ctx.pbftSeq;
+        const msg = {
+          consensus: "pbft",
+          phase: step.phase,
+          view,
+          sequence,
+          digest: ctx.pbftDigest,
+          replica: step.replica,
+        };
+        if (step.phase === "pre-prepare") msg.value = ctx.pbftValue;
+        ok = handle.submit(msg);
+        if (ok) {
+          log(`PBFT ${step.phase} from ${step.replica} (seq ${sequence})`);
+          const after = handle.state();
+          if ((after.executed?.length || 0) > (st.executed?.length || 0)) {
+            log(`executed: ${JSON.stringify(after.executed)}`);
+          }
+        }
         return ok;
       }
       if (name === "poet") {
@@ -829,16 +856,17 @@ await demoPeerEnvelope(log);`,
         return ok;
       }
       if (name === "pox") {
-        ctx.poxHeight = (ctx.poxHeight || 0) + 1;
+        const blockHeight = st.open_height ?? 1;
         ok = handle.submit({
-          consensus: "pox", kind: "bid", miner: who.replace(/^peer-/, "miner-"), block_height: ctx.poxHeight, btc_out: 7,
+          consensus: "pox", kind: "bid", miner: "alice", block_height: blockHeight, btc_out: 7,
         });
-        if (ok) log(`PoX bid at height ${ctx.poxHeight}`);
+        if (ok) log(`PoX bid at height ${blockHeight}`);
         return ok;
       }
       if (name === "ouroboros") {
-        const block = OURO_BLOCKS[ctx.ouroIdx % OURO_BLOCKS.length];
-        ctx.ouroIdx = (ctx.ouroIdx || 0) + 1;
+        const idx = ctx.ouroIdx ?? 0;
+        const block = OURO_BLOCKS[idx % OURO_BLOCKS.length];
+        ctx.ouroIdx = idx + 1;
         ok = handle.submit(block);
         if (ok) log(`ouroboros slot ${block.slot}`);
         return ok;
@@ -1096,7 +1124,7 @@ await demoPeerEnvelope(log);`,
         }
       };
 
-      const actionCtx = { poetIdx: 0, beaconIdx: 0, pbftQueue: null, pbftDigest: null };
+      const actionCtx = { poetIdx: 0, beaconIdx: 0, ouroIdx: 0, pbftQueue: null, pbftDigest: null };
 
       const setupActions = (handle, who) => {
         trackLocal(handle);
