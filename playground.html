@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Chaincraft 1.20.1 Playground lets you try @chaincraft/core/browser live with no install">
   <title>Playground | Chaincraft 1.20.1</title>
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
 </head>
 <body>
@@ -609,6 +609,41 @@ await demoPeerEnvelope(log);`,
       return u.href;
     }
 
+    function clearHostPeerId() {
+      delete window.__hostPeerId;
+      updateInviteButtonState();
+    }
+
+    function setHostPeerId(id) {
+      window.__hostPeerId = id;
+      updateInviteButtonState();
+    }
+
+    function updateInviteButtonState() {
+      const ex = currentExample();
+      const live = !!ex?.live;
+      const ready = live && typeof window.__hostPeerId === "string" && window.__hostPeerId.length > 0;
+      const hint = ready ? "" : "Run as host first. Keep this tab open, then share the invite.";
+      for (const id of ["pg-copy-invite", "pg-open-tab"]) {
+        const btn = document.getElementById(id);
+        if (!btn) continue;
+        btn.disabled = !ready;
+        btn.title = hint;
+      }
+    }
+
+    function openInviteInNewTab(peerId, exampleId, preset) {
+      const url = inviteUrl(peerId, exampleId, preset);
+      const a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
     function resolveBootExample(boot) {
       if (boot.example && examplesById.has(boot.example)) return boot.example;
       if (boot.preset && LEGACY_PRESET_TO_EXAMPLE[boot.preset]) {
@@ -880,6 +915,7 @@ await demoPeerEnvelope(log);`,
     function newSession(cardId) {
       const prev = sessions.get(cardId);
       if (prev) prev.close();
+      clearHostPeerId();
       const s = {
         closed: false,
         peers: [],
@@ -972,7 +1008,7 @@ await demoPeerEnvelope(log);`,
         return;
       }
       const { peer, id } = await openLocalPeer(session);
-      window.__hostPeerId = id;
+      setHostPeerId(id);
       const seen = new Set();
       peer.on("connection", (conn) => {
         const guest = conn.peer;
@@ -1089,9 +1125,9 @@ await demoPeerEnvelope(log);`,
       }
 
       const { peer, id } = await openLocalPeer(session);
+      setHostPeerId(id);
       const hostAddr = `webrtc:${id}`;
       const handle = startBrowser({ ...cfg, webrtc: hostAddr, peers: [] });
-      window.__hostPeerId = id;
       const guests = new Map();
 
       const relayFrom = (fromAddr, text, envId) => {
@@ -1229,6 +1265,7 @@ await demoPeerEnvelope(log);`,
       presetBtn.hidden = !(live && ex.preset);
       presetBtn.disabled = true;
       document.getElementById("example-desc").textContent = ex.desc;
+      updateInviteButtonState();
     }
 
     function selectExample(id) {
@@ -1297,23 +1334,19 @@ await demoPeerEnvelope(log);`,
     });
 
     document.getElementById("pg-copy-invite").addEventListener("click", async () => {
-      await loadLib();
       const ex = currentExample();
       if (!ex?.live) return;
-      let peerId = window.__hostPeerId;
-      if (!peerId) {
-        try { peerId = await lib.fetchPeerId(); } catch { peerId = "HOST_ID"; }
-      }
+      const peerId = window.__hostPeerId;
+      if (!peerId) return;
       await copyText(inviteUrl(peerId, ex.id, ex.preset), document.getElementById("pg-copy-invite"));
     });
 
-    document.getElementById("pg-open-tab").addEventListener("click", async () => {
-      await loadLib();
+    document.getElementById("pg-open-tab").addEventListener("click", () => {
       const ex = currentExample();
       if (!ex?.live) return;
-      let peerId = window.__hostPeerId;
-      if (!peerId) peerId = await lib.fetchPeerId();
-      window.open(inviteUrl(peerId, ex.id, ex.preset), "_blank", "noopener");
+      const peerId = window.__hostPeerId;
+      if (!peerId) return;
+      openInviteInNewTab(peerId, ex.id, ex.preset);
     });
 
     buildExampleSelect();
