@@ -1,6 +1,6 @@
 # browser.preset
 
-**Release:** 1.20.0
+**Release:** 1.20.1
 
 JSON configuration that constructs the same protocol objects as `node.preset`
 without a TCP mesh. Envelopes move on caller-attached `webrtc:` links. The
@@ -46,7 +46,8 @@ inbox. Duplicate `id` returns true and leaves state unchanged.
 `conformance/vectors/browser-preset.json` pins initial state, transfer
 `produce`, `submit` and `deliver`, rejections, `peer_socket_url`,
 `parse_signal`, and `ready`. `channel-browser.json` keeps its prior
-`impl` stamp; new vectors use `1.20.0` only where this document says so.
+`impl` stamp; new vectors use the current spec release only where this
+document says so.
 
 ## TypeScript-only
 

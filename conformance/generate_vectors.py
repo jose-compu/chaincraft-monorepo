@@ -118,6 +118,9 @@ from conformance_objects import build_registry, snapshot  # noqa: E402
 
 VECTORS = REPO / "conformance" / "vectors"
 
+# Pinned ctl.hello impl in channel-browser golden vectors (browser-preset § Vectors).
+CHANNEL_BROWSER_HELLO_IMPL = "chaincraft-browser/1.19.0"
+
 TS = 1757430000000  # fixed reference timestamp for every generated envelope
 NOW = 1757430000000
 SECKEY = bytes.fromhex(
@@ -4971,7 +4974,9 @@ def browser_preset_vectors() -> Dict[str, Any]:
     from chaincraft.chain import TransferChain
     from chaincraft.peer import parse_signal, peer_socket_url
 
-    impl = "chaincraft-browser/1.20.0"
+    from chaincraft import __version__
+
+    impl = f"chaincraft-browser/{__version__}"
     alice = "webrtc:abcd"
     bob = "webrtc:ef01"
     reject_base = {"webrtc": alice, "peers": []}
@@ -5479,7 +5484,7 @@ def channel_browser_vectors() -> Dict[str, Any]:
     hex64 = "webrtc:abababababababababababababababababababababababababababababababab"
     hello = {
         "v": 1,
-        "impl": "chaincraft-browser/1.20.0",
+        "impl": CHANNEL_BROWSER_HELLO_IMPL,
         "caps": ["digest-sync", "gossip"],
     }
 
