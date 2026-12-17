@@ -738,3 +738,13 @@ features:
       python:     { state: implemented, since: "2026-11-26" }
       rust:       { state: implemented, since: "2026-11-26" }
       typescript: { state: implemented, since: "2026-11-26" }
+
+  - id: browser.preset
+    level: 2
+    spec: SPEC/features/browser-preset.md
+    summary: Browser preset constructs protocol objects over webrtc links
+    vectors: conformance/vectors/browser-preset.json
+    status:
+      python:     { state: implemented, since: "2026-12-17" }
+      rust:       { state: implemented, since: "2026-12-17" }
+      typescript: { state: implemented, since: "2026-12-17" }

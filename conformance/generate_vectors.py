@@ -4941,6 +4941,8 @@ def channel_peer_vectors() -> Dict[str, Any]:
     take(peer_addr)
     take(mail_addr)
     take(pipe_addr)
+    from chaincraft.peer import parse_signal, peer_socket_url
+
     return {
         **header(
             "channel.peer",
@@ -4949,8 +4951,119 @@ def channel_peer_vectors() -> Dict[str, Any]:
         ),
         "origin": DEFAULT_PEER_ORIGIN,
         "options": peer_options(),
+        "socket_url": peer_socket_url(DEFAULT_PEER_ORIGIN, "abcd", "tok"),
+        "signals": [
+            {"text": '{"type":"OPEN"}', "type": parse_signal('{"type":"OPEN"}')},
+            {"text": '{"type":"ERROR"}', "type": parse_signal('{"type":"ERROR"}')},
+            {"text": "{", "type": parse_signal("{")},
+            {"text": "{}", "type": parse_signal("{}")},
+        ],
         "ids": ids,
         "steps": steps,
+    }
+
+
+def browser_preset_vectors() -> Dict[str, Any]:
+    from chaincraft import preset
+    from chaincraft.browser import MemoryLink
+    from chaincraft.browser_preset import start_browser
+    from chaincraft.chain_driver import make_driver
+    from chaincraft.chain import TransferChain
+    from chaincraft.peer import parse_signal, peer_socket_url
+
+    impl = "chaincraft-browser/1.20.0"
+    alice = "webrtc:abcd"
+    bob = "webrtc:ef01"
+    reject_base = {"webrtc": alice, "peers": []}
+    rejections: List[Dict[str, Any]] = []
+    for name, cfg in (
+        ("listen", {**reject_base, "protocol": "pow", "listen": "127.0.0.1:0"}),
+        ("udp", {**reject_base, "protocol": "pow", "udp": True}),
+        ("tcp_peer", {**reject_base, "protocol": "pow", "peers": ["tcp://127.0.0.1:1"]}),
+        ("bad_peer", {**reject_base, "protocol": "pow", "peers": ["webrtc:bad id"]}),
+        ("unknown", {**reject_base, "protocol": "pow", "extra": 1}),
+        ("bad_protocol", {**reject_base, "protocol": "nope"}),
+    ):
+        try:
+            start_browser(dict(cfg))
+            rejections.append({"name": name, "error": None})
+        except ValueError as exc:
+            rejections.append({"name": name, "error": str(exc)})
+
+    pow_tcp = preset.start(
+        {
+            "protocol": "pow",
+            "listen": "127.0.0.1:0",
+            "peers": [],
+            "udp": False,
+        }
+    )
+    pow_browser = start_browser(
+        {"protocol": "pow", "webrtc": alice, "peers": []}
+    )
+    pow_initial_match = pow_tcp["state"]() == pow_browser["state"]()
+    pow_tcp["close"]()
+
+    transfer_cfg = {
+        "protocol": "transfer",
+        "consensus": "poa",
+        "authorities": ["alice"],
+        "genesis": {"alice": 100},
+        "reward": 0,
+        "webrtc": alice,
+        "peers": [],
+    }
+    host = start_browser(dict(transfer_cfg))
+    block = host["produce"](0, "alice")
+
+    from chaincraft.consensus_pow import mine
+
+    link_a = MemoryLink()
+    link_b = MemoryLink()
+    MemoryLink.pair(link_a, link_b)
+    ha = start_browser(
+        {"protocol": "pow", "webrtc": alice, "peers": [bob], "difficulty": 1}
+    )
+    hb = start_browser(
+        {"protocol": "pow", "webrtc": bob, "peers": [alice], "difficulty": 1}
+    )
+    ha["attach"](alice, link_a)
+    hb["attach"](bob, link_b)
+    pow_msg = mine("", 1, "alice", "probe", 1)
+    submit_ok = ha["submit"](pow_msg)
+    envelope_text = link_b.pending[0] if link_b.pending else ""
+    delivered = bool(envelope_text) and hb["deliver"](alice, envelope_text)
+    state_match = ha["state"]() == hb["state"]()
+    before_dup = hb["state"]()
+    if envelope_text:
+        hb["deliver"](alice, envelope_text)
+    dup_unchanged = hb["state"]() == before_dup
+
+    return {
+        **header(
+            "browser.preset",
+            "SPEC/features/browser-preset.md",
+            "Browser preset over webrtc links with shared object semantics.",
+        ),
+        "impl": impl,
+        "pow_initial_match": pow_initial_match,
+        "poa_block": block,
+        "submit_ok": submit_ok,
+        "state_synced": state_match,
+        "duplicate_state_unchanged": dup_unchanged,
+        "rejections": rejections,
+        "socket_url": peer_socket_url(
+            "https://dechess-org-peerjs.vercel.app", "abcd", "tok"
+        ),
+        "signals": {
+            "OPEN": parse_signal('{"type":"OPEN"}'),
+            "ERROR": parse_signal('{"type":"ERROR"}'),
+            "brace": parse_signal("{"),
+            "empty": parse_signal("{}"),
+        },
+        "ready": start_browser(
+            {"protocol": "pow", "webrtc": alice, "peers": []}
+        )["ready"](impl),
     }
 
 
@@ -5366,7 +5479,7 @@ def channel_browser_vectors() -> Dict[str, Any]:
     hex64 = "webrtc:abababababababababababababababababababababababababababababababab"
     hello = {
         "v": 1,
-        "impl": "chaincraft-browser/1.19.0",
+        "impl": "chaincraft-browser/1.20.0",
         "caps": ["digest-sync", "gossip"],
     }
 
@@ -6417,6 +6530,7 @@ def main() -> int:
     print("\nLevel 2 — transfer chain and preset")
     write("chain-transfer.json", chain_transfer_vectors())
     write("node-preset.json", node_preset_vectors())
+    write("browser-preset.json", browser_preset_vectors())
     print(f"\nWritten to {VECTORS.relative_to(REPO)}")
     print("A diff here means the wire protocol changed. See AGENTS.md section 7.")
     return 0

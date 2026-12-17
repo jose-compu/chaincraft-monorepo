@@ -1,6 +1,6 @@
 # protocol.chat
 
-**Release:** 1.19.0
+**Release:** 1.20.0
 
 Named chat groups on the mesh. Envelope `type` is `app.chat`. There is no fork
 choice; nodes that accepted the same messages hold the same membership and

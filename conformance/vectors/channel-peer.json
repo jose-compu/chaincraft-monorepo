@@ -12,6 +12,25 @@
     "secure": true,
     "key": "peerjs"
   },
+  "socket_url": "wss://dechess-org-peerjs.vercel.app:443/peerjs?key=peerjs&id=abcd&token=tok",
+  "signals": [
+    {
+      "text": "{\"type\":\"OPEN\"}",
+      "type": "OPEN"
+    },
+    {
+      "text": "{\"type\":\"ERROR\"}",
+      "type": "ERROR"
+    },
+    {
+      "text": "{",
+      "type": null
+    },
+    {
+      "text": "{}",
+      "type": null
+    }
+  ],
   "ids": [
     {
       "name": "empty",

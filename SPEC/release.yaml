@@ -11,16 +11,17 @@
 #   - every markdown file under SPEC/ is listed here
 #   - every listed file contains **Release:** <release>
 
-release: "1.19.0"
+release: "1.20.0"
 wire_protocol: 1
 status: current
-since: "2026-12-15"
+since: "2026-12-17"
 
 documents:
   - SPEC/features/app-pubsub.md
   - SPEC/features/app-stream.md
   - SPEC/features/bittorrent-swarm.md
   - SPEC/features/channel-adapters.md
+  - SPEC/features/browser-preset.md
   - SPEC/features/channel-browser.md
   - SPEC/features/channel-hybrid.md
   - SPEC/features/channel-meshtastic.md

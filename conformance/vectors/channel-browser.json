@@ -78,18 +78,18 @@
       "mesh": "a",
       "local": "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8",
       "type": "ctl.hello",
-      "data": "{\"v\":1,\"impl\":\"chaincraft-browser/1.19.0\",\"caps\":[\"digest-sync\",\"gossip\"]}",
-      "id": "8613ea7450c470764b05f472ac2bd9e648b81f734230978f46b81fb92a1471d5"
+      "data": "{\"v\":1,\"impl\":\"chaincraft-browser/1.20.0\",\"caps\":[\"digest-sync\",\"gossip\"]}",
+      "id": "fd56da71d1b2bb3fafaaf54dc1ce9d693a980ae2c8728514357c9d130adfd125"
     },
     {
       "op": "hello_text",
-      "text": "{\"data\":{\"caps\":[\"digest-sync\",\"gossip\"],\"impl\":\"chaincraft-browser/1.19.0\",\"v\":1},\"id\":\"8613ea7450c470764b05f472ac2bd9e648b81f734230978f46b81fb92a1471d5\",\"ts\":0,\"type\":\"ctl.hello\",\"v\":1}"
+      "text": "{\"data\":{\"caps\":[\"digest-sync\",\"gossip\"],\"impl\":\"chaincraft-browser/1.20.0\",\"v\":1},\"id\":\"fd56da71d1b2bb3fafaaf54dc1ce9d693a980ae2c8728514357c9d130adfd125\",\"ts\":0,\"type\":\"ctl.hello\",\"v\":1}"
     },
     {
       "op": "deliver",
       "mesh": "b",
       "from": "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8",
-      "text": "{\"data\":{\"caps\":[\"digest-sync\",\"gossip\"],\"impl\":\"chaincraft-browser/1.19.0\",\"v\":1},\"id\":\"8613ea7450c470764b05f472ac2bd9e648b81f734230978f46b81fb92a1471d5\",\"ts\":0,\"type\":\"ctl.hello\",\"v\":1}",
+      "text": "{\"data\":{\"caps\":[\"digest-sync\",\"gossip\"],\"impl\":\"chaincraft-browser/1.20.0\",\"v\":1},\"id\":\"fd56da71d1b2bb3fafaaf54dc1ce9d693a980ae2c8728514357c9d130adfd125\",\"ts\":0,\"type\":\"ctl.hello\",\"v\":1}",
       "ok": true
     },
     {
@@ -98,7 +98,7 @@
       "addr": "webrtc:abababababababababababababababababababababababababababababababab",
       "inbox": [
         {
-          "id": "8613ea7450c470764b05f472ac2bd9e648b81f734230978f46b81fb92a1471d5",
+          "id": "fd56da71d1b2bb3fafaaf54dc1ce9d693a980ae2c8728514357c9d130adfd125",
           "type": "ctl.hello",
           "from": "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8"
         }
@@ -109,14 +109,14 @@
       "mesh": "b",
       "local": "webrtc:abababababababababababababababababababababababababababababababab",
       "type": "ctl.hello",
-      "data": "{\"v\":1,\"impl\":\"chaincraft-browser/1.19.0\",\"caps\":[\"digest-sync\",\"gossip\"]}",
-      "id": "8613ea7450c470764b05f472ac2bd9e648b81f734230978f46b81fb92a1471d5"
+      "data": "{\"v\":1,\"impl\":\"chaincraft-browser/1.20.0\",\"caps\":[\"digest-sync\",\"gossip\"]}",
+      "id": "fd56da71d1b2bb3fafaaf54dc1ce9d693a980ae2c8728514357c9d130adfd125"
     },
     {
       "op": "deliver",
       "mesh": "a",
       "from": "webrtc:abababababababababababababababababababababababababababababababab",
-      "text": "{\"data\":{\"caps\":[\"digest-sync\",\"gossip\"],\"impl\":\"chaincraft-browser/1.19.0\",\"v\":1},\"id\":\"8613ea7450c470764b05f472ac2bd9e648b81f734230978f46b81fb92a1471d5\",\"ts\":0,\"type\":\"ctl.hello\",\"v\":1}",
+      "text": "{\"data\":{\"caps\":[\"digest-sync\",\"gossip\"],\"impl\":\"chaincraft-browser/1.20.0\",\"v\":1},\"id\":\"fd56da71d1b2bb3fafaaf54dc1ce9d693a980ae2c8728514357c9d130adfd125\",\"ts\":0,\"type\":\"ctl.hello\",\"v\":1}",
       "ok": true
     },
     {
@@ -125,7 +125,7 @@
       "addr": "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8",
       "inbox": [
         {
-          "id": "8613ea7450c470764b05f472ac2bd9e648b81f734230978f46b81fb92a1471d5",
+          "id": "fd56da71d1b2bb3fafaaf54dc1ce9d693a980ae2c8728514357c9d130adfd125",
           "type": "ctl.hello",
           "from": "webrtc:abababababababababababababababababababababababababababababababab"
         }
@@ -136,7 +136,7 @@
       "mesh": "solo",
       "local": "webrtc:283e9542-cc0a-4301-8c37-70cd162fa2f8",
       "type": "ctl.hello",
-      "data": "{\"v\":1,\"impl\":\"chaincraft-browser/1.19.0\",\"caps\":[\"digest-sync\",\"gossip\"]}",
+      "data": "{\"v\":1,\"impl\":\"chaincraft-browser/1.20.0\",\"caps\":[\"digest-sync\",\"gossip\"]}",
       "id": null
     },
     {

@@ -2253,6 +2253,48 @@ fn node_preset_replay() {
 }
 
 #[test]
+fn browser_preset_vectors() {
+    use chaincraft::preset::start_browser;
+
+    let doc = load("browser-preset.json");
+    assert_eq!(doc["pow_initial_match"].as_bool(), Some(true));
+    for item in doc["rejections"].as_array().unwrap() {
+        assert!(!item["error"].is_null(), "{}", item["name"]);
+    }
+    let poa_cfg = serde_json::json!({
+        "protocol": "transfer",
+        "consensus": "poa",
+        "authorities": ["alice"],
+        "genesis": {"alice": 100},
+        "reward": 0,
+        "webrtc": "webrtc:abcd",
+        "peers": []
+    });
+    let mut host = start_browser(&as_core_json(&poa_cfg)).expect("poa host");
+    let block = host
+        .produce(0, Some("alice"))
+        .expect("produce")
+        .expect("block");
+    let got = serde_json::to_string(&chaincraft::mesh::json_to_serde(&block)).unwrap();
+    let expect = doc["poa_block"].to_string();
+    assert_eq!(got, expect, "poa_block");
+    assert_eq!(doc["submit_ok"].as_bool().unwrap(), true, "submit_ok");
+    assert_eq!(doc["state_synced"].as_bool(), Some(true));
+    assert_eq!(doc["duplicate_state_unchanged"].as_bool(), Some(true));
+    let pow = start_browser(&as_core_json(&serde_json::json!({
+        "protocol": "pow",
+        "webrtc": "webrtc:abcd",
+        "peers": []
+    })))
+    .expect("pow ready");
+    let ready = pow.ready(doc["impl"].as_str().unwrap());
+    assert_eq!(
+        serde_json::to_string(&chaincraft::mesh::json_to_serde(&ready)).unwrap(),
+        doc["ready"].to_string()
+    );
+}
+
+#[test]
 fn mempool_basic_sequence() {
     let doc = load("mempool-basic.json");
     for case in doc["sequence"].as_array().unwrap() {
@@ -3144,6 +3186,15 @@ fn channel_peer_transcript() {
     assert_eq!(options.path, doc["options"]["path"].as_str().unwrap());
     assert_eq!(options.secure, doc["options"]["secure"].as_bool().unwrap());
     assert_eq!(options.key, doc["options"]["key"].as_str().unwrap());
+    assert_eq!(
+        peer::peer_socket_url(peer::DEFAULT_PEER_ORIGIN, "abcd", "tok").unwrap(),
+        doc["socket_url"].as_str().unwrap()
+    );
+    for case in doc["signals"].as_array().unwrap() {
+        let got = peer::parse_signal(case["text"].as_str().unwrap());
+        let expect = case["type"].as_str().map(str::to_owned);
+        assert_eq!(got, expect);
+    }
     for case in doc["ids"].as_array().unwrap() {
         let input = case["input"].as_str().unwrap();
         let got = peer::parse_peer_id_body(input);
@@ -3664,6 +3715,7 @@ fn vector_files_declare_feature() {
         "protocol-pubsub.json",
         "chain-transfer.json",
         "node-preset.json",
+        "browser-preset.json",
     ] {
         let doc = load(name);
         assert!(doc.get("feature").is_some(), "{name} missing feature");

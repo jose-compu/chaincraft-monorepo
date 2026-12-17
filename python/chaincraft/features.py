@@ -81,6 +81,7 @@ FEATURES = frozenset(
         "protocol.dht",
         "chain.transfer",
         "node.preset",
+        "browser.preset",
         "protocol.chat",
         "protocol.pubsub",
     }

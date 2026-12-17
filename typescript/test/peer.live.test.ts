@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { parseAddress } from '../src/channel.ts';
 import { fetchPeerId, peerOptions } from '../src/peer.ts';
 
-test('live PeerJS id', async () => {
+test('live PeerJS id', { skip: process.env.CHAINCRAFT_PEER_LIVE !== '1' }, async () => {
   const ident = await fetchPeerId();
   const parsed = parseAddress(`webrtc:${ident}`);
   assert.equal(parsed.ok, true);

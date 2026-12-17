@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
+use crate::browser::{BrowserMesh, MemoryLink, RelayItem as BrowserRelayItem};
 use crate::canonical::JsonValue;
 use crate::chain::TransferChain;
 use crate::chain_driver::{make_driver, ouro_table, OURO_EPOCH, OURO_NONCE};
@@ -16,6 +17,8 @@ use crate::consensus_pos::ProofOfStake;
 use crate::consensus_pow::ProofOfWork;
 use crate::consensus_pox::ProofOfTransfer;
 use crate::crdt::CrdtKv;
+use crate::envelope::Envelope;
+use crate::error::Error;
 use crate::ledger_balance::BalanceLedger;
 use crate::ledger_utxo::UtxoLedger;
 use crate::mesh::Mesh;
@@ -431,8 +434,14 @@ fn parse_stackers(value: &JsonValue) -> Result<Vec<(String, i64)>, String> {
 fn validate_consensus_config(
     protocol: &str,
     map: &BTreeMap<String, JsonValue>,
+    mesh: bool,
 ) -> Result<(), String> {
-    reject_unknown(map, &consensus_allowed(protocol))?;
+    let allowed = if mesh {
+        consensus_allowed(protocol)
+    } else {
+        browser_allowed(protocol)
+    };
+    reject_unknown(map, &allowed)?;
     match protocol {
         "pow" => {
             if let Some(difficulty) = map.get("difficulty") {
@@ -654,7 +663,7 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
         );
     }
 
-    validate_consensus_config(protocol, map)?;
+    validate_consensus_config(protocol, map, true)?;
     let obj = consensus_object(protocol, map)?;
     object_handle(obj, protocol, listen, &peers, udp)
 }
@@ -839,5 +848,337 @@ fn object_handle(
         object: Some(obj),
         protocol: protocol.to_owned(),
         mesh,
+    })
+}
+
+fn browser_allowed(protocol: &str) -> BTreeSet<&'static str> {
+    let mut set: BTreeSet<&'static str> = ["protocol", "webrtc", "peers"].into_iter().collect();
+    let extra: &[&str] = match protocol {
+        "pow" => &["difficulty"],
+        "poa" => &["authorities"],
+        "pbft" => &["replicas"],
+        "poet" => &["seed"],
+        "pox" => &["seed", "cycle_length", "stackers"],
+        _ => &[],
+    };
+    for key in extra {
+        set.insert(key);
+    }
+    set
+}
+
+type BrowserBuild = (
+    String,
+    Option<Arc<Mutex<TransferChain>>>,
+    Option<Arc<Mutex<PresetObject>>>,
+);
+
+fn build_browser_target(map: &BTreeMap<String, JsonValue>) -> Result<BrowserBuild, String> {
+    let protocol = map
+        .get("protocol")
+        .and_then(JsonValue::as_str)
+        .ok_or_else(|| "invalid protocol".to_string())?;
+    let mut protocols: BTreeSet<&str> =
+        BTreeSet::from(["transfer", "balance", "utxo", "crdt", "pubsub"]);
+    for name in CONSENSUS {
+        protocols.insert(name);
+    }
+    if !protocols.contains(protocol) {
+        return Err("invalid protocol".to_string());
+    }
+    if protocol == "transfer" {
+        let allowed: BTreeSet<&str> = [
+            "protocol",
+            "consensus",
+            "genesis",
+            "reward",
+            "authorities",
+            "webrtc",
+            "peers",
+        ]
+        .into_iter()
+        .collect();
+        reject_unknown(map, &allowed)?;
+        let consensus = map
+            .get("consensus")
+            .and_then(JsonValue::as_str)
+            .ok_or_else(|| "consensus required for transfer".to_string())?;
+        let genesis_val = map
+            .get("genesis")
+            .ok_or_else(|| "genesis required".to_string())?;
+        let genesis = json_i64_map(genesis_val)?;
+        let reward = map.get("reward").and_then(JsonValue::as_i64).unwrap_or(0);
+        let mut opts = JsonValue::Object(BTreeMap::new());
+        if consensus == "poa" {
+            let authorities = map
+                .get("authorities")
+                .and_then(JsonValue::as_array)
+                .ok_or_else(|| "authorities required for poa".to_string())?;
+            if authorities.is_empty() {
+                return Err("authorities required for poa".to_string());
+            }
+            if let JsonValue::Object(ref mut obj) = opts {
+                obj.insert(
+                    "authorities".into(),
+                    JsonValue::Array(
+                        authorities
+                            .iter()
+                            .filter_map(|v| v.as_str().map(|s| JsonValue::String(s.to_owned())))
+                            .collect(),
+                    ),
+                );
+            }
+        }
+        let driver = make_driver(consensus, &opts)?;
+        let chain = TransferChain::new(genesis, reward, Some(driver))?;
+        return Ok((protocol.to_owned(), Some(Arc::new(Mutex::new(chain))), None));
+    }
+    if protocol == "balance" {
+        let allowed: BTreeSet<&str> = ["protocol", "genesis", "webrtc", "peers"]
+            .into_iter()
+            .collect();
+        reject_unknown(map, &allowed)?;
+        let genesis = match map.get("genesis") {
+            Some(v) => json_i64_map(v)?,
+            None => crate::ledger_balance::default_allocations(),
+        };
+        let obj = PresetObject::Balance(BalanceLedger::new(genesis)?);
+        return Ok((protocol.to_owned(), None, Some(Arc::new(Mutex::new(obj)))));
+    }
+    if protocol == "utxo" {
+        let allowed: BTreeSet<&str> = ["protocol", "genesis", "webrtc", "peers"]
+            .into_iter()
+            .collect();
+        reject_unknown(map, &allowed)?;
+        let genesis = match map.get("genesis") {
+            Some(v) => json_i64_map(v)?,
+            None => crate::ledger_utxo::default_allocations(),
+        };
+        let obj = PresetObject::Utxo(UtxoLedger::new(genesis)?);
+        return Ok((protocol.to_owned(), None, Some(Arc::new(Mutex::new(obj)))));
+    }
+    if protocol == "crdt" {
+        let allowed: BTreeSet<&str> = ["protocol", "webrtc", "peers"].into_iter().collect();
+        reject_unknown(map, &allowed)?;
+        return Ok((
+            protocol.to_owned(),
+            None,
+            Some(Arc::new(Mutex::new(PresetObject::Crdt(CrdtKv::new())))),
+        ));
+    }
+    if protocol == "pubsub" {
+        let allowed: BTreeSet<&str> = ["protocol", "webrtc", "peers"].into_iter().collect();
+        reject_unknown(map, &allowed)?;
+        return Ok((
+            protocol.to_owned(),
+            None,
+            Some(Arc::new(Mutex::new(PresetObject::PubSub(PubSub::new())))),
+        ));
+    }
+    validate_consensus_config(protocol, map, false)?;
+    let obj = consensus_object(protocol, map)?;
+    Ok((protocol.to_owned(), None, Some(Arc::new(Mutex::new(obj)))))
+}
+
+pub struct BrowserPresetHandle {
+    pub webrtc_addr: String,
+    protocol: String,
+    chain: Option<Arc<Mutex<TransferChain>>>,
+    object: Option<Arc<Mutex<PresetObject>>>,
+    mesh: Mutex<BrowserMesh>,
+    applied: Mutex<BTreeSet<String>>,
+}
+
+impl BrowserPresetHandle {
+    pub fn state(&self) -> JsonValue {
+        if let Some(chain) = &self.chain {
+            let guard = chain.lock().expect("lock");
+            guard.state()
+        } else if let Some(object) = &self.object {
+            let guard = object.lock().expect("lock");
+            guard.state_value()
+        } else {
+            JsonValue::Object(BTreeMap::new())
+        }
+    }
+
+    fn apply_app(&self, data: &JsonValue) {
+        if self.protocol == "transfer" {
+            let Some(chain) = &self.chain else {
+                return;
+            };
+            let mut guard = chain.lock().expect("lock");
+            if data
+                .as_object()
+                .map(|o| o.get("chain").and_then(JsonValue::as_str) == Some("transfer"))
+                .unwrap_or(false)
+            {
+                let _ = guard.accept_block(data);
+            } else if data.as_object().and_then(|o| o.get("signature")).is_some() {
+                let _ = guard.submit(data);
+            }
+        } else if let Some(obj) = &self.object {
+            let mut guard = obj.lock().expect("lock");
+            if guard.is_valid(data) {
+                guard.add_message(data);
+            }
+        }
+    }
+
+    pub fn submit(&mut self, message: &JsonValue) -> bool {
+        let app = format!("app.{}", self.protocol);
+        let env = match Envelope::build(&app, message.clone(), Some(0)) {
+            Ok(e) => e,
+            Err(_) => return false,
+        };
+        let accepted = if self.protocol == "transfer" {
+            let chain = self.chain.as_ref().expect("transfer");
+            let mut guard = chain.lock().expect("lock");
+            if message
+                .as_object()
+                .map(|o| o.get("chain").and_then(JsonValue::as_str) == Some("transfer"))
+                .unwrap_or(false)
+            {
+                guard.accept_block(message)
+            } else {
+                guard.submit(message)
+            }
+        } else {
+            let obj = self.object.as_ref().expect("object");
+            let mut guard = obj.lock().expect("lock");
+            if !guard.is_valid(message) {
+                false
+            } else {
+                guard.add_message(message);
+                true
+            }
+        };
+        if !accepted {
+            return false;
+        }
+        let text = match env.to_json() {
+            Ok(t) => t,
+            Err(_) => return false,
+        };
+        self.mesh.lock().expect("lock").broadcast_text(text);
+        true
+    }
+
+    pub fn produce(
+        &mut self,
+        time: i64,
+        producer: Option<&str>,
+    ) -> Result<Option<JsonValue>, String> {
+        let chain = self
+            .chain
+            .as_ref()
+            .ok_or_else(|| "not a transfer node".to_string())?;
+        let mut guard = chain.lock().expect("lock");
+        let prod = producer.unwrap_or("alice");
+        let block = guard.produce(time, prod)?;
+        if let Some(ref blk) = block {
+            let env =
+                Envelope::build("app.transfer", blk.clone(), Some(0)).map_err(|e| e.to_string())?;
+            let text = env.to_json().map_err(|e| e.to_string())?;
+            self.mesh.lock().expect("lock").broadcast_text(text);
+        }
+        Ok(block)
+    }
+
+    pub fn attach(&mut self, addr: &str, link: MemoryLink) -> bool {
+        self.mesh.lock().expect("lock").attach(addr, link)
+    }
+
+    pub fn deliver(&mut self, from_addr: &str, text: &str) -> bool {
+        let env = match Envelope::parse_text(text, Some(0)) {
+            Ok(e) => e,
+            Err(Error::Protocol(_) | Error::Canonical(_)) => return false,
+            Err(_) => return false,
+        };
+        let app = format!("app.{}", self.protocol);
+        let mut applied = self.applied.lock().expect("lock");
+        if !applied.contains(&env.id) && env.type_name == app {
+            self.apply_app(&env.data);
+            applied.insert(env.id.clone());
+        }
+        drop(applied);
+        self.mesh.lock().expect("lock").deliver(from_addr, text)
+    }
+
+    pub fn take(&self, addr: &str) -> Vec<BrowserRelayItem> {
+        self.mesh.lock().expect("lock").take(addr)
+    }
+
+    pub fn ready(&self, impl_name: &str) -> JsonValue {
+        JsonValue::object([
+            ("event".into(), JsonValue::String("ready".into())),
+            ("webrtc".into(), JsonValue::String(self.webrtc_addr.clone())),
+            ("protocol".into(), JsonValue::String(self.protocol.clone())),
+            ("impl".into(), JsonValue::String(impl_name.to_owned())),
+        ])
+    }
+}
+
+fn validate_webrtc_peers(peers: &JsonValue) -> Result<(), String> {
+    let list = peers
+        .as_array()
+        .ok_or_else(|| "peers must be a list".to_string())?;
+    for addr in list {
+        let text = addr
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "invalid peer address".to_string())?;
+        let parsed = crate::channel::parse_address(text);
+        if !parsed.ok || parsed.scheme != "webrtc" {
+            return Err("peers must be webrtc addresses".into());
+        }
+    }
+    Ok(())
+}
+
+pub fn start_browser(config: &JsonValue) -> Result<BrowserPresetHandle, String> {
+    let map = config
+        .as_object()
+        .ok_or_else(|| "config must be an object".to_string())?;
+    if map.contains_key("listen") {
+        return Err("unknown config key: listen".into());
+    }
+    if map.contains_key("udp") {
+        return Err("unknown config key: udp".into());
+    }
+    let webrtc = map
+        .get("webrtc")
+        .and_then(JsonValue::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "webrtc required".to_string())?;
+    let local = crate::channel::parse_address(webrtc);
+    if !local.ok || local.scheme != "webrtc" {
+        return Err("invalid webrtc address".into());
+    }
+    let peers = map
+        .get("peers")
+        .cloned()
+        .unwrap_or(JsonValue::Array(Vec::new()));
+    validate_webrtc_peers(&peers)?;
+    let (protocol, chain, object) = build_browser_target(map)?;
+    let mut mesh = BrowserMesh::new();
+    mesh.join(&local.canonical);
+    if let Some(list) = peers.as_array() {
+        for addr in list {
+            if let Some(text) = addr.as_str() {
+                let parsed = crate::channel::parse_address(text);
+                if parsed.ok {
+                    mesh.join(&parsed.canonical);
+                }
+            }
+        }
+    }
+    Ok(BrowserPresetHandle {
+        webrtc_addr: local.canonical,
+        protocol,
+        chain,
+        object,
+        mesh: Mutex::new(mesh),
+        applied: Mutex::new(BTreeSet::new()),
     })
 }

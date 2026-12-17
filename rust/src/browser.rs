@@ -81,6 +81,12 @@ impl BrowserMesh {
         true
     }
 
+    pub fn broadcast_text(&mut self, text: String) {
+        for link in self.links.values_mut() {
+            link.send(text.clone());
+        }
+    }
+
     pub fn send(&mut self, local: &str, type_name: &str, data: JsonValue) -> Option<String> {
         let parsed = channel::parse_address(local);
         if !parsed.ok || !self.inbox.contains_key(&parsed.canonical) {
