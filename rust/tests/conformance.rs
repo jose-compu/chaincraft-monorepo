@@ -2257,7 +2257,7 @@ fn browser_preset_vectors() {
     use chaincraft::preset::start_browser;
 
     let doc = load("browser-preset.json");
-    assert_eq!(doc["pow_initial_match"].as_bool(), Some(true));
+    assert!(doc["pow_initial_match"].as_bool().unwrap());
     for item in doc["rejections"].as_array().unwrap() {
         assert!(!item["error"].is_null(), "{}", item["name"]);
     }
@@ -2278,9 +2278,9 @@ fn browser_preset_vectors() {
     let got = serde_json::to_string(&chaincraft::mesh::json_to_serde(&block)).unwrap();
     let expect = doc["poa_block"].to_string();
     assert_eq!(got, expect, "poa_block");
-    assert_eq!(doc["submit_ok"].as_bool().unwrap(), true, "submit_ok");
-    assert_eq!(doc["state_synced"].as_bool(), Some(true));
-    assert_eq!(doc["duplicate_state_unchanged"].as_bool(), Some(true));
+    assert!(doc["submit_ok"].as_bool().unwrap(), "submit_ok");
+    assert!(doc["state_synced"].as_bool().unwrap());
+    assert!(doc["duplicate_state_unchanged"].as_bool().unwrap());
     let pow = start_browser(&as_core_json(&serde_json::json!({
         "protocol": "pow",
         "webrtc": "webrtc:abcd",
