@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Chaincraft 1.19.0 Playground — try @chaincraft/core/browser live with no install">
-  <title>Playground — Chaincraft 1.19.0</title>
-  <link rel="stylesheet" href="styles.css?v=8">
+  <meta name="description" content="Chaincraft 1.20.0 Playground lets you try @chaincraft/core/browser live with no install">
+  <title>Playground | Chaincraft 1.20.0</title>
+  <link rel="stylesheet" href="styles.css?v=9">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
 </head>
 <body>
@@ -19,7 +19,7 @@
       <a href="index.html#hello">Hello</a>
       <a href="playground.html" aria-current="page">Playground</a>
       <a href="index.html#install">Install</a>
-      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.19.0" target="_blank" rel="noopener">v1.19.0</a>
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.0" target="_blank" rel="noopener">v1.20.0</a>
       <a href="https://github.com/jose-compu/chaincraft-monorepo" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
@@ -30,234 +30,396 @@
       <h1>Browser playground</h1>
       <p class="tagline">Open-source framework for peer-to-peer protocols</p>
       <p class="section-lead playground-lead">
-        These panels load <code>@chaincraft/core@1.19.0/browser</code> from a CDN and run entirely in your browser — no install and no server.
+        Loads <code>@chaincraft/core@1.20.0/browser</code> and <code>peerjs</code> from esm.sh.
+        Each demo runs the code on the left and streams console output on the right.
       </p>
     </header>
 
-    <section id="playground-install" class="alt-bg" aria-labelledby="pg-install-heading">
-      <h2 id="pg-install-heading">Install (optional)</h2>
-      <p class="section-lead">The demos below need only this page. To use Chaincraft in your own project:</p>
-      <pre class="code-block"><code class="language-bash">pip install chaincraft==1.19.0
-cargo add chaincraft@1.19.0
-npm install @chaincraft/core@1.19.0</code></pre>
-      <p>Browser entry (no TCP mesh):</p>
-      <pre class="code-block"><code class="language-javascript">import { Envelope, BrowserMesh } from "@chaincraft/core/browser";</code></pre>
-    </section>
-
     <section id="playground-demos" aria-labelledby="pg-demos-heading">
       <h2 id="pg-demos-heading">Live demos</h2>
-      <p class="section-lead">
-        Library loaded from
-        <code>https://esm.sh/@chaincraft/core@1.19.0/browser</code>.
-        Edit inputs and press Run.
-      </p>
 
       <div class="demo-grid">
-        <article class="demo-card" id="demo-canonical">
+        <article class="demo-row" id="demo-canonical" data-run="runCanonical">
           <h3>Canonical JSON and payload digest</h3>
-          <p class="demo-desc">Sort object keys canonically and compute the SHA-256 payload digest used as envelope <code>id</code>.</p>
-          <label class="demo-label" for="canonical-input">JSON object</label>
-          <textarea id="canonical-input" class="demo-input" rows="4" spellcheck="false">{"message":"Hello, Chaincraft!","seq":1}</textarea>
-          <button type="button" class="btn demo-run">Run</button>
-          <pre class="demo-output" aria-live="polite" hidden></pre>
+          <div class="demo-source">
+            <textarea class="demo-input demo-code" rows="6" spellcheck="false">const raw = '{"message":"Hello, Chaincraft!","seq":1}';
+const value = parseJson(raw);
+const canonical = canonicalJson(value);
+const digest = payloadDigest(value);
+log(`canonical:\n${canonical}\n\ndigest:\n${digest}`);</textarea>
+            <button type="button" class="btn demo-run">Run</button>
+          </div>
+          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
         </article>
 
-        <article class="demo-card" id="demo-envelope">
+        <article class="demo-row" id="demo-envelope" data-run="runEnvelope">
           <h3>Envelope builder</h3>
-          <p class="demo-desc">Build a wire envelope with a fixed timestamp and show canonical JSON plus its id.</p>
-          <label class="demo-label" for="envelope-type">type</label>
-          <input id="envelope-type" class="demo-input demo-input-single" type="text" value="app.hello" spellcheck="false">
-          <label class="demo-label" for="envelope-data">data (JSON)</label>
-          <textarea id="envelope-data" class="demo-input" rows="3" spellcheck="false">{"message":"Hello, Chaincraft!"}</textarea>
-          <button type="button" class="btn demo-run">Run</button>
-          <pre class="demo-output" aria-live="polite" hidden></pre>
+          <div class="demo-source">
+            <textarea class="demo-input demo-code" rows="6" spellcheck="false">const env = Envelope.build('app.hello', { message: 'Hello, Chaincraft!' }, { ts: 0 });
+log(`id:\n${env.id}\n\njson:\n${env.toJson()}`);</textarea>
+            <button type="button" class="btn demo-run">Run</button>
+          </div>
+          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
         </article>
 
-        <article class="demo-card" id="demo-address">
+        <article class="demo-row" id="demo-address" data-run="runAddress">
           <h3>Address parser</h3>
-          <p class="demo-desc">Try <code>tcp://</code>, <code>udp://</code>, <code>webrtc:</code>, or <code>reticulum:</code> URIs and see canonical form or rejection.</p>
-          <label class="demo-label" for="address-input">Address</label>
-          <textarea id="address-input" class="demo-input" rows="3" spellcheck="false">tcp://127.0.0.1:9735
-webrtc:alice-peer-01
-reticulum:0123456789abcdef0123456789abcdef</textarea>
-          <button type="button" class="btn demo-run">Run</button>
-          <pre class="demo-output" aria-live="polite" hidden></pre>
+          <div class="demo-source">
+            <textarea class="demo-input demo-code" rows="7" spellcheck="false">for (const addr of ['tcp://127.0.0.1:9735', 'webrtc:alice-peer-01']) {
+  const p = parseAddress(addr);
+  log(p.ok ? `${addr} → ${p.canonical}` : `${addr} → rejected`);
+}</textarea>
+            <button type="button" class="btn demo-run">Run</button>
+          </div>
+          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
         </article>
 
-        <article class="demo-card" id="demo-mesh">
-          <h3>Two-peer browser mesh</h3>
-          <p class="demo-desc">Pair two <code>MemoryLink</code> peers on one <code>BrowserMesh</code>, gossip a message, and show <code>take()</code> with duplicate suppression.</p>
-          <p class="demo-note">Uses in-memory links only (no WebRTC broker).</p>
-          <button type="button" class="btn demo-run">Run mesh demo</button>
-          <pre class="demo-output" aria-live="polite" hidden></pre>
+        <article class="demo-row" id="demo-mesh" data-run="runMesh">
+          <h3>Two-peer browser mesh (in-memory)</h3>
+          <div class="demo-source">
+            <textarea class="demo-input demo-code" rows="12" spellcheck="false">const mesh = new BrowserMesh();
+const alice = 'webrtc:alice-demo';
+const bob = 'webrtc:bob-demo';
+mesh.join(alice);
+mesh.join(bob);
+const linkA = new MemoryLink();
+const linkB = new MemoryLink();
+MemoryLink.pair(linkA, linkB);
+mesh.attach(alice, linkA);
+mesh.attach(bob, linkB);
+const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.19.0', caps: ['digest-sync', 'gossip'] });
+for (const t of mesh.drainLink(bob)) mesh.deliver(alice, t);
+log(`hello id: ${id}\ninbox: ${JSON.stringify(mesh.take(bob))}`);</textarea>
+            <button type="button" class="btn demo-run">Run</button>
+          </div>
+          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
         </article>
 
-        <article class="demo-card" id="demo-object">
+        <article class="demo-row" id="demo-object" data-run="runCounter">
           <h3>Shared object counter</h3>
-          <p class="demo-desc">Apply JSON messages through a small <code>BaseSharedObject</code> subclass that sums <code>delta</code> fields.</p>
-          <label class="demo-label" for="object-messages">Messages (one JSON object per line)</label>
-          <textarea id="object-messages" class="demo-input" rows="4" spellcheck="false">{"delta": 1}
-{"delta": 2}
-{"delta": -1}</textarea>
-          <button type="button" class="btn demo-run">Run</button>
-          <pre class="demo-output" aria-live="polite" hidden></pre>
+          <div class="demo-source">
+            <textarea class="demo-input demo-code" rows="10" spellcheck="false">class Counter extends BaseSharedObject {
+  constructor() { super(); this.total = 0; }
+  receive(m) { if (m?.delta) this.total += m.delta; }
+}
+const c = new Counter();
+for (const m of [{ delta: 1 }, { delta: 2 }, { delta: -1 }]) {
+  c.receive(m);
+  log(`total=${c.total}`);
+}</textarea>
+            <button type="button" class="btn demo-run">Run</button>
+          </div>
+          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
+        </article>
+
+        <article class="demo-row" id="demo-peer-envelope" data-run="runPeerEnvelope">
+          <h3>PeerJS envelope exchange (live)</h3>
+          <div class="demo-source">
+            <p class="demo-note">Uses the default broker. Keep this tab open if you are the host.</p>
+            <textarea class="demo-input demo-code" rows="8" spellcheck="false">await demoPeerEnvelope(log);</textarea>
+            <div class="demo-actions">
+              <button type="button" class="btn demo-run">Run</button>
+              <button type="button" class="btn btn-secondary demo-copy-invite" data-preset="peer">Copy invite link</button>
+              <button type="button" class="btn btn-secondary demo-open-tab" data-preset="peer">Open peer in new tab</button>
+            </div>
+          </div>
+          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
+        </article>
+
+        <article class="demo-row" id="demo-preset" data-run="runPreset">
+          <h3>Browser preset chain (live PeerJS)</h3>
+          <div class="demo-source">
+            <p class="demo-note">Host tab must stay open. Joiners open your invite link on another device or tab.</p>
+            <label class="demo-label" for="preset-select">preset</label>
+            <select id="preset-select" class="demo-input demo-input-single">
+              <option value="pow">pow</option>
+              <option value="transfer-poa">transfer / poa</option>
+              <option value="crdt">crdt</option>
+              <option value="pubsub">pubsub</option>
+            </select>
+            <textarea class="demo-input demo-code" rows="4" spellcheck="false">const presetName = document.getElementById('preset-select').value;
+await demoBrowserPreset(presetName, log);</textarea>
+            <div class="demo-actions">
+              <button type="button" class="btn demo-run">Run preset</button>
+              <button type="button" class="btn btn-secondary demo-copy-invite" data-preset="dynamic">Copy invite link</button>
+              <button type="button" class="btn btn-secondary demo-open-tab" data-preset="dynamic">Open peer in new tab</button>
+            </div>
+          </div>
+          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
         </article>
       </div>
-
-      <p class="note">
-        <strong>Future work:</strong> a live two-tab WebRTC demo using <code>fetchPeerId</code> and PeerJS needs a stable public broker; it is not wired here.
-      </p>
     </section>
   </main>
 
   <footer class="site-footer">
     <img src="chaincraft-logo.png" alt="" width="48" height="48">
-    <p>Chaincraft 1.19.0 — MIT licensed · Open-source framework for peer-to-peer protocols</p>
-    <p>
-      <a href="index.html">Home</a> ·
-      <a href="https://github.com/jose-compu/chaincraft-monorepo">GitHub</a> ·
-      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.19.0">v1.19.0</a>
-    </p>
+    <p>Chaincraft 1.20.0 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
   </footer>
 
   <script type="module">
-    const CC_URL = "https://esm.sh/@chaincraft/core@1.19.0/browser";
-    let cc;
+    const CC_URL = "https://esm.sh/@chaincraft/core@1.20.0/browser";
+    const PEERJS_URL = "https://esm.sh/peerjs@1.5.4";
+    let lib;
 
-    async function loadChaincraft() {
-      if (cc) return cc;
-      cc = await import(CC_URL);
-      return cc;
+    async function loadLib() {
+      if (lib) return lib;
+      const cc = await import(CC_URL);
+      lib = { ...cc, PEERJS_URL };
+      return lib;
     }
 
-    function showOutput(card, text, isError) {
-      const pre = card.querySelector(".demo-output");
-      pre.hidden = false;
-      pre.textContent = text;
-      pre.classList.toggle("demo-output-error", Boolean(isError));
-    }
-
-    function parseJsonInput(text) {
-      const ccMod = cc;
-      return ccMod.parseJson(text.trim());
-    }
-
-    document.querySelector("#demo-canonical .demo-run").addEventListener("click", async () => {
-      const card = document.getElementById("demo-canonical");
-      try {
-        await loadChaincraft();
-        const raw = document.getElementById("canonical-input").value;
-        const value = parseJsonInput(raw);
-        const canonical = cc.canonicalJson(value);
-        const digest = cc.payloadDigest(value);
-        showOutput(card, `canonical:\n${canonical}\n\ndigest (id):\n${digest}`);
-      } catch (e) {
-        showOutput(card, String(e.message || e), true);
+    function params() {
+      const u = new URL(location.href);
+      let peer = u.searchParams.get("peer");
+      let preset = u.searchParams.get("preset");
+      if (u.hash.length > 1) {
+        const h = new URLSearchParams(u.hash.replace(/^#/, ""));
+        peer = peer || h.get("peer");
+        preset = preset || h.get("preset");
       }
-    });
+      return { peer, preset };
+    }
 
-    document.querySelector("#demo-envelope .demo-run").addEventListener("click", async () => {
-      const card = document.getElementById("demo-envelope");
+    function inviteUrl(peerId, preset) {
+      const u = new URL("https://chaincraft.network/playground.html");
+      u.searchParams.set("peer", peerId);
+      if (preset && preset !== "peer") u.searchParams.set("preset", preset);
+      return u.href;
+    }
+
+    async function copyText(text, btn, label) {
+      const okLabel = label || "Copy invite link";
       try {
-        await loadChaincraft();
-        const type = document.getElementById("envelope-type").value.trim();
-        const data = parseJsonInput(document.getElementById("envelope-data").value);
-        const env = cc.Envelope.build(type, data, { ts: 0 });
-        showOutput(card, `id:\n${env.id}\n\njson:\n${env.toJson()}`);
-      } catch (e) {
-        showOutput(card, String(e.message || e), true);
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = okLabel; }, 2000);
+        return;
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        btn.textContent = "Copied (select fallback)";
+        setTimeout(() => { btn.textContent = okLabel; }, 2000);
       }
-    });
+    }
 
-    document.querySelector("#demo-address .demo-run").addEventListener("click", async () => {
-      const card = document.getElementById("demo-address");
-      try {
-        await loadChaincraft();
-        const lines = document.getElementById("address-input").value.split("\n").map((l) => l.trim()).filter(Boolean);
-        const rows = lines.map((addr) => {
-          const p = cc.parseAddress(addr);
-          if (!p.ok) return `${addr}\n  → rejected`;
-          return `${addr}\n  → ok scheme=${p.scheme} canonical=${p.canonical}`;
+    function presetConfig(name) {
+      if (name === "transfer-poa") {
+        return {
+          protocol: "transfer",
+          consensus: "poa",
+          authorities: ["alice"],
+          genesis: { alice: 100 },
+          reward: 0,
+          peers: [],
+        };
+      }
+      if (name === "crdt") return { protocol: "crdt", peers: [] };
+      if (name === "pubsub") return { protocol: "pubsub", peers: [] };
+      return { protocol: "pow", difficulty: 1, peers: [] };
+    }
+
+    function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+    async function demoPeerEnvelope(log) {
+      const { fetchPeerId, peerOptions, Envelope, openPeerSession } = await loadLib();
+      const Peer = (await import(PEERJS_URL)).default;
+      const remote = params().peer;
+      if (remote) {
+        const session = await openPeerSession({ Peer, token: "playground" });
+        const link = session.connect(`webrtc:${remote}`);
+        await wait(2000);
+        const env = Envelope.build("app.hello", { message: "from playground" }, { ts: 0 });
+        link.send(env.toJson());
+        let got = false;
+        const deadline = Date.now() + 4000;
+        while (Date.now() < deadline) {
+          if (link.pending.length) {
+            log(`host replied:\n${link.pending.join("\n")}`);
+            got = true;
+            break;
+          }
+          await wait(200);
+        }
+        if (!got) {
+          log("Could not reach host. The host tab may be closed or unreachable.");
+        } else {
+          log(`dialed ${remote}, sent envelope`);
+        }
+        return;
+      }
+      const id = await fetchPeerId();
+      const peer = new Peer(id, peerOptions());
+      await new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error("peer open timeout")), 30000);
+        peer.on("open", () => {
+          clearTimeout(t);
+          resolve();
         });
-        showOutput(card, rows.join("\n\n"));
-      } catch (e) {
-        showOutput(card, String(e.message || e), true);
-      }
-    });
+      });
+      window.__hostPeerId = id;
+      peer.on("connection", (conn) => {
+        conn.on("data", (data) => {
+          if (typeof data === "string") log(`received envelope:\n${data}`);
+        });
+      });
+      log(`host ready webrtc:${id}\nShare your invite link. Keep this tab open.`);
+    }
 
-    document.querySelector("#demo-mesh .demo-run").addEventListener("click", async () => {
-      const card = document.getElementById("demo-mesh");
+    async function demoBrowserPreset(name, log) {
+      const { startBrowser, fetchPeerId, peerOptions, MemoryLink, openPeerSession } =
+        await loadLib();
+      const cfg = presetConfig(name);
+      const remote = params().peer;
+      const Peer = (await import(PEERJS_URL)).default;
+
+      const memoryLinkFromConn = (conn) => {
+        const link = new MemoryLink((text) => conn.send(text));
+        conn.on("data", (data) => {
+          if (typeof data === "string") link.pending.push(data);
+        });
+        return link;
+      };
+
+      const pumpDeliver = (handle, remoteAddr, pendingQueue, log) => {
+        const tick = () => {
+          while (pendingQueue.length) {
+            handle.deliver(remoteAddr, pendingQueue.shift());
+            log(`state: ${JSON.stringify(handle.state())}`);
+          }
+          requestAnimationFrame(tick);
+        };
+        tick();
+      };
+
+      if (remote) {
+        const session = await openPeerSession({ Peer, token: "playground" });
+        const hostAddr = `webrtc:${remote}`;
+        const handle = startBrowser({ ...cfg, webrtc: session.addr, peers: [hostAddr] });
+        const bl = session.connect(hostAddr);
+        const link = new MemoryLink((text) => bl.send(text));
+        handle.attach(hostAddr, link);
+        pumpDeliver(handle, hostAddr, bl.pending, log);
+        await wait(2500);
+        let touched = bl.pending.length > 0;
+        if (cfg.protocol === "transfer") {
+          handle.produce(1, "alice");
+          await wait(800);
+          touched = true;
+        }
+        if (!touched) {
+          log("Could not reach host. The host tab may be closed or unreachable.");
+          return;
+        }
+        log(JSON.stringify(handle.ready("chaincraft-browser/1.20.0"), null, 2));
+        log(`joined host ${remote}: ${JSON.stringify(handle.state())}`);
+        return;
+      }
+
+      const id = await fetchPeerId();
+      const peer = new Peer(id, peerOptions());
+      await new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error("peer open timeout")), 30000);
+        peer.on("open", () => {
+          clearTimeout(t);
+          resolve();
+        });
+      });
+      const hostAddr = `webrtc:${id}`;
+      const handle = startBrowser({ ...cfg, webrtc: hostAddr, peers: [] });
+      window.__hostPeerId = id;
+      peer.on("connection", (conn) => {
+        conn.on("open", () => {
+          const raddr = `webrtc:${conn.peer}`;
+          handle.joinPeer(raddr);
+          const link = memoryLinkFromConn(conn);
+          handle.attach(raddr, link);
+          pumpDeliver(handle, raddr, link.pending, log);
+          log(`peer joined: ${raddr}`);
+        });
+      });
+      log(JSON.stringify(handle.ready("chaincraft-browser/1.20.0"), null, 2));
+      log(`state: ${JSON.stringify(handle.state())}`);
+      log("Share the invite link and keep this tab open.");
+    }
+
+    async function runInCard(card, fn) {
+      const out = card.querySelector(".demo-output");
+      const lines = [];
+      const log = (x) => { lines.push(String(x)); out.textContent = lines.join("\n"); };
+      out.classList.remove("demo-output-error");
       try {
-        await loadChaincraft();
-        const mesh = new cc.BrowserMesh();
-        const alice = "webrtc:alice-demo";
-        const bob = "webrtc:bob-demo";
-        if (!mesh.join(alice) || !mesh.join(bob)) throw new Error("join failed");
-        const linkAlice = new cc.MemoryLink();
-        const linkBob = new cc.MemoryLink();
-        cc.MemoryLink.pair(linkAlice, linkBob);
-        if (!mesh.attach(alice, linkAlice) || !mesh.attach(bob, linkBob)) throw new Error("attach failed");
-
-        const helloData = { v: 1, impl: "chaincraft-browser/1.19.0", caps: ["digest-sync", "gossip"] };
-        const id1 = mesh.send(alice, "ctl.hello", helloData);
-        if (!id1) throw new Error("send failed");
-
-        for (const text of mesh.drainLink(bob)) {
-          mesh.deliver(alice, text);
-        }
-        const firstTake = mesh.take(bob);
-
-        const dupEnv = cc.Envelope.build("app.hello", { message: "duplicate test" }, { ts: 0 });
-        mesh.deliver(alice, dupEnv.toJson());
-        mesh.deliver(alice, dupEnv.toJson());
-        const relay = mesh.take(bob);
-
-        const lines = [
-          `sent ctl.hello id: ${id1}`,
-          `take(bob) after hello relay: ${JSON.stringify(firstTake)}`,
-          `gossip id (duplicate delivered twice): ${dupEnv.id}`,
-          `take(bob) relay count: ${relay.length} (expected 1)`,
-          `relay: ${JSON.stringify(relay)}`,
-        ];
-        showOutput(card, lines.join("\n"));
+        await loadLib();
+        const scope = {
+          ...lib,
+          log,
+          wait,
+          params,
+          presetConfig,
+          demoPeerEnvelope,
+          demoBrowserPreset,
+          document,
+          PEERJS_URL,
+        };
+        const code = card.querySelector(".demo-code").value;
+        const runner = new Function(...Object.keys(scope), `return (async () => { ${code} })()`);
+        await runner(...Object.values(scope));
       } catch (e) {
-        showOutput(card, String(e.message || e), true);
+        out.classList.add("demo-output-error");
+        log(e?.message || e);
       }
+    }
+
+    document.querySelectorAll(".demo-row .demo-run").forEach((btn) => {
+      btn.addEventListener("click", () => runInCard(btn.closest(".demo-row")));
     });
 
-    document.querySelector("#demo-object .demo-run").addEventListener("click", async () => {
-      const card = document.getElementById("demo-object");
-      try {
-        await loadChaincraft();
-        class Counter extends cc.BaseSharedObject {
-          constructor() {
-            super();
-            this.total = 0;
-          }
-          receive(message) {
-            if (message && typeof message === "object" && !Array.isArray(message)) {
-              const d = message.delta;
-              if (typeof d === "number" && Number.isFinite(d)) this.total += d;
-            }
-          }
+    document.querySelectorAll(".demo-copy-invite").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await loadLib();
+        const preset = btn.dataset.preset === "dynamic"
+          ? document.getElementById("preset-select").value
+          : "peer";
+        let peerId = window.__hostPeerId;
+        if (!peerId) {
+          try { peerId = await lib.fetchPeerId(); } catch { peerId = "HOST_ID"; }
         }
-        const counter = new Counter();
-        const lines = [];
-        const rawLines = document.getElementById("object-messages").value.split("\n").map((l) => l.trim()).filter(Boolean);
-        for (const line of rawLines) {
-          const msg = parseJsonInput(line);
-          if (!counter.isValid(msg)) {
-            lines.push(`rejected: ${line}`);
-            continue;
-          }
-          counter.receive(msg);
-          lines.push(`applied ${line} → total=${counter.total}`);
-        }
-        showOutput(card, lines.join("\n"));
-      } catch (e) {
-        showOutput(card, String(e.message || e), true);
-      }
+        await copyText(inviteUrl(peerId, preset), btn);
+      });
     });
+
+    document.querySelectorAll(".demo-open-tab").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await loadLib();
+        const preset = btn.dataset.preset === "dynamic"
+          ? document.getElementById("preset-select").value
+          : "peer";
+        let peerId = window.__hostPeerId;
+        if (!peerId) peerId = await lib.fetchPeerId();
+        window.open(inviteUrl(peerId, preset), "_blank", "noopener");
+      });
+    });
+
+    const boot = params();
+    if (boot.preset && boot.preset !== "peer") {
+      const sel = document.getElementById("preset-select");
+      if (sel && [...sel.options].some((o) => o.value === boot.preset)) sel.value = boot.preset;
+    }
+    if (boot.peer) {
+      queueMicrotask(() => {
+        if (boot.preset && boot.preset !== "peer") {
+          document.querySelector("#demo-preset .demo-run")?.click();
+        } else {
+          document.querySelector("#demo-peer-envelope .demo-run")?.click();
+        }
+      });
+    }
   </script>
 </body>
 </html>
