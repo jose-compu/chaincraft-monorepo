@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Chaincraft 1.20.0 Playground lets you try @chaincraft/core/browser live with no install">
-  <title>Playground | Chaincraft 1.20.0</title>
+  <meta name="description" content="Chaincraft 1.20.1 Playground lets you try @chaincraft/core/browser live with no install">
+  <title>Playground | Chaincraft 1.20.1</title>
   <link rel="stylesheet" href="styles.css?v=9">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
 </head>
@@ -19,7 +19,7 @@
       <a href="index.html#hello">Hello</a>
       <a href="playground.html" aria-current="page">Playground</a>
       <a href="index.html#install">Install</a>
-      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.0" target="_blank" rel="noopener">v1.20.0</a>
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.1" target="_blank" rel="noopener">v1.20.1</a>
       <a href="https://github.com/jose-compu/chaincraft-monorepo" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
@@ -30,7 +30,7 @@
       <h1>Browser playground</h1>
       <p class="tagline">Open-source framework for peer-to-peer protocols</p>
       <p class="section-lead playground-lead">
-        Loads <code>@chaincraft/core@1.20.0/browser</code> and <code>peerjs</code> from esm.sh.
+        Loads <code>@chaincraft/core@1.20.1/browser</code> and <code>peerjs</code> from esm.sh.
         Each demo runs the code on the left and streams console output on the right.
       </p>
     </header>
@@ -154,11 +154,11 @@ await demoBrowserPreset(presetName, log);</textarea>
 
   <footer class="site-footer">
     <img src="chaincraft-logo.png" alt="" width="48" height="48">
-    <p>Chaincraft 1.20.0 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
+    <p>Chaincraft 1.20.1 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
   </footer>
 
   <script type="module">
-    const CC_URL = "https://esm.sh/@chaincraft/core@1.20.0/browser";
+    const CC_URL = "https://esm.sh/@chaincraft/core@1.20.1/browser";
     const PEERJS_URL = "https://esm.sh/peerjs@1.5.4";
     const CONNECT_TIMEOUT_MS = 20000;
     let lib;
@@ -548,7 +548,7 @@ await demoBrowserPreset(presetName, log);</textarea>
           if (guests.delete(raddr)) log(`peer left: ${raddr}`);
         });
       });
-      log(JSON.stringify(handle.ready("chaincraft-browser/1.20.0"), null, 2));
+      log(JSON.stringify(handle.ready("chaincraft-browser/1.20.1"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
       log(`host ready webrtc:${id}\nShare the invite link and keep this tab open.`);
       setupActions(handle, "host");
