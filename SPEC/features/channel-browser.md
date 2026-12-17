@@ -1,6 +1,6 @@
 # channel.browser
 
-**Release:** 1.20.0
+**Release:** 1.20.1
 
 Browser mesh over a caller-supplied data-channel sink. A page loads
 `@chaincraft/core/browser`, joins `webrtc:` addresses, and exchanges Chaincraft
@@ -61,4 +61,7 @@ address that is not a member returns an empty list.
 
 `conformance/vectors/channel-browser.json` pins join acceptance and
 rejection, a paired-link `ctl.hello` handshake, send before attach, duplicate
-delivery, and refuse oversize or non-envelope text.
+delivery, and refuse oversize or non-envelope text. The hello `impl` field
+stays at `chaincraft-browser/1.19.0` so spec release bumps do not rewrite
+envelope ids in this file; `conformance/generate_vectors.py` uses the same
+constant.
