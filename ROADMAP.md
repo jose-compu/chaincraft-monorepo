@@ -230,6 +230,20 @@ stays the interop default.
 
 ### Next
 
+**1.21.0** (lockstep minor: spec, vectors, and all three implementations)
+
+- **Block rewards for transfer / PoW blockchains.** Coinbase / block reward
+  crediting the miner or producer on valid blocks, across Python, Rust, and
+  TypeScript with parity vectors and spec.
+- **Configurable reward and tokenomics schedules as part of the chosen preset.**
+  `node.preset` and `browser.preset` select from built-in reward and tokenomics
+  schedules (such as fixed block reward, halving schedule, tail emission, linear
+  or geometric decay, and supply cap rules) as preset parameters.
+- **Playground transaction transfer and gossip.** A Transfer button and
+  transaction signing/submission flow in the browser build and Playground so
+  browser peers can submit transfers, gossip transactions over PeerJS, and
+  mine or produce blocks that include those transactions and block rewards.
+
 - [#18](https://github.com/jose-compu/chaincraft-monorepo/issues/18) Ethereum Gasper (Casper FFG + LMD-GHOST)
 
 ### Later 1.x
