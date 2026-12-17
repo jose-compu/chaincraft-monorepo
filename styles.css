@@ -546,11 +546,57 @@ pre.code-block code.hljs {
 }
 
 .demo-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
   max-width: var(--wide);
   margin: 0 auto;
+}
+
+.demo-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  align-items: start;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  padding: 1.25rem 1.35rem;
+  box-shadow: var(--pixel-shadow);
+}
+
+@media (max-width: 768px) {
+  .demo-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.demo-row h3 {
+  grid-column: 1 / -1;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.45rem;
+  color: var(--accent);
+}
+
+.demo-source {
+  min-width: 0;
+}
+
+.demo-console {
+  min-width: 0;
+}
+
+.demo-console .demo-output {
+  min-height: 8rem;
+  max-height: 20rem;
+}
+
+.demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
 }
 
 .demo-card {
