@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Chaincraft 1.20.1 Playground lets you try @chaincraft/core/browser live with no install">
   <title>Playground | Chaincraft 1.20.1</title>
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=12">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
 </head>
 <body>
@@ -31,123 +31,38 @@
       <p class="tagline">Open-source framework for peer-to-peer protocols</p>
       <p class="section-lead playground-lead">
         Loads <code>@chaincraft/core@1.20.1/browser</code> and <code>peerjs</code> from esm.sh.
-        Each demo runs the code on the left and streams console output on the right.
+        Pick an example, edit the code on the left, and read console output on the right.
       </p>
     </header>
 
     <section id="playground-demos" aria-labelledby="pg-demos-heading">
       <h2 id="pg-demos-heading">Live demos</h2>
 
-      <div class="demo-grid">
-        <article class="demo-row" id="demo-canonical" data-run="runCanonical">
-          <h3>Canonical JSON and payload digest</h3>
-          <div class="demo-source">
-            <textarea class="demo-input demo-code" rows="6" spellcheck="false">const raw = '{"message":"Hello, Chaincraft!","seq":1}';
-const value = parseJson(raw);
-const canonical = canonicalJson(value);
-const digest = payloadDigest(value);
-log(`canonical:\n${canonical}\n\ndigest:\n${digest}`);</textarea>
-            <button type="button" class="btn demo-run">Run</button>
+      <div class="playground-shell" id="playground-shell">
+        <div class="playground-toolbar">
+          <label class="demo-label" for="example-select">Example</label>
+          <select id="example-select" class="demo-input demo-input-single" aria-describedby="example-desc"></select>
+          <p id="example-desc" class="demo-desc"></p>
+          <div class="playground-actions">
+            <button type="button" class="btn" id="pg-run">Run</button>
+            <button type="button" class="btn btn-secondary" id="pg-clear">Clear</button>
+            <button type="button" class="btn btn-secondary pg-live-only" id="pg-copy-invite" hidden>Copy invite link</button>
+            <button type="button" class="btn btn-secondary pg-live-only" id="pg-open-tab" hidden>Open peer in new tab</button>
+            <button type="button" class="btn btn-secondary pg-preset-only" id="pg-preset-action" disabled hidden>Submit message</button>
           </div>
-          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
-        </article>
+        </div>
 
-        <article class="demo-row" id="demo-envelope" data-run="runEnvelope">
-          <h3>Envelope builder</h3>
+        <div class="playground-frame demo-row">
           <div class="demo-source">
-            <textarea class="demo-input demo-code" rows="6" spellcheck="false">const env = Envelope.build('app.hello', { message: 'Hello, Chaincraft!' }, { ts: 0 });
-log(`id:\n${env.id}\n\njson:\n${env.toJson()}`);</textarea>
-            <button type="button" class="btn demo-run">Run</button>
-          </div>
-          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
-        </article>
-
-        <article class="demo-row" id="demo-address" data-run="runAddress">
-          <h3>Address parser</h3>
-          <div class="demo-source">
-            <textarea class="demo-input demo-code" rows="7" spellcheck="false">for (const addr of ['tcp://127.0.0.1:9735', 'webrtc:alice-peer-01']) {
-  const p = parseAddress(addr);
-  log(p.ok ? `${addr} → ${p.canonical}` : `${addr} → rejected`);
-}</textarea>
-            <button type="button" class="btn demo-run">Run</button>
-          </div>
-          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
-        </article>
-
-        <article class="demo-row" id="demo-mesh" data-run="runMesh">
-          <h3>Two-peer browser mesh (in-memory)</h3>
-          <div class="demo-source">
-            <textarea class="demo-input demo-code" rows="12" spellcheck="false">const mesh = new BrowserMesh();
-const alice = 'webrtc:alice-demo';
-const bob = 'webrtc:bob-demo';
-mesh.join(alice);
-mesh.join(bob);
-const linkA = new MemoryLink();
-const linkB = new MemoryLink();
-MemoryLink.pair(linkA, linkB);
-mesh.attach(alice, linkA);
-mesh.attach(bob, linkB);
-const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.19.0', caps: ['digest-sync', 'gossip'] });
-for (const t of mesh.drainLink(bob)) mesh.deliver(alice, t);
-log(`hello id: ${id}\ninbox: ${JSON.stringify(mesh.take(bob))}`);</textarea>
-            <button type="button" class="btn demo-run">Run</button>
-          </div>
-          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
-        </article>
-
-        <article class="demo-row" id="demo-object" data-run="runCounter">
-          <h3>Shared object counter</h3>
-          <div class="demo-source">
-            <textarea class="demo-input demo-code" rows="10" spellcheck="false">class Counter extends BaseSharedObject {
-  constructor() { super(); this.total = 0; }
-  receive(m) { if (m?.delta) this.total += m.delta; }
-}
-const c = new Counter();
-for (const m of [{ delta: 1 }, { delta: 2 }, { delta: -1 }]) {
-  c.receive(m);
-  log(`total=${c.total}`);
-}</textarea>
-            <button type="button" class="btn demo-run">Run</button>
-          </div>
-          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
-        </article>
-
-        <article class="demo-row" id="demo-peer-envelope" data-run="runPeerEnvelope">
-          <h3>PeerJS envelope exchange (live)</h3>
-          <div class="demo-source">
-            <p class="demo-note">Uses the default broker. Keep this tab open if you are the host.</p>
-            <textarea class="demo-input demo-code" rows="8" spellcheck="false">await demoPeerEnvelope(log);</textarea>
-            <div class="demo-actions">
-              <button type="button" class="btn demo-run">Run</button>
-              <button type="button" class="btn btn-secondary demo-copy-invite" data-preset="peer">Copy invite link</button>
-              <button type="button" class="btn btn-secondary demo-open-tab" data-preset="peer">Open peer in new tab</button>
+            <div class="code-editor-wrap">
+              <pre class="code-highlight" aria-hidden="true"><code id="code-highlight"></code></pre>
+              <textarea class="demo-code" id="demo-code" spellcheck="false" wrap="off" aria-label="Example code"></textarea>
             </div>
           </div>
-          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
-        </article>
-
-        <article class="demo-row" id="demo-preset" data-run="runPreset">
-          <h3>Browser preset chain (live PeerJS)</h3>
-          <div class="demo-source">
-            <p class="demo-note">Host tab must stay open. Joiners open your invite link on another device or tab.</p>
-            <label class="demo-label" for="preset-select">preset</label>
-            <select id="preset-select" class="demo-input demo-input-single">
-              <option value="pow">pow</option>
-              <option value="transfer-poa">transfer / poa</option>
-              <option value="crdt">crdt</option>
-              <option value="pubsub">pubsub</option>
-            </select>
-            <textarea class="demo-input demo-code" rows="4" spellcheck="false">const presetName = document.getElementById('preset-select').value;
-await demoBrowserPreset(presetName, log);</textarea>
-            <div class="demo-actions">
-              <button type="button" class="btn demo-run">Run preset</button>
-              <button type="button" class="btn btn-secondary demo-copy-invite" data-preset="dynamic">Copy invite link</button>
-              <button type="button" class="btn btn-secondary demo-open-tab" data-preset="dynamic">Open peer in new tab</button>
-              <button type="button" class="btn btn-secondary demo-preset-action" disabled>Produce block</button>
-            </div>
+          <div class="demo-console playground-console">
+            <pre class="demo-output" id="demo-output" aria-live="polite"></pre>
           </div>
-          <div class="demo-console"><pre class="demo-output" aria-live="polite"></pre></div>
-        </article>
+        </div>
       </div>
     </section>
   </main>
@@ -161,7 +76,509 @@ await demoBrowserPreset(presetName, log);</textarea>
     const CC_URL = "https://esm.sh/@chaincraft/core@1.20.1/browser";
     const PEERJS_URL = "https://esm.sh/peerjs@1.5.4";
     const CONNECT_TIMEOUT_MS = 20000;
+    const SESSION_KEY = "playground";
     let lib;
+
+    const LEGACY_PRESET_TO_EXAMPLE = {
+      pow: "live-pow",
+      poa: "live-poa",
+      pos: "live-pos",
+      pbft: "live-pbft",
+      poet: "live-poet",
+      avalanche: "live-avalanche",
+      beacon: "live-beacon",
+      pox: "live-pox",
+      ouroboros: "live-ouroboros",
+      "transfer-poa": "live-transfer-poa",
+      "transfer-pow": "live-transfer-pow",
+      balance: "live-balance",
+      utxo: "live-utxo",
+      crdt: "live-crdt",
+      pubsub: "live-pubsub",
+    };
+
+    const BEACON_PULSES = [
+      JSON.parse('{"consensus":"beacon","height":0,"output":"3accb300379f9878f003b44970f06547837d3b31479eb9f3e668e6a6192aa52c","pk":"02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9","previous":"0000000000000000000000000000000000000000000000000000000000000000","proof":"6435f4c6e9937a6be125861ae81d8da258659ee92e85a8483dda0eb2e304aa116ea2ab2c3b4a024408231aa14e18d97ddb4182a335ee2273e10e4ae065ccd61d"}'),
+      JSON.parse('{"consensus":"beacon","height":1,"output":"c7a65d01e4bc67de0e9b90f36f559da569037a00dfa8a053914aeb3a85005014","pk":"032c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645","previous":"3accb300379f9878f003b44970f06547837d3b31479eb9f3e668e6a6192aa52c","proof":"348b2925573bda3065c39199e97483ccd1675aed827eabed30ee27589a9e93b13c2ea3be935c53e1b03d46a1d76baddd7b0f57c3436ffee07c06832f5af03ee2"}'),
+    ];
+
+    const POET_TICKETS = [
+      { author: "alice", consensus: "poet", payload: "one", proof: "6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a", wait: 2 },
+      { author: "bob", consensus: "poet", payload: "two", proof: "6a0977045afb8f07bb35a868de75122052e6e8cb77e0ca2ea4d7a9d4081a9588", wait: 1 },
+    ];
+
+    const OURO_BLOCKS = [
+      JSON.parse('{"consensus":"ouroboros","leader":"alice","output":"2887def627e432ef70dd01740cb622d4defeec4cba8565bd7fa486e74b4f30e5","parent":"","payload":"one","pk":"02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9","proof":"9a0785017bbe1d24c2b92985abba7ee1c2ac41f36aab918876dcc3a90732c74d5a3001e5b4c0313536cc07714b5bbc72a628a0a6e1118de31e06f3e790996784","slot":1}'),
+      JSON.parse('{"consensus":"ouroboros","leader":"alice","output":"8fc770d30a2ea18ed205174d86fb36c4856b8d2ee3b2f2547684178f1fae7a52","parent":"0451901b26bee78dad916f545b817b176a6633c8f48c99e81be7b42e5f0325ba","payload":"two","pk":"02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9","proof":"6e98757c8d5792e975bd1688592432d649ea8e1d8a82de53750e3fe95856b16d371a753e174fc5d43df71f15309e99e65c21a5356395978388b47bd6564f7cf9","slot":2}'),
+    ];
+
+    const EXAMPLE_GROUPS = [
+      {
+        label: "Offline Protocol Demos",
+        examples: [
+          {
+            id: "canonical-json",
+            title: "Canonical JSON and payload digest",
+            desc: "Parse JSON, emit canonical bytes, and compute the payload digest.",
+            live: false,
+            code: `// Wire-level canonical JSON and SHA-256 payload digest
+const raw = '{"message":"Hello, Chaincraft!","seq":1}';
+const value = parseJson(raw);
+const canonical = canonicalJson(value);
+const digest = payloadDigest(value);
+log(\`canonical:\\n\${canonical}\\n\\ndigest:\\n\${digest}\`);`,
+          },
+          {
+            id: "envelope-builder",
+            title: "Envelope builder",
+            desc: "Build a version-1 envelope with a stable id and signed canonical body.",
+            live: false,
+            code: `const env = Envelope.build('app.hello', { message: 'Hello, Chaincraft!' }, { ts: 0 });
+log(\`id:\\n\${env.id}\\n\\njson:\\n\${env.toJson()}\`);`,
+          },
+          {
+            id: "envelope-verify",
+            title: "Envelope verify, dedup, and routing",
+            desc: "Parse envelopes, reject garbage, deduplicate by id on BrowserMesh, and fan out gossip.",
+            live: false,
+            code: `const mesh = new BrowserMesh();
+const alice = 'webrtc:alice-routing';
+const bob = 'webrtc:bob-routing';
+mesh.join(alice);
+mesh.join(bob);
+const linkA = new MemoryLink();
+const linkB = new MemoryLink();
+MemoryLink.pair(linkA, linkB);
+mesh.attach(alice, linkA);
+mesh.attach(bob, linkB);
+
+const env = Envelope.build('gossip.note', { text: 'verified once' }, { ts: 0 });
+mesh.deliver(alice, env.toJson());
+log('first deliver ok:', mesh.deliver(alice, env.toJson()));
+log('bob inbox (gossip relay):', JSON.stringify(mesh.take(bob)));
+
+const bad = '{not valid envelope json';
+log('reject invalid:', !mesh.deliver(alice, bad));
+
+const ctl = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'playground', caps: ['digest-sync'] });
+for (const frame of mesh.drainLink(bob)) mesh.deliver(alice, frame);
+log('ctl.hello id:', ctl);
+log('bob ctl inbox:', JSON.stringify(mesh.take(bob)));`,
+          },
+          {
+            id: "address-parser",
+            title: "Address parser",
+            desc: "Validate tcp and webrtc URIs; invalid schemes are rejected.",
+            live: false,
+            code: `for (const addr of ['tcp://127.0.0.1:9735', 'webrtc:alice-peer-01', 'ftp://bad']) {
+  const p = parseAddress(addr);
+  log(p.ok ? \`\${addr} -> \${p.canonical}\` : \`\${addr} -> rejected\`);
+}`,
+          },
+          {
+            id: "mesh-two-peer",
+            title: "Two-peer browser mesh (in-memory)",
+            desc: "Pair MemoryLinks and exchange a ctl.hello across BrowserMesh.",
+            live: false,
+            code: `const mesh = new BrowserMesh();
+const alice = 'webrtc:alice-demo';
+const bob = 'webrtc:bob-demo';
+mesh.join(alice);
+mesh.join(bob);
+const linkA = new MemoryLink();
+const linkB = new MemoryLink();
+MemoryLink.pair(linkA, linkB);
+mesh.attach(alice, linkA);
+mesh.attach(bob, linkB);
+const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.20.1', caps: ['digest-sync', 'gossip'] });
+for (const frame of mesh.drainLink(bob)) mesh.deliver(alice, frame);
+log(\`hello id: \${id}\`);
+log(\`bob inbox: \${JSON.stringify(mesh.take(bob))}\`);`,
+          },
+          {
+            id: "mesh-three-gossip",
+            title: "Three-peer gossip fanout",
+            desc: "Hub topology: east sends via hub, west receives relayed gossip items.",
+            live: false,
+            code: `const mesh = new BrowserMesh();
+const hub = 'webrtc:hub';
+const east = 'webrtc:east';
+const west = 'webrtc:west';
+for (const a of [hub, east, west]) mesh.join(a);
+
+const hubEast = new MemoryLink();
+const eastHub = new MemoryLink();
+MemoryLink.pair(hubEast, eastHub);
+mesh.attach(hub, hubEast);
+mesh.attach(east, eastHub);
+
+const hubWest = new MemoryLink();
+const westHub = new MemoryLink();
+MemoryLink.pair(hubWest, westHub);
+mesh.attach(hub, hubWest);
+mesh.attach(west, westHub);
+
+const sent = mesh.send(east, 'gossip.topic', { topic: 'ops', body: 'fanout demo' });
+for (const frame of mesh.drainLink(hub)) mesh.deliver(east, frame);
+log('sent id:', sent);
+log('west inbox:', JSON.stringify(mesh.take(west)));`,
+          },
+          {
+            id: "mesh-partition-heal",
+            title: "Partition and heal",
+            desc: "Messages stall while a link is not drained; after heal, deliver catches up.",
+            live: false,
+            code: `const mesh = new BrowserMesh();
+const a = 'webrtc:node-a';
+const b = 'webrtc:node-b';
+mesh.join(a);
+mesh.join(b);
+const linkA = new MemoryLink();
+const linkB = new MemoryLink();
+MemoryLink.pair(linkA, linkB);
+mesh.attach(a, linkA);
+mesh.attach(b, linkB);
+
+mesh.send(a, 'gossip.repair', { step: 1, note: 'before partition' });
+log('partition: bob inbox before heal:', JSON.stringify(mesh.take(b)));
+
+for (const frame of mesh.drainLink(b)) mesh.deliver(a, frame);
+log('after heal:', JSON.stringify(mesh.take(b)));
+
+mesh.send(a, 'gossip.repair', { step: 2, note: 'after heal' });
+for (const frame of mesh.drainLink(b)) mesh.deliver(a, frame);
+log('caught up:', JSON.stringify(mesh.take(b)));`,
+          },
+          {
+            id: "shared-counter",
+            title: "Shared object counter",
+            desc: "Subclass BaseSharedObject and apply delta messages in order.",
+            live: false,
+            code: `class Counter extends BaseSharedObject {
+  constructor() { super(); this.total = 0; }
+  receive(m) { if (m?.delta) this.total += m.delta; }
+}
+const c = new Counter();
+for (const m of [{ delta: 1 }, { delta: 2 }, { delta: -1 }]) {
+  c.receive(m);
+  log(\`total=\${c.total}\`);
+}`,
+          },
+        ],
+      },
+      {
+        label: "Consensus & State Machines",
+        examples: [
+          {
+            id: "crdt-offline-sync",
+            title: "CRDT KV convergence (in-memory peers)",
+            desc: "Two startBrowser crdt handles wired with MemoryLink; merged state converges.",
+            live: false,
+            code: `const alice = startBrowser({ protocol: 'crdt', webrtc: 'webrtc:alice-crdt', peers: ['webrtc:bob-crdt'] });
+const bob = startBrowser({ protocol: 'crdt', webrtc: 'webrtc:bob-crdt', peers: ['webrtc:alice-crdt'] });
+connectBrowserHandles(alice, 'webrtc:alice-crdt', bob, 'webrtc:bob-crdt');
+
+alice.submit({ app: 'crdt', op: 'set', key: 'name', writer: 'alice', ts: 10, value: 'Chaincraft' });
+bob.submit({ app: 'crdt', op: 'set', key: 'role', writer: 'bob', ts: 11, value: 'P2P' });
+
+log('alice:', JSON.stringify(alice.state()));
+log('bob:', JSON.stringify(bob.state()));`,
+          },
+          {
+            id: "pow-offline-sync",
+            title: "PoW preset sync (in-memory)",
+            desc: "Mine a block on the host handle and deliver it to a linked peer.",
+            live: false,
+            code: `const miner = startBrowser({ protocol: 'pow', difficulty: 1, webrtc: 'webrtc:miner', peers: ['webrtc:viewer'] });
+const viewer = startBrowser({ protocol: 'pow', difficulty: 1, webrtc: 'webrtc:viewer', peers: ['webrtc:miner'] });
+connectBrowserHandles(miner, 'webrtc:miner', viewer, 'webrtc:viewer');
+
+const st = miner.state();
+const height = (st.height || 0) + 1;
+const parent = st.tip || '';
+let block;
+for (let n = 0; n < 5000000; n++) {
+  const digest = payloadDigest({ consensus: 'pow', height, miner: 'miner', nonce: n, parent, payload: 'demo' });
+  if (digest.startsWith('0')) {
+    block = { consensus: 'pow', height, miner: 'miner', nonce: n, parent, payload: 'demo' };
+    break;
+  }
+}
+const ok = block && miner.submit(block);
+log('mined:', ok, block);
+log('viewer:', JSON.stringify(viewer.state()));`,
+          },
+          {
+            id: "transfer-poa-offline",
+            title: "Transfer + PoA blocks (in-memory)",
+            desc: "Produce an authority block and inspect balances on both peers.",
+            live: false,
+            code: `const cfg = presetConfig('transfer-poa');
+const alice = startBrowser({ ...cfg, webrtc: 'webrtc:alice-tx', peers: ['webrtc:bob-tx'] });
+const bob = startBrowser({ ...cfg, webrtc: 'webrtc:bob-tx', peers: ['webrtc:alice-tx'] });
+connectBrowserHandles(alice, 'webrtc:alice-tx', bob, 'webrtc:bob-tx');
+
+const block = alice.produce(Math.floor(Date.now() / 1000), 'alice');
+log('produced:', block !== undefined);
+log('alice state:', JSON.stringify(alice.state()));
+log('bob state:', JSON.stringify(bob.state()));`,
+          },
+          {
+            id: "pbft-offline",
+            title: "PBFT object phase walkthrough",
+            desc: "Submit pre-prepare, prepare, and commit messages; inspect executed log.",
+            live: false,
+            code: `const node = startBrowser({ protocol: 'pbft', replicas: ['r0', 'r1', 'r2', 'r3'], webrtc: 'webrtc:pbft', peers: [] });
+const digest = payloadDigest({ op: 'transfer', amount: 1 });
+const view = 0;
+const sequence = 1;
+const mk = (phase, replica) => ({
+  consensus: 'pbft', phase, view, sequence, digest, replica,
+});
+for (const msg of [mk('pre-prepare', 'r0'), mk('prepare', 'r0'), mk('prepare', 'r1'), mk('prepare', 'r2'), mk('commit', 'r0'), mk('commit', 'r1'), mk('commit', 'r2')]) {
+  const ok = node.submit(msg);
+  log(\`\${msg.phase} \${msg.replica}: \${ok}\`);
+}
+log('state:', JSON.stringify(node.state()));`,
+          },
+          {
+            id: "pos-offline",
+            title: "Proof-of-stake slots",
+            desc: "Submit consecutive PoS blocks with the correct proposer for each slot.",
+            live: false,
+            code: `const node = startBrowser({ protocol: 'pos', webrtc: 'webrtc:pos', peers: [] });
+const tries = (slot, payload) => {
+  for (const proposer of ['alice', 'bob', 'carol']) {
+  if (node.submit({ consensus: 'pos', slot, proposer, payload })) return proposer;
+  }
+  return null;
+};
+log('slot 1:', tries(1, 'genesis follow-up'));
+log('slot 2:', tries(2, 'second block'));
+log('state:', JSON.stringify(node.state()));`,
+          },
+          {
+            id: "poa-offline",
+            title: "Proof-of-authority blocks",
+            desc: "Authority rotation produces height-linked PoA blocks in order.",
+            live: false,
+            code: `const node = startBrowser({ protocol: 'poa', authorities: ['alice', 'bob'], webrtc: 'webrtc:poa', peers: [] });
+const mk = (height, parent, payload) => ({
+  consensus: 'poa', height, parent, payload,
+  proposer: ['alice', 'bob'][(height - 1) % 2],
+});
+let parent = '';
+for (let h = 1; h <= 2; h++) {
+  const msg = mk(h, parent, \`block \${h}\`);
+  log(\`h\${h}:\`, node.submit(msg));
+  parent = node.state().tip;
+}
+log('state:', JSON.stringify(node.state()));`,
+          },
+          {
+            id: "avalanche-offline",
+            title: "Avalanche snowball rounds",
+            desc: "Initialize color preference and run sampled voting rounds.",
+            live: false,
+            code: `const node = startBrowser({ protocol: 'avalanche', webrtc: 'webrtc:ava', peers: [] });
+log('init:', node.submit({ consensus: 'avalanche', op: 'init', color: 'blue' }));
+const round = (votes) => node.submit({ consensus: 'avalanche', op: 'round', votes });
+log('round 1:', round(['blue', 'blue']));
+log('round 2:', round(['blue', 'red']));
+log('state:', JSON.stringify(node.state()));`,
+          },
+          {
+            id: "poet-offline",
+            title: "Proof-of-elapsed-time tickets",
+            desc: "Shortest-wait PoET tickets win (seed poet-round, vector proofs).",
+            live: false,
+            code: `const node = startBrowser({ protocol: 'poet', seed: 'poet-round', webrtc: 'webrtc:poet', peers: [] });
+const tickets = [
+  { author: 'alice', consensus: 'poet', payload: 'one', proof: '6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a', wait: 2 },
+  { author: 'bob', consensus: 'poet', payload: 'two', proof: '6a0977045afb8f07bb35a868de75122052e6e8cb77e0ca2ea4d7a9d4081a9588', wait: 1 },
+];
+for (const t of tickets) log(t.author, node.submit(t));
+log('state:', JSON.stringify(node.state()));`,
+          },
+          {
+            id: "ouroboros-offline",
+            title: "Ouroboros slot leader block",
+            desc: "Submit a conformance-vector Ouroboros block at slot 1.",
+            live: false,
+            code: `const node = startBrowser({ protocol: 'ouroboros', webrtc: 'webrtc:ouro', peers: [] });
+const block = {
+  consensus: 'ouroboros', leader: 'alice', slot: 1, parent: '', payload: 'one',
+  pk: '02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9',
+  output: '2887def627e432ef70dd01740cb622d4defeec4cba8565bd7fa486e74b4f30e5',
+  proof: '9a0785017bbe1d24c2b92985abba7ee1c2ac41f36aab918876dcc3a90732c74d5a3001e5b4c0313536cc07714b5bbc72a628a0a6e1118de31e06f3e790996784',
+};
+log('slot 1:', node.submit(block));
+log('state:', JSON.stringify(node.state()));`,
+          },
+          {
+            id: "balance-offline",
+            title: "Balance ledger transfer",
+            desc: "Account balances with nonce-checked transfers on the balance preset.",
+            live: false,
+            code: `const node = startBrowser({ protocol: 'balance', genesis: { alice: 100, bob: 10 }, webrtc: 'webrtc:bal', peers: [] });
+log('before:', JSON.stringify(node.state().balances));
+log('xfer:', node.submit({ ledger: 'balance', sender: 'alice', recipient: 'bob', amount: 5, fee: 1, nonce: 0 }));
+log('after:', JSON.stringify(node.state()));`,
+          },
+          {
+            id: "utxo-offline",
+            title: "UTXO ledger spend",
+            desc: "Spend genesis UTXOs with fee-balanced outputs on the utxo preset.",
+            live: false,
+            code: `const node = startBrowser({ protocol: 'utxo', genesis: { alice: 50 }, webrtc: 'webrtc:utxo', peers: [] });
+log('start:', JSON.stringify(node.state()));
+log('spend:', node.submit({
+  ledger: 'utxo', fee: 0, inputs: ['genesis:alice'],
+  outputs: [{ owner: 'bob', value: 40 }, { owner: 'alice', value: 10 }],
+}));
+log('state:', JSON.stringify(node.state()));`,
+          },
+        ],
+      },
+      {
+        label: "Live Browser P2P via PeerJS",
+        examples: [
+          {
+            id: "live-peer-envelope",
+            title: "PeerJS envelope exchange (live)",
+            desc: "Host tab keeps listening; guests join via invite link and exchange envelopes.",
+            live: true,
+            code: `// Host: Run and share the invite link. Guest: open the invite URL in another tab.
+await demoPeerEnvelope(log);`,
+          },
+          {
+            id: "live-pow",
+            title: "Live preset: pow",
+            desc: "Browser PoW chain over PeerJS; mine blocks from host or guest.",
+            live: true,
+            preset: "pow",
+            code: `await demoBrowserPreset('pow', log);`,
+          },
+          {
+            id: "live-transfer-poa",
+            title: "Live preset: transfer / poa",
+            desc: "Authority-produced transfer blocks synced across browser peers.",
+            live: true,
+            preset: "transfer-poa",
+            code: `await demoBrowserPreset('transfer-poa', log);`,
+          },
+          {
+            id: "live-crdt",
+            title: "Live preset: crdt",
+            desc: "Replicated CRDT KV over PeerJS with invite-link join.",
+            live: true,
+            preset: "crdt",
+            code: `await demoBrowserPreset('crdt', log);`,
+          },
+          {
+            id: "live-pubsub",
+            title: "Live preset: pubsub",
+            desc: "Pub/sub room across tabs; publish from host or guest.",
+            live: true,
+            preset: "pubsub",
+            code: `await demoBrowserPreset('pubsub', log);`,
+          },
+          {
+            id: "live-poa",
+            title: "Live preset: poa",
+            desc: "Standalone PoA consensus object synced over PeerJS.",
+            live: true,
+            preset: "poa",
+            code: `await demoBrowserPreset('poa', log);`,
+          },
+          {
+            id: "live-pos",
+            title: "Live preset: pos",
+            desc: "Proof-of-stake slot proposals over live browser peers.",
+            live: true,
+            preset: "pos",
+            code: `await demoBrowserPreset('pos', log);`,
+          },
+          {
+            id: "live-pbft",
+            title: "Live preset: pbft",
+            desc: "PBFT phases (pre-prepare, prepare, commit) on a live mesh.",
+            live: true,
+            preset: "pbft",
+            code: `await demoBrowserPreset('pbft', log);`,
+          },
+          {
+            id: "live-poet",
+            title: "Live preset: poet",
+            desc: "PoET tickets with shortest-wait wins, synced across tabs.",
+            live: true,
+            preset: "poet",
+            code: `await demoBrowserPreset('poet', log);`,
+          },
+          {
+            id: "live-avalanche",
+            title: "Live preset: avalanche",
+            desc: "Avalanche sampling rounds finalized over PeerJS.",
+            live: true,
+            preset: "avalanche",
+            code: `await demoBrowserPreset('avalanche', log);`,
+          },
+          {
+            id: "live-beacon",
+            title: "Live preset: beacon",
+            desc: "Chained VRF randomness beacon pulses over live peers.",
+            live: true,
+            preset: "beacon",
+            code: `await demoBrowserPreset('beacon', log);`,
+          },
+          {
+            id: "live-pox",
+            title: "Live preset: pox",
+            desc: "Proof-of-transfer bids and tenure over PeerJS.",
+            live: true,
+            preset: "pox",
+            code: `await demoBrowserPreset('pox', log);`,
+          },
+          {
+            id: "live-ouroboros",
+            title: "Live preset: ouroboros",
+            desc: "Ouroboros slot leader preset synced in the browser.",
+            live: true,
+            preset: "ouroboros",
+            code: `await demoBrowserPreset('ouroboros', log);`,
+          },
+          {
+            id: "live-transfer-pow",
+            title: "Live preset: transfer / pow",
+            desc: "Transfer chain with PoW mining across browser tabs.",
+            live: true,
+            preset: "transfer-pow",
+            code: `await demoBrowserPreset('transfer-pow', log);`,
+          },
+          {
+            id: "live-balance",
+            title: "Live preset: balance",
+            desc: "Balance ledger transfers replicated over PeerJS.",
+            live: true,
+            preset: "balance",
+            code: `await demoBrowserPreset('balance', log);`,
+          },
+          {
+            id: "live-utxo",
+            title: "Live preset: utxo",
+            desc: "UTXO spends synced across live browser peers.",
+            live: true,
+            preset: "utxo",
+            code: `await demoBrowserPreset('utxo', log);`,
+          },
+        ],
+      },
+    ];
+
+  const examplesById = new Map();
+  for (const g of EXAMPLE_GROUPS) {
+    for (const ex of g.examples) examplesById.set(ex.id, ex);
+  }
 
     async function loadLib() {
       if (lib) return lib;
@@ -170,23 +587,40 @@ await demoBrowserPreset(presetName, log);</textarea>
       return lib;
     }
 
-    function params() {
-      const u = new URL(location.href);
-      let peer = u.searchParams.get("peer");
-      let preset = u.searchParams.get("preset");
-      if (u.hash.length > 1) {
-        const h = new URLSearchParams(u.hash.replace(/^#/, ""));
-        peer = peer || h.get("peer");
-        preset = preset || h.get("preset");
-      }
-      return { peer, preset };
+    function hashParams(u) {
+      if (u.hash.length <= 1) return new URLSearchParams();
+      return new URLSearchParams(u.hash.replace(/^#/, ""));
     }
 
-    function inviteUrl(peerId, preset) {
-      const u = new URL("https://chaincraft.network/playground.html");
+    function params() {
+      const u = new URL(location.href);
+      const h = hashParams(u);
+      const peer = u.searchParams.get("peer") || h.get("peer");
+      const preset = u.searchParams.get("preset") || h.get("preset");
+      const example = u.searchParams.get("example") || h.get("example");
+      return { peer, preset, example };
+    }
+
+    function inviteUrl(peerId, exampleId, preset) {
+      const u = new URL(location.origin + location.pathname);
+      u.searchParams.set("example", exampleId);
       u.searchParams.set("peer", peerId);
-      if (preset && preset !== "peer") u.searchParams.set("preset", preset);
+      if (preset) u.searchParams.set("preset", preset);
       return u.href;
+    }
+
+    function resolveBootExample(boot) {
+      if (boot.example && examplesById.has(boot.example)) return boot.example;
+      if (boot.preset && LEGACY_PRESET_TO_EXAMPLE[boot.preset]) {
+        return LEGACY_PRESET_TO_EXAMPLE[boot.preset];
+      }
+      if (boot.peer) return "live-peer-envelope";
+      return "canonical-json";
+    }
+
+    function currentExample() {
+      const id = document.getElementById("example-select").value;
+      return examplesById.get(id);
     }
 
     async function copyText(text, btn, label) {
@@ -212,19 +646,203 @@ await demoBrowserPreset(presetName, log);</textarea>
     }
 
     function presetConfig(name) {
-      if (name === "transfer-poa") {
-        return {
+      const base = { peers: [] };
+      const table = {
+        pow: { protocol: "pow", difficulty: 1 },
+        poa: { protocol: "poa", authorities: ["alice", "bob"] },
+        pos: { protocol: "pos" },
+        pbft: { protocol: "pbft", replicas: ["r0", "r1", "r2", "r3"] },
+        poet: { protocol: "poet", seed: "poet-round" },
+        avalanche: { protocol: "avalanche" },
+        beacon: { protocol: "beacon" },
+        pox: {
+          protocol: "pox",
+          seed: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          cycle_length: 3,
+          stackers: [{ locker: "alice", amount: 100 }],
+        },
+        ouroboros: { protocol: "ouroboros" },
+        crdt: { protocol: "crdt" },
+        pubsub: { protocol: "pubsub" },
+        balance: { protocol: "balance", genesis: { alice: 100, bob: 50 } },
+        utxo: { protocol: "utxo", genesis: { alice: 50 } },
+        "transfer-poa": {
           protocol: "transfer",
           consensus: "poa",
           authorities: ["alice"],
           genesis: { alice: 100 },
           reward: 0,
-          peers: [],
-        };
+        },
+        "transfer-pow": {
+          protocol: "transfer",
+          consensus: "pow",
+          genesis: { alice: 100 },
+          reward: 1,
+        },
+      };
+      const cfg = table[name];
+      if (!cfg) throw new Error(`unknown preset: ${name}`);
+      return { ...base, ...cfg };
+    }
+
+    function runPresetAction(name, handle, who, log, ctx) {
+      const { payloadDigest } = lib;
+      const st = handle.state();
+      let ok = false;
+      if (name === "transfer-poa" || name === "transfer-pow") {
+        const block = handle.produce(Math.floor(Date.now() / 1000), "alice");
+        ok = block !== undefined;
+        if (ok) log(`produced block at height ${block.header?.height ?? "?"}`);
+        return ok;
       }
-      if (name === "crdt") return { protocol: "crdt", peers: [] };
-      if (name === "pubsub") return { protocol: "pubsub", peers: [] };
-      return { protocol: "pow", difficulty: 1, peers: [] };
+      if (name === "pow") {
+        const parent = st.tip || "";
+        const height = (st.height || 0) + 1;
+        const payload = `block by ${who}`;
+        for (let n = 0; n < 5000000; n++) {
+          const digest = payloadDigest({ height, miner: who, nonce: n, parent, payload });
+          if (!digest.startsWith("0")) continue;
+          const block = { consensus: "pow", height, miner: who, nonce: n, parent, payload };
+          ok = handle.submit(block);
+          if (ok) log(`mined block at height ${height}`);
+          return ok;
+        }
+        return false;
+      }
+      if (name === "poa") {
+        const height = (st.height || 0) + 1;
+        const parent = st.tip || "";
+        const proposer = ["alice", "bob"][(height - 1) % 2];
+        ok = handle.submit({ consensus: "poa", height, parent, payload: `block ${height} from ${who}`, proposer });
+        if (ok) log(`produced PoA block ${height} as ${proposer}`);
+        return ok;
+      }
+      if (name === "pos") {
+        const slot = (st.slot || 0) + 1;
+        const payload = `slot ${slot} from ${who}`;
+        for (const proposer of ["alice", "bob", "carol"]) {
+          ok = handle.submit({ consensus: "pos", slot, proposer, payload });
+          if (ok) { log(`proposed slot ${slot} as ${proposer}`); break; }
+        }
+        return ok;
+      }
+      if (name === "pbft") {
+        const digest = ctx.pbftDigest || payloadDigest({ op: "playground", seq: 1 });
+        ctx.pbftDigest = digest;
+        const phases = ctx.pbftQueue || [
+          { phase: "pre-prepare", replica: "r0" },
+          { phase: "prepare", replica: "r0" },
+          { phase: "prepare", replica: "r1" },
+          { phase: "prepare", replica: "r2" },
+          { phase: "commit", replica: "r0" },
+          { phase: "commit", replica: "r1" },
+          { phase: "commit", replica: "r2" },
+        ];
+        ctx.pbftQueue = phases;
+        const step = phases.shift();
+        if (!step) { log("PBFT round complete"); return false; }
+        const view = st.view ?? 0;
+        const sequence = st.sequence ?? 1;
+        ok = handle.submit({
+          consensus: "pbft", phase: step.phase, view, sequence, digest, replica: step.replica,
+        });
+        if (ok) log(`PBFT ${step.phase} from ${step.replica}`);
+        return ok;
+      }
+      if (name === "poet") {
+        const t = POET_TICKETS[ctx.poetIdx % POET_TICKETS.length];
+        ctx.poetIdx += 1;
+        ok = handle.submit({ ...t });
+        if (ok) log(`submitted PoET ticket wait=${t.wait}`);
+        return ok;
+      }
+      if (name === "avalanche") {
+        if (!ctx.avaInit) {
+          ok = handle.submit({ consensus: "avalanche", op: "init", color: "blue" });
+          ctx.avaInit = true;
+          if (ok) log("avalanche init color blue");
+          return ok;
+        }
+        const votes = ctx.avaFlip ? ["blue", "red"] : ["blue", "blue"];
+        ctx.avaFlip = !ctx.avaFlip;
+        ok = handle.submit({ consensus: "avalanche", op: "round", votes });
+        if (ok) log(`avalanche round votes ${votes.join(",")}`);
+        return ok;
+      }
+      if (name === "beacon") {
+        const pulse = BEACON_PULSES[ctx.beaconIdx % BEACON_PULSES.length];
+        ctx.beaconIdx += 1;
+        ok = handle.submit(pulse);
+        if (ok) log(`beacon pulse height ${pulse.height}`);
+        return ok;
+      }
+      if (name === "pox") {
+        ctx.poxHeight = (ctx.poxHeight || 0) + 1;
+        ok = handle.submit({
+          consensus: "pox", kind: "bid", miner: who.replace(/^peer-/, "miner-"), block_height: ctx.poxHeight, btc_out: 7,
+        });
+        if (ok) log(`PoX bid at height ${ctx.poxHeight}`);
+        return ok;
+      }
+      if (name === "ouroboros") {
+        const block = OURO_BLOCKS[ctx.ouroIdx % OURO_BLOCKS.length];
+        ctx.ouroIdx = (ctx.ouroIdx || 0) + 1;
+        ok = handle.submit(block);
+        if (ok) log(`ouroboros slot ${block.slot}`);
+        return ok;
+      }
+      if (name === "crdt") {
+        ctx.crdtN = (ctx.crdtN || 0) + 1;
+        ok = handle.submit({
+          app: "crdt", op: "set", key: "note", writer: who, ts: Date.now(), value: `hello ${ctx.crdtN} from ${who}`,
+        });
+        if (ok) log(`crdt set note by ${who}`);
+        return ok;
+      }
+      if (name === "pubsub") {
+        ctx.pubN = (ctx.pubN || 0) + 1;
+        handle.submit({ app: "pubsub", op: "subscribe", room: "playground", author: who });
+        ok = handle.submit({
+          app: "pubsub", op: "publish", room: "playground", author: who,
+          text: `hello ${ctx.pubN} from ${who}`, seq: ctx.pubN,
+        });
+        if (ok) log(`published to room playground as ${who}`);
+        return ok;
+      }
+      if (name === "balance") {
+        const nonce = st.nonces?.alice ?? 0;
+        ok = handle.submit({
+          ledger: "balance", sender: "alice", recipient: "bob", amount: 3, fee: 1, nonce,
+        });
+        if (ok) log(`balance transfer nonce ${nonce}`);
+        return ok;
+      }
+      if (name === "utxo") {
+        const coin = (st.utxos && st.utxos[0]?.id) || "genesis:alice";
+        ok = handle.submit({
+          ledger: "utxo", fee: 0, inputs: [coin],
+          outputs: [{ owner: "bob", value: 5 }, { owner: "alice", value: 45 }],
+        });
+        if (ok) log(`utxo spend ${coin}`);
+        return ok;
+      }
+      return false;
+    }
+
+    function presetActionLabel(name) {
+      if (name === "transfer-poa" || name === "transfer-pow") return "Produce block";
+      if (name === "pow") return "Mine block";
+      if (name === "pbft") return "Advance PBFT";
+      if (name === "poa") return "Produce block";
+      if (name === "pos") return "Propose block";
+      if (name === "poet") return "Submit ticket";
+      if (name === "avalanche") return "Vote round";
+      if (name === "beacon") return "Emit pulse";
+      if (name === "pox") return "Submit bid";
+      if (name === "ouroboros") return "Submit block";
+      if (name === "balance") return "Transfer";
+      if (name === "utxo") return "Spend UTXO";
+      return "Submit message";
     }
 
     function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -251,8 +869,12 @@ await demoBrowserPreset(presetName, log);</textarea>
       return `${type}${err.message || String(err)}`;
     }
 
-    // One live session per card. Running a card again closes the previous session,
-    // so an old host or guest never keeps listening in the background.
+    function connectBrowserHandles(left, leftAddr, right, rightAddr) {
+      const { MemoryLink } = lib;
+      left.attach(rightAddr, new MemoryLink((text) => right.deliver(leftAddr, text)));
+      right.attach(leftAddr, new MemoryLink((text) => left.deliver(rightAddr, text)));
+    }
+
     const sessions = new Map();
 
     function newSession(cardId) {
@@ -284,8 +906,6 @@ await demoBrowserPreset(presetName, log);</textarea>
       return { peer, id };
     }
 
-    // Dials the host and resolves only when the data connection is really open.
-    // Rejects on peer-unavailable, a connection error, or after about 20 s.
     async function dialHost(session, remoteId) {
       const { peer, id } = await openLocalPeer(session);
       const conn = peer.connect(remoteId, { reliable: true });
@@ -316,7 +936,7 @@ await demoBrowserPreset(presetName, log);</textarea>
 
     async function demoPeerEnvelope(log) {
       const { Envelope } = await loadLib();
-      const session = newSession("peer-envelope");
+      const session = newSession(SESSION_KEY);
       const remote = params().peer;
       if (remote) {
         let dialed;
@@ -386,17 +1006,15 @@ await demoBrowserPreset(presetName, log);</textarea>
     }
 
     async function demoBrowserPreset(name, log) {
-      const { startBrowser, Envelope, payloadDigest, MemoryLink } = await loadLib();
+      const { startBrowser, Envelope, MemoryLink } = await loadLib();
       const cfg = presetConfig(name);
       const protocol = cfg.protocol;
       const appType = `app.${protocol}`;
       const remote = params().peer;
-      const session = newSession("preset");
-      const card = document.getElementById("demo-preset");
-      const actionBtn = card.querySelector(".demo-preset-action");
+      const session = newSession(SESSION_KEY);
+      const actionBtn = document.getElementById("pg-preset-action");
       actionBtn.disabled = true;
 
-      // Applied app messages in apply order, replayed to each peer that joins.
       const history = [];
       const historyIds = new Set();
       const remember = (text) => {
@@ -408,22 +1026,6 @@ await demoBrowserPreset(presetName, log);</textarea>
         } catch {}
       };
 
-      const minePowBlock = (handle, miner) => {
-        const st = handle.state();
-        const parent = st.tip || "";
-        const height = (st.height || 0) + 1;
-        const payload = `block by ${miner}`;
-        for (let n = 0; n < 5000000; n++) {
-          const digest = payloadDigest({ height, miner, nonce: n, parent, payload });
-          if (digest.startsWith("0")) {
-            return { consensus: "pow", height, miner, nonce: n, parent, payload };
-          }
-        }
-        return undefined;
-      };
-
-      // Record locally created messages even when no peer is attached yet,
-      // so a peer that joins later still receives them.
       const trackLocal = (handle) => {
         const origSubmit = handle.submit.bind(handle);
         handle.submit = (message) => {
@@ -441,31 +1043,14 @@ await demoBrowserPreset(presetName, log);</textarea>
         }
       };
 
+      const actionCtx = { poetIdx: 0, beaconIdx: 0, pbftQueue: null, pbftDigest: null };
+
       const setupActions = (handle, who) => {
         trackLocal(handle);
-        const isTransfer = protocol === "transfer";
-        actionBtn.textContent = isTransfer ? "Produce block" : protocol === "pow" ? "Mine block" : "Submit message";
-        let counter = 0;
+        actionBtn.textContent = presetActionLabel(name);
         actionBtn.onclick = () => {
           if (session.closed) return;
-          counter += 1;
-          let ok = false;
-          if (isTransfer) {
-            const block = handle.produce(Math.floor(Date.now() / 1000), "alice");
-            ok = block !== undefined;
-            if (ok) log(`produced block at height ${block.header?.height ?? "?"}`);
-          } else if (protocol === "pow") {
-            const block = minePowBlock(handle, who);
-            ok = block !== undefined && handle.submit(block);
-            if (ok) log(`mined block at height ${block.height}`);
-          } else if (protocol === "crdt") {
-            ok = handle.submit({ app: "crdt", op: "set", key: "note", writer: who, ts: Date.now(), value: `hello ${counter} from ${who}` });
-            if (ok) log(`submitted crdt set note by ${who}`);
-          } else if (protocol === "pubsub") {
-            handle.submit({ app: "pubsub", op: "subscribe", room: "playground", author: who });
-            ok = handle.submit({ app: "pubsub", op: "publish", room: "playground", author: who, text: `hello ${counter} from ${who}`, seq: counter });
-            if (ok) log(`published to room playground as ${who}`);
-          }
+          const ok = runPresetAction(name, handle, who, log, actionCtx);
           if (!ok) { log("action rejected by the preset"); return; }
           log(`state: ${JSON.stringify(handle.state())}`);
         };
@@ -507,7 +1092,7 @@ await demoBrowserPreset(presetName, log);</textarea>
       const hostAddr = `webrtc:${id}`;
       const handle = startBrowser({ ...cfg, webrtc: hostAddr, peers: [] });
       window.__hostPeerId = id;
-      const guests = new Map(); // raddr -> conn
+      const guests = new Map();
 
       const relayFrom = (fromAddr, text, envId) => {
         for (const [raddr, c] of guests) {
@@ -554,18 +1139,131 @@ await demoBrowserPreset(presetName, log);</textarea>
       setupActions(handle, "host");
     }
 
-    // Per-card run guard: a click while a run of the same card is still starting is
-    // ignored, so auto-boot plus a quick click cannot start the same flow twice.
-    const busy = new Set();
+    function escHtml(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
 
-    async function runInCard(card, fn) {
-      const key = card.id;
-      if (busy.has(key)) return;
-      busy.add(key);
-      const out = card.querySelector(".demo-output");
+    const HL_KW = new Set([
+      "await", "async", "break", "case", "catch", "class", "const", "continue", "default", "delete",
+      "else", "export", "extends", "false", "finally", "for", "from", "function", "if", "import",
+      "in", "instanceof", "let", "new", "null", "of", "return", "super", "switch", "this", "throw",
+      "true", "try", "typeof", "undefined", "var", "void", "while", "yield",
+    ]);
+
+    function highlightJavaScript(src) {
+      let html = "";
+      let i = 0;
+      const pushPlain = (text) => { html += escHtml(text); };
+      while (i < src.length) {
+        const ch = src[i];
+        const next = src[i + 1];
+        if (ch === "/" && next === "/") {
+          const start = i;
+          i += 2;
+          while (i < src.length && src[i] !== "\n") i += 1;
+          html += `<span class="hl-comment">${escHtml(src.slice(start, i))}</span>`;
+          continue;
+        }
+        if (ch === "'" || ch === '"' || ch === "`") {
+          const q = ch;
+          const start = i;
+          i += 1;
+          while (i < src.length) {
+            if (src[i] === "\\") { i += 2; continue; }
+            if (src[i] === q) { i += 1; break; }
+            i += 1;
+          }
+          html += `<span class="hl-string">${escHtml(src.slice(start, i))}</span>`;
+          continue;
+        }
+        if (ch >= "0" && ch <= "9") {
+          const start = i;
+          i += 1;
+          while (i < src.length && /[0-9.]/.test(src[i])) i += 1;
+          html += `<span class="hl-number">${escHtml(src.slice(start, i))}</span>`;
+          continue;
+        }
+        if (/[A-Za-z_$]/.test(ch)) {
+          const start = i;
+          i += 1;
+          while (i < src.length && /[A-Za-z0-9_$]/.test(src[i])) i += 1;
+          const word = src.slice(start, i);
+          let cls = "";
+          if (HL_KW.has(word)) cls = "hl-keyword";
+          else if (/^[A-Z]/.test(word)) cls = "hl-builtin";
+          else if (src[i] === "(") cls = "hl-fn";
+          if (cls) html += `<span class="${cls}">${escHtml(word)}</span>`;
+          else pushPlain(word);
+          continue;
+        }
+        pushPlain(ch);
+        i += 1;
+      }
+      return html;
+    }
+
+    const codeTa = document.getElementById("demo-code");
+    const codeHl = document.getElementById("code-highlight");
+    const outEl = document.getElementById("demo-output");
+
+    const codePre = codeHl.parentElement;
+
+    function syncHighlight() {
+      codeHl.innerHTML = highlightJavaScript(codeTa.value) + "\n";
+      syncScroll();
+    }
+
+    function syncScroll() {
+      if (!codePre) return;
+      codePre.scrollTop = codeTa.scrollTop;
+      codePre.scrollLeft = codeTa.scrollLeft;
+    }
+
+    codeTa.addEventListener("input", syncHighlight);
+    codeTa.addEventListener("scroll", syncScroll);
+
+    function updateToolbarForExample(ex) {
+      const live = !!ex.live;
+      document.querySelectorAll(".pg-live-only").forEach((el) => { el.hidden = !live; });
+      const presetBtn = document.getElementById("pg-preset-action");
+      presetBtn.hidden = !(live && ex.preset);
+      presetBtn.disabled = true;
+      document.getElementById("example-desc").textContent = ex.desc;
+    }
+
+    function selectExample(id) {
+      const ex = examplesById.get(id);
+      if (!ex) return;
+      document.getElementById("example-select").value = id;
+      codeTa.value = ex.code;
+      syncHighlight();
+      updateToolbarForExample(ex);
+    }
+
+    function buildExampleSelect() {
+      const sel = document.getElementById("example-select");
+      for (const group of EXAMPLE_GROUPS) {
+        const og = document.createElement("optgroup");
+        og.label = group.label;
+        for (const ex of group.examples) {
+          const opt = document.createElement("option");
+          opt.value = ex.id;
+          opt.textContent = ex.title;
+          og.appendChild(opt);
+        }
+        sel.appendChild(og);
+      }
+      sel.addEventListener("change", () => selectExample(sel.value));
+    }
+
+    let busy = false;
+
+    async function runPlayground() {
+      if (busy) return;
+      busy = true;
       const lines = [];
-      const log = (x) => { lines.push(String(x)); out.textContent = lines.join("\n"); };
-      out.classList.remove("demo-output-error");
+      const log = (x) => { lines.push(String(x)); outEl.textContent = lines.join("\n"); };
+      outEl.classList.remove("demo-output-error");
       try {
         await loadLib();
         const scope = {
@@ -576,65 +1274,55 @@ await demoBrowserPreset(presetName, log);</textarea>
           presetConfig,
           demoPeerEnvelope,
           demoBrowserPreset,
+          connectBrowserHandles,
+          runPresetAction,
           document,
           PEERJS_URL,
         };
-        const code = card.querySelector(".demo-code").value;
+        const code = codeTa.value;
         const runner = new Function(...Object.keys(scope), `return (async () => { ${code} })()`);
         await runner(...Object.values(scope));
       } catch (e) {
-        out.classList.add("demo-output-error");
+        outEl.classList.add("demo-output-error");
         log(e?.message || e);
       } finally {
-        busy.delete(key);
+        busy = false;
       }
     }
 
-    document.querySelectorAll(".demo-row .demo-run").forEach((btn) => {
-      btn.addEventListener("click", () => runInCard(btn.closest(".demo-row")));
+    document.getElementById("pg-run").addEventListener("click", () => runPlayground());
+    document.getElementById("pg-clear").addEventListener("click", () => {
+      outEl.textContent = "";
+      outEl.classList.remove("demo-output-error");
     });
 
-    document.querySelectorAll(".demo-copy-invite").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        await loadLib();
-        const preset = btn.dataset.preset === "dynamic"
-          ? document.getElementById("preset-select").value
-          : "peer";
-        let peerId = window.__hostPeerId;
-        if (!peerId) {
-          try { peerId = await lib.fetchPeerId(); } catch { peerId = "HOST_ID"; }
-        }
-        await copyText(inviteUrl(peerId, preset), btn);
-      });
+    document.getElementById("pg-copy-invite").addEventListener("click", async () => {
+      await loadLib();
+      const ex = currentExample();
+      if (!ex?.live) return;
+      let peerId = window.__hostPeerId;
+      if (!peerId) {
+        try { peerId = await lib.fetchPeerId(); } catch { peerId = "HOST_ID"; }
+      }
+      await copyText(inviteUrl(peerId, ex.id, ex.preset), document.getElementById("pg-copy-invite"));
     });
 
-    document.querySelectorAll(".demo-open-tab").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        await loadLib();
-        const preset = btn.dataset.preset === "dynamic"
-          ? document.getElementById("preset-select").value
-          : "peer";
-        let peerId = window.__hostPeerId;
-        if (!peerId) peerId = await lib.fetchPeerId();
-        window.open(inviteUrl(peerId, preset), "_blank", "noopener");
-      });
+    document.getElementById("pg-open-tab").addEventListener("click", async () => {
+      await loadLib();
+      const ex = currentExample();
+      if (!ex?.live) return;
+      let peerId = window.__hostPeerId;
+      if (!peerId) peerId = await lib.fetchPeerId();
+      window.open(inviteUrl(peerId, ex.id, ex.preset), "_blank", "noopener");
     });
 
-    let booted = false;
+    buildExampleSelect();
     const boot = params();
-    if (boot.preset && boot.preset !== "peer") {
-      const sel = document.getElementById("preset-select");
-      if (sel && [...sel.options].some((o) => o.value === boot.preset)) sel.value = boot.preset;
-    }
-    if (boot.peer && !booted) {
-      booted = true;
-      queueMicrotask(() => {
-        if (boot.preset && boot.preset !== "peer") {
-          document.querySelector("#demo-preset .demo-run")?.click();
-        } else {
-          document.querySelector("#demo-peer-envelope .demo-run")?.click();
-        }
-      });
+    selectExample(resolveBootExample(boot));
+    window.__PG_EXAMPLES = [...examplesById.keys()];
+
+    if (boot.peer) {
+      queueMicrotask(() => document.getElementById("pg-run").click());
     }
   </script>
 </body>
