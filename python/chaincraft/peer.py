@@ -6,6 +6,7 @@ open an ICE data channel.
 
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -20,7 +21,9 @@ __all__ = [
     "fetch_peer_id",
     "is_peer_id",
     "parse_peer_id_body",
+    "parse_signal",
     "peer_options",
+    "peer_socket_url",
 ]
 
 DEFAULT_PEER_ORIGIN = "https://dechess-org-peerjs.vercel.app"
@@ -50,6 +53,33 @@ def peer_options(origin: str = DEFAULT_PEER_ORIGIN) -> Dict[str, Any]:
         "secure": secure,
         "key": PEER_KEY,
     }
+
+
+def peer_socket_url(origin: str, peer_id: str, token: str) -> str:
+    if not token:
+        raise ValueError("token required")
+    if parse_peer_id_body(peer_id) is None:
+        raise ValueError("invalid peer id")
+    opts = peer_options(origin)
+    scheme = "wss" if opts["secure"] else "ws"
+    path = opts["path"] if opts["path"].endswith("/") else opts["path"] + "/"
+    return (
+        f"{scheme}://{opts['host']}:{opts['port']}{path}peerjs"
+        f"?key={opts['key']}&id={peer_id}&token={token}"
+    )
+
+
+def parse_signal(text: str) -> Optional[str]:
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(value, dict):
+        return None
+    signal_type = value.get("type")
+    if isinstance(signal_type, str):
+        return signal_type
+    return None
 
 
 def fetch_peer_id(origin: str = DEFAULT_PEER_ORIGIN, timeout: float = 10.0) -> str:

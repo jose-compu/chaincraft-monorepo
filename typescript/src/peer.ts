@@ -47,6 +47,26 @@ export function peerOptions(origin: string = DEFAULT_PEER_ORIGIN): PeerOptions {
   return { host: parsed.hostname, port, path: '/', secure, key: PEER_KEY };
 }
 
+export function peerSocketUrl(origin: string, id: string, token: string): string {
+  if (token.length === 0) throw new Error('token required');
+  if (parsePeerIdBody(id) === undefined) throw new Error('invalid peer id');
+  const opts = peerOptions(origin);
+  const scheme = opts.secure ? 'wss' : 'ws';
+  const path = opts.path.endsWith('/') ? opts.path : `${opts.path}/`;
+  return `${scheme}://${opts.host}:${opts.port}${path}peerjs?key=${opts.key}&id=${id}&token=${token}`;
+}
+
+export function parseSignal(text: string): string | undefined {
+  try {
+    const value = JSON.parse(text) as unknown;
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const signalType = (value as Record<string, unknown>)['type'];
+    return typeof signalType === 'string' ? signalType : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function fetchPeerId(origin: string = DEFAULT_PEER_ORIGIN): Promise<string> {
   const response = await fetch(`${origin.replace(/\/$/, '')}/peerjs/id`, {
     headers: { Accept: 'text/plain' },

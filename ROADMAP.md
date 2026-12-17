@@ -6,12 +6,12 @@ content-addressed store. Consensus, ledgers, and sync are a feature class in
 the same library, not the default.
 
 Three implementations — Python, Rust, and TypeScript — are held at **100%
-feature parity**. The spec release is **1.19.0** (`SPEC/release.yaml`). The
+feature parity**. The spec release is **1.20.0** (`SPEC/release.yaml`). The
 wire envelope `v` stays **1**. Tagged
-[`v1.19.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.19.0).
-Published: [PyPI `chaincraft` 1.19.0](https://pypi.org/project/chaincraft/1.19.0/),
-[crates.io `chaincraft` 1.19.0](https://crates.io/crates/chaincraft/1.19.0),
-[npm `@chaincraft/core` 1.19.0](https://www.npmjs.com/package/@chaincraft/core/v/1.19.0).
+[`v1.20.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.0).
+Published: [PyPI `chaincraft` 1.20.0](https://pypi.org/project/chaincraft/1.20.0/),
+[crates.io `chaincraft` 1.20.0](https://crates.io/crates/chaincraft/1.20.0),
+[npm `@chaincraft/core` 1.20.0](https://www.npmjs.com/package/@chaincraft/core/v/1.20.0).
 
 Parity is a CI gate, not a promise. This document states the commitment, the
 machinery that enforces it, what has already shipped, and what comes next.
@@ -213,7 +213,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.16.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.16.0) | Meshtastic LoRa channel and envelope fragments (`channel.meshtastic`) | [#61](https://github.com/jose-compu/chaincraft-monorepo/issues/61), [#62](https://github.com/jose-compu/chaincraft-monorepo/issues/62) |
 | [1.17.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.17.0) | Pedagogical Kademlia-style DHT (`protocol.dht`) | [#12](https://github.com/jose-compu/chaincraft-monorepo/issues/12) |
 | [1.18.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.18.0) | Reticulum (RNS) channel adapter (`channel.reticulum`) | [#113](https://github.com/jose-compu/chaincraft-monorepo/issues/113) |
-| [1.19.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.19.0) | Browser data-channel mesh (`channel.browser`) | [#53](https://github.com/jose-compu/chaincraft-monorepo/issues/53) |
+| [1.20.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.0) | Browser data-channel mesh (`channel.browser`) | [#53](https://github.com/jose-compu/chaincraft-monorepo/issues/53) |
 
 Consensus already in the library: PoW, PoS, PBFT, Tendermint, HotStuff, PoA,
 PoET, Avalanche (Slush / Snowflake / Snowball), the VRF beacon, PoX, and
@@ -345,13 +345,13 @@ Full parity implies **lockstep releases**. All three packages and
 `SPEC/release.yaml` carry the same version:
 
 ```
-chaincraft (PyPI)          1.19.0
-chaincraft (crates.io)     1.19.0
-@chaincraft/core (npm)     1.19.0
-SPEC/release.yaml          1.19.0
+chaincraft (PyPI)          1.20.0
+chaincraft (crates.io)     1.20.0
+@chaincraft/core (npm)     1.20.0
+SPEC/release.yaml          1.20.0
 ```
 
-The git tag is `v1.19.0`. A later minor version still ships all three together.
+The git tag is `v1.20.0`. A later minor version still ships all three together.
 A language cannot ship a minor version alone, because a minor version means a
 new feature, and a new feature means all three have it.
 

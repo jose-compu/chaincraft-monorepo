@@ -40,6 +40,35 @@ pub fn parse_peer_id_body(text: &str) -> Option<String> {
     Some(ident.to_owned())
 }
 
+pub fn peer_socket_url(origin: &str, peer_id: &str, token: &str) -> Result<String, Error> {
+    if token.is_empty() {
+        return Err(Error::protocol("token required"));
+    }
+    if parse_peer_id_body(peer_id).is_none() {
+        return Err(Error::protocol("invalid peer id"));
+    }
+    let opts = peer_options(origin)?;
+    let scheme = if opts.secure { "wss" } else { "ws" };
+    let path = if opts.path.ends_with('/') {
+        opts.path.clone()
+    } else {
+        format!("{}/", opts.path)
+    };
+    Ok(format!(
+        "{scheme}://{}:{}{path}peerjs?key={}&id={peer_id}&token={token}",
+        opts.host, opts.port, opts.key
+    ))
+}
+
+pub fn parse_signal(text: &str) -> Option<String> {
+    let value: JsonValue = crate::canonical::parse_json(text).ok()?;
+    let obj = value.as_object()?;
+    match obj.get("type") {
+        Some(JsonValue::String(t)) => Some(t.clone()),
+        _ => None,
+    }
+}
+
 pub fn peer_options(origin: &str) -> Result<PeerOptions, Error> {
     let (secure, rest) = if let Some(rest) = origin.strip_prefix("https://") {
         (true, rest)

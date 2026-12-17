@@ -1,6 +1,6 @@
 # channel.meshtastic
 
-**Release:** 1.19.0
+**Release:** 1.20.0
 
 Meshtastic LoRa channel URI and an in-memory datagram bus. Envelope bytes MAY be
 split into canonical JSON fragments that fit a 237-byte UTF-8 datagram. Adapter

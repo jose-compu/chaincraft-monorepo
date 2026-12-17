@@ -25,7 +25,11 @@ export {
   fetchPeerId,
   isPeerId,
   parsePeerIdBody,
+  parseSignal,
   peerOptions,
+  peerSocketUrl,
   type PeerOptions,
   type RelayItem,
 } from './peer.ts';
+export { BrowserPresetHandle, startBrowser, type BrowserLink } from './browserPreset.ts';
+export { openPeerSession, type OpenPeerSessionOptions, type PeerSession } from './openPeerSession.ts';

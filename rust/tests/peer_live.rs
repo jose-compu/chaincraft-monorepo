@@ -2,6 +2,9 @@
 
 #[test]
 fn live_peerjs_id() {
+    if std::env::var("CHAINCRAFT_PEER_LIVE").as_deref() != Ok("1") {
+        return;
+    }
     let output = std::process::Command::new("curl")
         .args([
             "-fsS",

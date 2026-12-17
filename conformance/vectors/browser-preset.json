@@ -1,0 +1,70 @@
+{
+  "feature": "browser.preset",
+  "spec": "SPEC/features/browser-preset.md",
+  "description": "Browser preset over webrtc links with shared object semantics.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "impl": "chaincraft-browser/1.20.0",
+  "pow_initial_match": true,
+  "poa_block": {
+    "chain": "transfer",
+    "header": {
+      "height": 1,
+      "parent": "",
+      "producer": "alice",
+      "state_root": "def54c3663f65fc2c4f358416985baa156593e694db01e34f9c49cc866cd8faf",
+      "time": 0,
+      "tx_root": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "transactions": [],
+    "proof": {
+      "consensus": "poa",
+      "height": 1,
+      "parent": "",
+      "payload": "3e102405b149f2dba27773b4db81dffe3a04a18d36b7aa8979cdf031463f2dbd",
+      "proposer": "alice"
+    }
+  },
+  "submit_ok": true,
+  "state_synced": true,
+  "duplicate_state_unchanged": true,
+  "rejections": [
+    {
+      "name": "listen",
+      "error": "unknown config key: listen"
+    },
+    {
+      "name": "udp",
+      "error": "unknown config key: udp"
+    },
+    {
+      "name": "tcp_peer",
+      "error": "peers must be webrtc addresses"
+    },
+    {
+      "name": "bad_peer",
+      "error": "peers must be webrtc addresses"
+    },
+    {
+      "name": "unknown",
+      "error": "unknown config key: extra"
+    },
+    {
+      "name": "bad_protocol",
+      "error": "invalid protocol"
+    }
+  ],
+  "socket_url": "wss://dechess-org-peerjs.vercel.app:443/peerjs?key=peerjs&id=abcd&token=tok",
+  "signals": {
+    "OPEN": "OPEN",
+    "ERROR": "ERROR",
+    "brace": null,
+    "empty": null
+  },
+  "ready": {
+    "event": "ready",
+    "webrtc": "webrtc:abcd",
+    "protocol": "pow",
+    "impl": "chaincraft-browser/1.20.0"
+  }
+}

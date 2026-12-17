@@ -1,6 +1,6 @@
 # channel.peer
 
-**Release:** 1.19.0
+**Release:** 1.20.0
 
 PeerJS peer ids, the broker a browser uses to learn an id, and an in-memory
 relay that delivers one envelope to every other joined address.
@@ -38,6 +38,21 @@ the result is always `/`.
 as text, and returns `parse_peer_id_body`. A failed request or a body that
 is not a peer id is an error. The Rust crate exposes `parse_peer_id_body`
 and `peer_options` and does not perform the HTTP GET.
+
+## Signaling URL
+
+`peer_socket_url(origin, id, token)` returns the WebSocket URL the PeerJS
+client uses for signaling: `wss://` or `ws://`, then `host`, `port`, then
+`{path}peerjs?key={key}&id={id}&token={token}` where `path` is always `/`
+from `peer_options`, so the path segment before `peerjs` is a single slash.
+A bad `origin` raises the same error as `peer_options`. An `id` that fails
+the peer-id grammar, or an empty `token`, is an error.
+
+`parse_signal(text)` returns the string `type` when `text` is a JSON object
+with a string field `type`. `OPEN` means the broker accepted the socket.
+Any other type, including `ERROR`, `OFFER`, `ANSWER`, and `CANDIDATE`, is
+returned as that string. Non-JSON input and a missing or non-string `type`
+return nothing.
 
 ## Relay
 
