@@ -79,7 +79,28 @@ impl PresetObject {
                     ("supply".into(), JsonValue::Number(supply)),
                 ])
             }
-            Self::Utxo(_) => JsonValue::Object(BTreeMap::new()),
+            Self::Utxo(o) => {
+                let (burned, supply, entries) = o.state();
+                JsonValue::object([
+                    ("burned".into(), JsonValue::Number(burned)),
+                    ("supply".into(), JsonValue::Number(supply)),
+                    (
+                        "utxos".into(),
+                        JsonValue::Array(
+                            entries
+                                .into_iter()
+                                .map(|(id, owner, value)| {
+                                    JsonValue::object([
+                                        ("id".into(), JsonValue::String(id)),
+                                        ("owner".into(), JsonValue::String(owner)),
+                                        ("value".into(), JsonValue::Number(value)),
+                                    ])
+                                })
+                                .collect(),
+                        ),
+                    ),
+                ])
+            }
             Self::Crdt(o) => o.state_value(),
             Self::PubSub(o) => o.state_value(),
             Self::Pow(o) => {
@@ -306,23 +327,22 @@ impl PresetHandle {
     pub fn submit(&self, message: &JsonValue) -> bool {
         if self.protocol == "transfer" {
             let chain = self.chain.as_ref().expect("transfer");
-            let mut guard = chain.lock().expect("lock");
-            if message
-                .as_object()
-                .map(|o| o.get("chain").and_then(JsonValue::as_str) == Some("transfer"))
-                .unwrap_or(false)
-            {
-                if guard.accept_block(message) {
-                    let _ = Mesh::broadcast(&self.mesh, "app.transfer", message.clone());
-                    return true;
+            let accepted = {
+                let mut guard = chain.lock().expect("lock");
+                if message
+                    .as_object()
+                    .map(|o| o.get("chain").and_then(JsonValue::as_str) == Some("transfer"))
+                    .unwrap_or(false)
+                {
+                    guard.accept_block(message)
+                } else {
+                    guard.submit(message)
                 }
-                return false;
-            }
-            if guard.submit(message) {
+            };
+            if accepted {
                 let _ = Mesh::broadcast(&self.mesh, "app.transfer", message.clone());
-                return true;
             }
-            return false;
+            return accepted;
         }
         let obj = self.object.as_ref().expect("object");
         let accepted = {
@@ -347,9 +367,11 @@ impl PresetHandle {
             .chain
             .as_ref()
             .ok_or_else(|| "not a transfer node".to_string())?;
-        let mut guard = chain.lock().expect("lock");
         let prod = producer.unwrap_or("alice");
-        let block = guard.produce(time, prod)?;
+        let block = {
+            let mut guard = chain.lock().expect("lock");
+            guard.produce(time, prod)?
+        };
         if let Some(ref blk) = block {
             let _ = Mesh::broadcast(&self.mesh, "app.transfer", blk.clone());
         }
