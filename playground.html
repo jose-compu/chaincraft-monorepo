@@ -105,9 +105,51 @@
     const CONNECT_TIMEOUT_MS = 20000;
     const SESSION_KEY = "playground";
 
+    function applyBlocktimeToSelect(ms) {
+      const select = document.getElementById("pg-blocktime-ms");
+      if (!select || !Number.isFinite(ms) || ms <= 0 || !Number.isInteger(ms)) return;
+      const v = String(ms);
+      let found = false;
+      for (const opt of select.options) {
+        if (opt.value === v) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = `${ms}ms`;
+        select.appendChild(opt);
+      }
+      select.value = v;
+    }
+
+    function syncBlocktimeForPreset(presetName) {
+      if (!presetName) return;
+      try {
+        const cfg = presetConfig(presetName);
+        applyBlocktimeToSelect(cfg.block_time_ms ?? 2000);
+      } catch {
+        applyBlocktimeToSelect(2000);
+      }
+    }
+
     function presetBlockTimeMs() {
       const el = document.getElementById("pg-blocktime-ms");
-      return el ? Number(el.value) || 2000 : 2000;
+      if (el && el.value) {
+        const n = Number(el.value);
+        if (Number.isFinite(n) && n > 0) return n;
+      }
+      const ex = currentExample?.();
+      if (ex?.preset) {
+        try {
+          return presetConfig(ex.preset).block_time_ms ?? 2000;
+        } catch {
+          return 2000;
+        }
+      }
+      return 2000;
     }
 
     function wireBlocktimeControls(handle, session) {
@@ -645,20 +687,38 @@ await demoPeerEnvelope(log);`,
       return new URLSearchParams(u.hash.replace(/^#/, ""));
     }
 
-    function params() {
+    function bootParams() {
       const u = new URL(location.href);
       const h = hashParams(u);
       const peer = u.searchParams.get("peer") || h.get("peer");
       const preset = u.searchParams.get("preset") || h.get("preset");
       const example = u.searchParams.get("example") || h.get("example");
+      const btRaw =
+        u.searchParams.get("blocktime")
+        || u.searchParams.get("block_time_ms")
+        || h.get("blocktime")
+        || h.get("block_time_ms");
+      let blocktimeMs = null;
+      if (btRaw != null && btRaw !== "") {
+        const n = Number(btRaw);
+        if (Number.isFinite(n) && Number.isInteger(n) && n > 0) blocktimeMs = n;
+      }
+      return { peer, preset, example, blocktimeMs };
+    }
+
+    function params() {
+      const { peer, preset, example } = bootParams();
       return { peer, preset, example };
     }
 
-    function inviteUrl(peerId, exampleId, preset) {
+    function inviteUrl(peerId, exampleId, preset, blocktimeMs) {
       const u = new URL(location.origin + location.pathname);
       u.searchParams.set("example", exampleId);
       u.searchParams.set("peer", peerId);
       if (preset) u.searchParams.set("preset", preset);
+      if (preset && blocktimeMs != null && blocktimeMs > 0) {
+        u.searchParams.set("blocktime", String(blocktimeMs));
+      }
       return u.href;
     }
 
@@ -685,8 +745,8 @@ await demoPeerEnvelope(log);`,
       }
     }
 
-    function openInviteInNewTab(peerId, exampleId, preset) {
-      const url = inviteUrl(peerId, exampleId, preset);
+    function openInviteInNewTab(peerId, exampleId, preset, blocktimeMs) {
+      const url = inviteUrl(peerId, exampleId, preset, blocktimeMs);
       const a = document.createElement("a");
       a.href = url;
       a.target = "_blank";
@@ -758,36 +818,39 @@ await demoPeerEnvelope(log);`,
     function presetConfig(name) {
       const base = { peers: [] };
       const table = {
-        pow: { protocol: "pow", difficulty: 1 },
-        poa: { protocol: "poa", authorities: ["alice", "bob"] },
-        pos: { protocol: "pos" },
-        pbft: { protocol: "pbft", replicas: ["r0", "r1", "r2", "r3"] },
-        poet: { protocol: "poet", seed: "poet-round" },
-        avalanche: { protocol: "avalanche" },
-        beacon: { protocol: "beacon" },
+        pow: { protocol: "pow", difficulty: 1, block_time_ms: 3000 },
+        poa: { protocol: "poa", authorities: ["alice", "bob"], block_time_ms: 2000 },
+        pos: { protocol: "pos", block_time_ms: 2000 },
+        pbft: { protocol: "pbft", replicas: ["r0", "r1", "r2", "r3"], block_time_ms: 2000 },
+        poet: { protocol: "poet", seed: "poet-round", block_time_ms: 2000 },
+        avalanche: { protocol: "avalanche", block_time_ms: 2000 },
+        beacon: { protocol: "beacon", block_time_ms: 2000 },
         pox: {
           protocol: "pox",
           seed: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
           cycle_length: 3,
           stackers: [{ locker: "alice", amount: 100 }],
+          block_time_ms: 2000,
         },
-        ouroboros: { protocol: "ouroboros" },
-        crdt: { protocol: "crdt" },
-        pubsub: { protocol: "pubsub" },
-        balance: { protocol: "balance", genesis: { alice: 100, bob: 50 } },
-        utxo: { protocol: "utxo", genesis: { alice: 50 } },
+        ouroboros: { protocol: "ouroboros", block_time_ms: 2000 },
+        crdt: { protocol: "crdt", block_time_ms: 2000 },
+        pubsub: { protocol: "pubsub", block_time_ms: 2000 },
+        balance: { protocol: "balance", genesis: { alice: 100, bob: 50 }, block_time_ms: 2000 },
+        utxo: { protocol: "utxo", genesis: { alice: 50 }, block_time_ms: 2000 },
         "transfer-poa": {
           protocol: "transfer",
           consensus: "poa",
           authorities: ["alice"],
           genesis: { alice: 100 },
           reward: 0,
+          block_time_ms: 2000,
         },
         "transfer-pow": {
           protocol: "transfer",
           consensus: "pow",
           genesis: { alice: 100 },
           reward: 1,
+          block_time_ms: 3000,
         },
       };
       const cfg = table[name];
@@ -1356,13 +1419,16 @@ await demoPeerEnvelope(log);`,
       updateInviteButtonState();
     }
 
-    function selectExample(id) {
+    function selectExample(id, options = {}) {
       const ex = examplesById.get(id);
       if (!ex) return;
       document.getElementById("example-select").value = id;
       codeTa.value = ex.code;
       syncHighlight();
       updateToolbarForExample(ex);
+      if (ex.preset && !options.skipBlocktimeSync) {
+        syncBlocktimeForPreset(ex.preset);
+      }
     }
 
     function buildExampleSelect() {
@@ -1396,6 +1462,7 @@ await demoPeerEnvelope(log);`,
           log,
           wait,
           params,
+          bootParams,
           presetConfig,
           presetBlockTimeMs,
           demoPeerEnvelope,
@@ -1430,7 +1497,8 @@ await demoPeerEnvelope(log);`,
       if (!ex?.live) return;
       const peerId = window.__hostPeerId;
       if (!peerId) return;
-      await copyText(inviteUrl(peerId, ex.id, ex.preset), document.getElementById("pg-copy-invite"));
+      const bt = ex.preset ? presetBlockTimeMs() : null;
+      await copyText(inviteUrl(peerId, ex.id, ex.preset, bt), document.getElementById("pg-copy-invite"));
     });
 
     document.getElementById("pg-open-tab").addEventListener("click", () => {
@@ -1438,12 +1506,18 @@ await demoPeerEnvelope(log);`,
       if (!ex?.live) return;
       const peerId = window.__hostPeerId;
       if (!peerId) return;
-      openInviteInNewTab(peerId, ex.id, ex.preset);
+      const bt = ex.preset ? presetBlockTimeMs() : null;
+      openInviteInNewTab(peerId, ex.id, ex.preset, bt);
     });
 
     buildExampleSelect();
-    const boot = params();
-    selectExample(resolveBootExample(boot));
+    const boot = bootParams();
+    if (boot.blocktimeMs != null) {
+      applyBlocktimeToSelect(boot.blocktimeMs);
+    }
+    selectExample(resolveBootExample(boot), {
+      skipBlocktimeSync: boot.blocktimeMs != null,
+    });
     window.__PG_EXAMPLES = [...examplesById.keys()];
 
     if (boot.peer) {
