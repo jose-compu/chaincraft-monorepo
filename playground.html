@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Chaincraft 1.20.1 Playground lets you try @chaincraft/core/browser live with no install">
-  <title>Playground | Chaincraft 1.20.1</title>
+  <meta name="description" content="Chaincraft 1.20.2 Playground lets you try @chaincraft/core/browser live with no install">
+  <title>Playground | Chaincraft 1.20.2</title>
   <link rel="stylesheet" href="styles.css?v=14">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
 </head>
@@ -19,7 +19,7 @@
       <a href="index.html#hello">Hello</a>
       <a href="playground.html" aria-current="page">Playground</a>
       <a href="index.html#install">Install</a>
-      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.1" target="_blank" rel="noopener">v1.20.1</a>
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2" target="_blank" rel="noopener">v1.20.2</a>
       <a href="https://github.com/jose-compu/chaincraft-monorepo" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
@@ -30,7 +30,7 @@
       <h1>Browser playground</h1>
       <p class="tagline">Open-source framework for peer-to-peer protocols</p>
       <p class="section-lead playground-lead">
-        Loads <code>@chaincraft/core@1.20.1/browser</code> and <code>peerjs</code> from esm.sh.
+        Loads <code>@chaincraft/core@1.20.2/browser</code> and <code>peerjs</code> from esm.sh.
         Pick an example, edit the code on the left, and read console output on the right.
       </p>
     </header>
@@ -54,6 +54,16 @@
               <button type="button" class="btn btn-secondary" id="pg-copy-invite" disabled>Copy invite link</button>
               <button type="button" class="btn btn-secondary" id="pg-open-tab" disabled>Open peer in new tab</button>
               <button type="button" class="btn btn-secondary pg-preset-only" id="pg-preset-action" disabled hidden>Submit message</button>
+              <span class="pg-preset-only pg-blocktime-wrap" id="pg-blocktime-wrap" hidden>
+                <label class="demo-label" for="pg-blocktime-ms">Blocktime</label>
+                <select id="pg-blocktime-ms" class="demo-input" aria-label="Block interval">
+                  <option value="1000">1s</option>
+                  <option value="2000" selected>2s</option>
+                  <option value="3000">3s</option>
+                  <option value="5000">5s</option>
+                </select>
+                <button type="button" class="btn btn-secondary" id="pg-blocktime-toggle">Auto</button>
+              </span>
             </div>
           </div>
         </div>
@@ -86,14 +96,35 @@
 
   <footer class="site-footer">
     <img src="chaincraft-logo.png" alt="" width="48" height="48">
-    <p>Chaincraft 1.20.1 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
+    <p>Chaincraft 1.20.2 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
   </footer>
 
   <script type="module">
-    const CC_URL = "https://esm.sh/@chaincraft/core@1.20.1/browser";
+    const CC_URL = "https://esm.sh/@chaincraft/core@1.20.2/browser";
     const PEERJS_URL = "https://esm.sh/peerjs@1.5.4";
     const CONNECT_TIMEOUT_MS = 20000;
     const SESSION_KEY = "playground";
+
+    function presetBlockTimeMs() {
+      const el = document.getElementById("pg-blocktime-ms");
+      return el ? Number(el.value) || 2000 : 2000;
+    }
+
+    function wireBlocktimeControls(handle, session) {
+      session.presetHandle = handle;
+      const toggle = document.getElementById("pg-blocktime-toggle");
+      const select = document.getElementById("pg-blocktime-ms");
+      let autoOn = true;
+      const sync = () => {
+        toggle.textContent = autoOn ? "Auto" : "Paused";
+        if (autoOn) handle.resumeAutoProduce();
+        else handle.pauseAutoProduce();
+      };
+      handle.setBlockTimeMs(presetBlockTimeMs());
+      handle.resumeAutoProduce();
+      toggle.onclick = () => { autoOn = !autoOn; sync(); };
+      select.onchange = () => handle.setBlockTimeMs(presetBlockTimeMs());
+    }
     let lib;
 
     const LEGACY_PRESET_TO_EXAMPLE = {
@@ -207,7 +238,7 @@ const linkB = new MemoryLink();
 MemoryLink.pair(linkA, linkB);
 mesh.attach(alice, linkA);
 mesh.attach(bob, linkB);
-const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.20.1', caps: ['digest-sync', 'gossip'] });
+const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.20.2', caps: ['digest-sync', 'gossip'] });
 for (const frame of mesh.drainLink(bob)) mesh.deliver(alice, frame);
 log(\`hello id: \${id}\`);
 log(\`bob inbox: \${JSON.stringify(mesh.take(bob))}\`);`,
@@ -291,8 +322,9 @@ for (const m of [{ delta: 1 }, { delta: 2 }, { delta: -1 }]) {
             title: "CRDT KV convergence (in-memory peers)",
             desc: "Two startBrowser crdt handles wired with MemoryLink; merged state converges.",
             live: false,
-            code: `const alice = startBrowser({ protocol: 'crdt', webrtc: 'webrtc:alice-crdt', peers: ['webrtc:bob-crdt'] });
-const bob = startBrowser({ protocol: 'crdt', webrtc: 'webrtc:bob-crdt', peers: ['webrtc:alice-crdt'] });
+            code: `const bt = presetBlockTimeMs();
+const alice = startBrowser({ protocol: 'crdt', block_time_ms: bt, webrtc: 'webrtc:alice-crdt', peers: ['webrtc:bob-crdt'] });
+const bob = startBrowser({ protocol: 'crdt', block_time_ms: bt, webrtc: 'webrtc:bob-crdt', peers: ['webrtc:alice-crdt'] });
 connectBrowserHandles(alice, 'webrtc:alice-crdt', bob, 'webrtc:bob-crdt');
 
 alice.submit({ app: 'crdt', op: 'set', key: 'name', writer: 'alice', ts: 10, value: 'Chaincraft' });
@@ -306,8 +338,9 @@ log('bob:', JSON.stringify(bob.state()));`,
             title: "PoW preset sync (in-memory)",
             desc: "Mine a block on the host handle and deliver it to a linked peer.",
             live: false,
-            code: `const miner = startBrowser({ protocol: 'pow', difficulty: 1, webrtc: 'webrtc:miner', peers: ['webrtc:viewer'] });
-const viewer = startBrowser({ protocol: 'pow', difficulty: 1, webrtc: 'webrtc:viewer', peers: ['webrtc:miner'] });
+            code: `const bt = presetBlockTimeMs();
+const miner = startBrowser({ protocol: 'pow', difficulty: 1, block_time_ms: bt, webrtc: 'webrtc:miner', peers: ['webrtc:viewer'] });
+const viewer = startBrowser({ protocol: 'pow', difficulty: 1, block_time_ms: bt, webrtc: 'webrtc:viewer', peers: ['webrtc:miner'] });
 connectBrowserHandles(miner, 'webrtc:miner', viewer, 'webrtc:viewer');
 
 const st = miner.state();
@@ -959,7 +992,10 @@ await demoPeerEnvelope(log);`,
 
     function newSession(cardId) {
       const prev = sessions.get(cardId);
-      if (prev) prev.close();
+      if (prev) {
+        if (prev.presetHandle?.close) prev.presetHandle.close();
+        prev.close();
+      }
       clearHostPeerId();
       const s = {
         closed: false,
@@ -1149,7 +1185,8 @@ await demoPeerEnvelope(log);`,
         const { conn, id } = dialed;
         const hostAddr = `webrtc:${remote}`;
         log(`connected to host ${remote}`);
-        const handle = startBrowser({ ...cfg, webrtc: `webrtc:${id}`, peers: [hostAddr] });
+        const handle = startBrowser({ ...cfg, block_time_ms: presetBlockTimeMs(), webrtc: `webrtc:${id}`, peers: [hostAddr] });
+        wireBlocktimeControls(handle, session);
         handle.attach(hostAddr, new MemoryLink((text) => { remember(text); conn.send(text); }));
         conn.on("data", (data) => {
           const text = asText(data);
@@ -1172,7 +1209,8 @@ await demoPeerEnvelope(log);`,
       const { peer, id } = await openLocalPeer(session);
       setHostPeerId(id);
       const hostAddr = `webrtc:${id}`;
-      const handle = startBrowser({ ...cfg, webrtc: hostAddr, peers: [] });
+      const handle = startBrowser({ ...cfg, block_time_ms: presetBlockTimeMs(), webrtc: hostAddr, peers: [] });
+      wireBlocktimeControls(handle, session);
       const guests = new Map();
 
       const relayFrom = (fromAddr, text, envId) => {
@@ -1214,7 +1252,7 @@ await demoPeerEnvelope(log);`,
           if (guests.delete(raddr)) log(`peer left: ${raddr}`);
         });
       });
-      log(JSON.stringify(handle.ready("chaincraft-browser/1.20.1"), null, 2));
+      log(JSON.stringify(handle.ready("chaincraft-browser/1.20.2"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
       log(`host ready webrtc:${id}\nShare the invite link and keep this tab open.`);
       setupActions(handle, "host");
@@ -1312,6 +1350,8 @@ await demoPeerEnvelope(log);`,
       const presetBtn = document.getElementById("pg-preset-action");
       presetBtn.hidden = !(live && ex.preset);
       presetBtn.disabled = true;
+      const btWrap = document.getElementById("pg-blocktime-wrap");
+      if (btWrap) btWrap.hidden = !(live && ex.preset);
       document.getElementById("example-desc").textContent = ex.desc;
       updateInviteButtonState();
     }
@@ -1357,6 +1397,7 @@ await demoPeerEnvelope(log);`,
           wait,
           params,
           presetConfig,
+          presetBlockTimeMs,
           demoPeerEnvelope,
           demoBrowserPreset,
           connectBrowserHandles,
