@@ -1,6 +1,6 @@
 # node.preset
 
-**Release:** 1.20.1
+**Release:** 1.20.2
 
 One JSON configuration object, with the same keys in all three languages, that
 starts a `chain.transfer` node on a mesh or constructs an existing protocol
@@ -34,6 +34,7 @@ rejected. Invalid config raises `ValueError` / `RangeError` / `Result` error.
 | `listen` | Default `127.0.0.1:0`, passed to mesh start |
 | `peers` | List of addresses for `connect` |
 | `udp` | When true, binds the optional UDP listener on Python, Rust, and TypeScript (Node). Default `false` |
+| `block_time_ms` | Optional positive integer. When set, the preset runs an automatic tick on this interval, submitting the next valid block or protocol message for the chosen `protocol` (and advancing a `transfer` chain via `produce`). Timers stop on `close()`. Pause with `pause_auto_produce` / `pauseAutoProduce`, resume with `resume_auto_produce` / `resumeAutoProduce`, and change the interval with `set_block_time_ms` / `setBlockTimeMs`. |
 
 When `protocol` is `transfer`, `authorities` is allowed only for `consensus`
 `poa` and is required there (non-empty list).

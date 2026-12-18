@@ -12,6 +12,7 @@ import {
   isValidObject,
   type PresetObject,
 } from './presetCore.ts';
+import { attachPresetAutoProducer, type PresetAutoController } from './presetAuto.ts';
 
 export interface BrowserLink {
   send(text: string): void;
@@ -27,15 +28,32 @@ export class BrowserPresetHandle {
   private readonly links = new Map<string, MemoryLink>();
   private readonly applied = new Set<string>();
   private readonly appType: string;
+  private readonly config: Record<string, JsonValue>;
+  private auto: (PresetAutoController & { ctx: import('./presetAuto.ts').PresetAutoContext }) | undefined;
 
-  constructor(webrtcAddr: string, protocol: string, chain: import('./chain.ts').TransferChain | undefined, object: PresetObject | undefined) {
+  constructor(
+    webrtcAddr: string,
+    protocol: string,
+    chain: import('./chain.ts').TransferChain | undefined,
+    object: PresetObject | undefined,
+    config: Record<string, JsonValue>,
+  ) {
     this.webrtcAddr = webrtcAddr;
     this.protocol = protocol;
     this.chain = chain;
     this.object = object;
+    this.config = config;
     this.mesh = new BrowserMesh();
     this.mesh.join(webrtcAddr);
     this.appType = `app.${protocol}`;
+    const actions: import('./presetAuto.ts').PresetAutoActions = {
+      state: () => this.state(),
+      submit: (message) => this.submit(message),
+    };
+    if (this.chain !== undefined) {
+      actions.produce = (time, producer) => this.produce(time, producer);
+    }
+    this.auto = attachPresetAutoProducer(config, actions);
   }
 
   joinPeer(addr: string): boolean {
@@ -150,6 +168,38 @@ export class BrowserPresetHandle {
       impl,
     };
   }
+
+  pauseAutoProduce(): void {
+    this.auto?.pauseAutoProduce();
+  }
+
+  resumeAutoProduce(): void {
+    this.auto?.resumeAutoProduce();
+  }
+
+  isAutoProducePaused(): boolean {
+    return this.auto?.isAutoProducePaused() ?? true;
+  }
+
+  setBlockTimeMs(ms: number): void {
+    if (this.auto === undefined) {
+      const actions: import('./presetAuto.ts').PresetAutoActions = {
+        state: () => this.state(),
+        submit: (message) => this.submit(message),
+      };
+      if (this.chain !== undefined) {
+        actions.produce = (time, producer) => this.produce(time, producer);
+      }
+      this.auto = attachPresetAutoProducer(this.config, actions);
+    }
+    this.auto.setBlockTimeMs(ms);
+  }
+
+  close(): void {
+    this.auto?.stopAutoProduce();
+    this.auto = undefined;
+    this.links.clear();
+  }
 }
 
 function validateWebrtcPeers(peers: JsonValue): void {
@@ -175,7 +225,7 @@ export function startBrowser(config: JsonValue): BrowserPresetHandle {
   if (!local.ok || local.scheme !== 'webrtc') throw new Error('invalid webrtc address');
   validateWebrtcPeers(map['peers'] ?? []);
   const { protocol, chain, object } = buildTarget(map, false);
-  const handle = new BrowserPresetHandle(local.canonical, protocol, chain, object);
+  const handle = new BrowserPresetHandle(local.canonical, protocol, chain, object, map);
   const peers = map['peers'];
   if (Array.isArray(peers)) {
     for (const addr of peers) {

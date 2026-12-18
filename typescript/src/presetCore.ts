@@ -44,7 +44,7 @@ function isWireInt(value: JsonValue | undefined): value is number {
 }
 
 function meshAllowed(protocol: string): Set<string> {
-  const base = new Set(['protocol', 'listen', 'peers', 'udp']);
+  const base = new Set(['protocol', 'listen', 'peers', 'udp', 'block_time_ms']);
   const extra = CONSENSUS_EXTRA[protocol];
   if (extra !== undefined) {
     for (const key of extra) base.add(key);
@@ -53,7 +53,7 @@ function meshAllowed(protocol: string): Set<string> {
 }
 
 function browserAllowed(protocol: string): Set<string> {
-  const base = new Set(['protocol', 'webrtc', 'peers']);
+  const base = new Set(['protocol', 'webrtc', 'peers', 'block_time_ms']);
   const extra = CONSENSUS_EXTRA[protocol];
   if (extra !== undefined) {
     for (const key of extra) base.add(key);
@@ -198,6 +198,12 @@ export function validateConsensusConfig(
   mesh: boolean = true,
 ): void {
   rejectUnknown(config, mesh ? meshAllowed(protocol) : browserAllowed(protocol));
+  if (config['block_time_ms'] !== undefined) {
+    const bt = config['block_time_ms'];
+    if (!isWireInt(bt) || bt < 1) {
+      throw new RangeError('block_time_ms must be a positive integer');
+    }
+  }
   if (protocol === 'pow' && config['difficulty'] !== undefined) {
     const difficulty = config['difficulty'];
     if (!isWireInt(difficulty) || difficulty < 1 || difficulty > 64) {
@@ -271,6 +277,7 @@ export function buildTarget(map: Record<string, JsonValue>, mesh: boolean): Pres
           'listen',
           'peers',
           'udp',
+          'block_time_ms',
         ])
       : new Set([
           'protocol',
@@ -280,6 +287,7 @@ export function buildTarget(map: Record<string, JsonValue>, mesh: boolean): Pres
           'authorities',
           'webrtc',
           'peers',
+          'block_time_ms',
         ]);
     rejectUnknown(map, keys);
     const consensus = map['consensus'];
@@ -303,27 +311,31 @@ export function buildTarget(map: Record<string, JsonValue>, mesh: boolean): Pres
   }
   if (protocol === 'balance') {
     const keys = mesh
-      ? new Set(['protocol', 'genesis', 'listen', 'peers', 'udp'])
-      : new Set(['protocol', 'genesis', 'webrtc', 'peers']);
+      ? new Set(['protocol', 'genesis', 'listen', 'peers', 'udp', 'block_time_ms'])
+      : new Set(['protocol', 'genesis', 'webrtc', 'peers', 'block_time_ms']);
     rejectUnknown(map, keys);
     const genesis = map['genesis'] === undefined ? { ...BALANCE_DEFAULT } : jsonI64Map(map['genesis']);
     return { protocol, chain: undefined, object: new BalanceLedger(genesis) };
   }
   if (protocol === 'utxo') {
     const keys = mesh
-      ? new Set(['protocol', 'genesis', 'listen', 'peers', 'udp'])
-      : new Set(['protocol', 'genesis', 'webrtc', 'peers']);
+      ? new Set(['protocol', 'genesis', 'listen', 'peers', 'udp', 'block_time_ms'])
+      : new Set(['protocol', 'genesis', 'webrtc', 'peers', 'block_time_ms']);
     rejectUnknown(map, keys);
     const genesis = map['genesis'] === undefined ? { ...UTXO_DEFAULT } : jsonI64Map(map['genesis']);
     return { protocol, chain: undefined, object: new UtxoLedger(genesis) };
   }
   if (protocol === 'crdt') {
-    const keys = mesh ? new Set(['protocol', 'listen', 'peers', 'udp']) : new Set(['protocol', 'webrtc', 'peers']);
+    const keys = mesh
+      ? new Set(['protocol', 'listen', 'peers', 'udp', 'block_time_ms'])
+      : new Set(['protocol', 'webrtc', 'peers', 'block_time_ms']);
     rejectUnknown(map, keys);
     return { protocol, chain: undefined, object: new CrdtKv() };
   }
   if (protocol === 'pubsub') {
-    const keys = mesh ? new Set(['protocol', 'listen', 'peers', 'udp']) : new Set(['protocol', 'webrtc', 'peers']);
+    const keys = mesh
+      ? new Set(['protocol', 'listen', 'peers', 'udp', 'block_time_ms'])
+      : new Set(['protocol', 'webrtc', 'peers', 'block_time_ms']);
     rejectUnknown(map, keys);
     return { protocol, chain: undefined, object: new PubSub() };
   }

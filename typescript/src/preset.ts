@@ -3,6 +3,7 @@
 import type { JsonValue } from './canonical.ts';
 import { Mesh, parseListen } from './mesh.ts';
 import { buildTarget, jsonBool, type PresetObject } from './presetCore.ts';
+import { attachPresetAutoProducer, type PresetAutoController } from './presetAuto.ts';
 
 export class PresetHandle {
   readonly listenAddr: string;
@@ -10,11 +11,13 @@ export class PresetHandle {
   private readonly object: PresetObject | undefined;
   readonly protocol: string;
   private readonly mesh: Mesh;
+  private auto: PresetAutoController | undefined;
 
   constructor(
     listenAddr: string,
     protocol: string,
     mesh: Mesh,
+    config: Record<string, JsonValue>,
     chain?: import('./chain.ts').TransferChain,
     object?: PresetObject,
   ) {
@@ -23,6 +26,14 @@ export class PresetHandle {
     this.mesh = mesh;
     this.chain = chain;
     this.object = object;
+    const actions: import('./presetAuto.ts').PresetAutoActions = {
+      state: () => this.state(),
+      submit: (message) => this.submit(message),
+    };
+    if (chain !== undefined) {
+      actions.produce = (time, producer) => this.produce(time, producer);
+    }
+    this.auto = attachPresetAutoProducer(config, actions);
   }
 
   state(): JsonValue {
@@ -75,7 +86,25 @@ export class PresetHandle {
     await this.mesh.connect(addr);
   }
 
+  pauseAutoProduce(): void {
+    this.auto?.pauseAutoProduce();
+  }
+
+  resumeAutoProduce(): void {
+    this.auto?.resumeAutoProduce();
+  }
+
+  isAutoProducePaused(): boolean {
+    return this.auto?.isAutoProducePaused() ?? true;
+  }
+
+  setBlockTimeMs(ms: number): void {
+    this.auto?.setBlockTimeMs(ms);
+  }
+
   close(): void {
+    this.auto?.stopAutoProduce();
+    this.auto = undefined;
     this.mesh.close();
   }
 }
@@ -150,8 +179,8 @@ export async function start(config: JsonValue): Promise<PresetHandle> {
   const { protocol, chain, object } = buildTarget(map, true);
   if (chain !== undefined) {
     const { mesh, listenAddr } = await meshForTransfer(chain, listen, peers, udp);
-    return new PresetHandle(listenAddr, protocol, mesh, chain);
+    return new PresetHandle(listenAddr, protocol, mesh, map, chain);
   }
   const { mesh, listenAddr } = await meshForObject(object!, protocol, listen, peers, udp);
-  return new PresetHandle(listenAddr, protocol, mesh, undefined, object);
+  return new PresetHandle(listenAddr, protocol, mesh, map, undefined, object);
 }

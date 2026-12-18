@@ -1,6 +1,6 @@
 # channel.peer
 
-**Release:** 1.20.1
+**Release:** 1.20.2
 
 PeerJS peer ids, the broker a browser uses to learn an id, and an in-memory
 relay that delivers one envelope to every other joined address.

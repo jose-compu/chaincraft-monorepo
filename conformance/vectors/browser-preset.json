@@ -4,7 +4,7 @@
   "description": "Browser preset over webrtc links with shared object semantics.",
   "generator": "conformance/generate_vectors.py",
   "wire_version": 1,
-  "impl": "chaincraft-browser/1.20.1",
+  "impl": "chaincraft-browser/1.20.2",
   "pow_initial_match": true,
   "poa_block": {
     "chain": "transfer",
@@ -65,6 +65,6 @@
     "event": "ready",
     "webrtc": "webrtc:abcd",
     "protocol": "pow",
-    "impl": "chaincraft-browser/1.20.1"
+    "impl": "chaincraft-browser/1.20.2"
   }
 }

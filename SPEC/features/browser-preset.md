@@ -1,6 +1,6 @@
 # browser.preset
 
-**Release:** 1.20.1
+**Release:** 1.20.2
 
 JSON configuration that constructs the same protocol objects as `node.preset`
 without a TCP mesh. Envelopes move on caller-attached `webrtc:` links. The
@@ -18,12 +18,15 @@ whose scheme is `webrtc`.
 |---|---|
 | `webrtc` | Required. This node's canonical `webrtc:` address (valid peer id). |
 | `peers` | Optional list of other `webrtc:` addresses to join for relay. Default `[]`. |
+| `block_time_ms` | Optional positive integer; same automatic tick behaviour as `node.preset`. |
 | Other keys | Same as `node.preset` for the chosen `protocol`. |
 
 ## Handle
 
 `state()`, `submit(message)`, and `produce(time, producer)` (transfer only)
-match the TCP preset semantics. `submit` applies locally and writes one
+match the TCP preset semantics. With `block_time_ms`, the handle also exposes
+`pauseAutoProduce()`, `resumeAutoProduce()`, `isAutoProducePaused()`,
+`setBlockTimeMs(ms)`, and `close()` (stops timers). `submit` applies locally and writes one
 envelope with `ts` fixed at 0 and type `app.<protocol>` on every attached
 link. Invalid messages return false and write nothing.
 

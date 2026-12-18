@@ -76,16 +76,22 @@ def parse_stackers(value: Any) -> List[Tuple[str, int]]:
 
 
 def mesh_allowed(protocol: str) -> Set[str]:
-    return {"protocol", "listen", "peers", "udp"} | CONSENSUS_EXTRA.get(protocol, set())
+    return {"protocol", "listen", "peers", "udp", "block_time_ms"} | CONSENSUS_EXTRA.get(
+        protocol, set()
+    )
 
 
 def browser_allowed(protocol: str) -> Set[str]:
-    return {"protocol", "webrtc", "peers"} | CONSENSUS_EXTRA.get(protocol, set())
+    return {"protocol", "webrtc", "peers", "block_time_ms"} | CONSENSUS_EXTRA.get(protocol, set())
 
 
 def validate_consensus_config(protocol: str, config: Mapping[str, Any], *, mesh: bool) -> None:
     allowed = mesh_allowed(protocol) if mesh else browser_allowed(protocol)
     reject_unknown(config, allowed)
+    if "block_time_ms" in config:
+        bt = config["block_time_ms"]
+        if not is_wire_int(bt) or bt < 1:
+            raise ValueError("block_time_ms must be a positive integer")
     if protocol == "pow" and "difficulty" in config:
         difficulty = config["difficulty"]
         if not is_wire_int(difficulty) or not (1 <= difficulty <= 64):
@@ -200,6 +206,7 @@ def build_target(config: Mapping[str, Any], *, mesh: bool) -> Tuple[str, Optiona
                 "listen",
                 "peers",
                 "udp",
+                "block_time_ms",
             }
             if mesh
             else {
@@ -210,6 +217,7 @@ def build_target(config: Mapping[str, Any], *, mesh: bool) -> Tuple[str, Optiona
                 "authorities",
                 "webrtc",
                 "peers",
+                "block_time_ms",
             }
         )
         reject_unknown(config, transfer_keys)
@@ -231,35 +239,35 @@ def build_target(config: Mapping[str, Any], *, mesh: bool) -> Tuple[str, Optiona
         return protocol, chain, None
     if protocol == "balance":
         keys = (
-            {"protocol", "genesis", "listen", "peers", "udp"}
+            {"protocol", "genesis", "listen", "peers", "udp", "block_time_ms"}
             if mesh
-            else {"protocol", "genesis", "webrtc", "peers"}
+            else {"protocol", "genesis", "webrtc", "peers", "block_time_ms"}
         )
         reject_unknown(config, keys)
         genesis = config.get("genesis", {"alice": 100})
         return protocol, None, BalanceLedger(genesis)
     if protocol == "utxo":
         keys = (
-            {"protocol", "genesis", "listen", "peers", "udp"}
+            {"protocol", "genesis", "listen", "peers", "udp", "block_time_ms"}
             if mesh
-            else {"protocol", "genesis", "webrtc", "peers"}
+            else {"protocol", "genesis", "webrtc", "peers", "block_time_ms"}
         )
         reject_unknown(config, keys)
         genesis = config.get("genesis", {"alice": 100})
         return protocol, None, UtxoLedger(genesis)
     if protocol == "crdt":
         keys = (
-            {"protocol", "listen", "peers", "udp"}
+            {"protocol", "listen", "peers", "udp", "block_time_ms"}
             if mesh
-            else {"protocol", "webrtc", "peers"}
+            else {"protocol", "webrtc", "peers", "block_time_ms"}
         )
         reject_unknown(config, keys)
         return protocol, None, CrdtKv()
     if protocol == "pubsub":
         keys = (
-            {"protocol", "listen", "peers", "udp"}
+            {"protocol", "listen", "peers", "udp", "block_time_ms"}
             if mesh
-            else {"protocol", "webrtc", "peers"}
+            else {"protocol", "webrtc", "peers", "block_time_ms"}
         )
         reject_unknown(config, keys)
         return protocol, None, PubSub()
