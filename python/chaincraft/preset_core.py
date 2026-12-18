@@ -26,6 +26,39 @@ CONSENSUS = frozenset(
 )
 PROTOCOLS = {"transfer", "balance", "utxo", "crdt", "pubsub"} | CONSENSUS
 
+BLOCKTIME_POW_MS = 3000
+BLOCKTIME_DEFAULT_MS = 2000
+
+TRANSFER_CONSENSUS = frozenset(
+    {
+        "pow",
+        "poa",
+        "pos",
+        "pbft",
+        "poet",
+        "avalanche",
+        "beacon",
+        "pox",
+        "ouroboros",
+        "tendermint",
+        "hotstuff",
+    }
+)
+
+
+def default_block_time_ms(protocol: str, consensus: Optional[str] = None) -> int:
+    """Recommended automatic block interval for a preset protocol (does not start timers)."""
+    if protocol == "transfer":
+        if consensus is None:
+            raise ValueError("consensus required for transfer")
+        if consensus not in TRANSFER_CONSENSUS:
+            raise ValueError("invalid consensus")
+        return BLOCKTIME_POW_MS if consensus == "pow" else BLOCKTIME_DEFAULT_MS
+    if protocol not in PROTOCOLS:
+        raise ValueError("invalid protocol")
+    return BLOCKTIME_POW_MS if protocol == "pow" else BLOCKTIME_DEFAULT_MS
+
+
 CONSENSUS_EXTRA: Dict[str, Set[str]] = {
     "pow": {"difficulty"},
     "poa": {"authorities"},

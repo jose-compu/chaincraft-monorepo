@@ -126,6 +126,9 @@ function isWireInt(value: JsonValue | undefined): value is number {
 export function parseBlockTimeMs(config: Record<string, JsonValue>): number | undefined {
   const raw = config['block_time_ms'];
   if (raw === undefined) return undefined;
+  if (typeof raw === 'number' && !Number.isFinite(raw)) {
+    throw new RangeError('block_time_ms must be a positive integer');
+  }
   if (!isWireInt(raw) || raw < 1) {
     throw new RangeError('block_time_ms must be a positive integer');
   }
@@ -346,6 +349,7 @@ export function advancePresetAuto(
 export type BrowserAutoTimer = ReturnType<typeof setInterval>;
 
 export interface PresetAutoController {
+  blockTimeMs(): number | undefined;
   pauseAutoProduce(): void;
   resumeAutoProduce(): void;
   isAutoProducePaused(): boolean;
@@ -398,11 +402,14 @@ export function attachPresetAutoProducer(
       return paused;
     },
     setBlockTimeMs(ms: number): void {
-      if (!Number.isSafeInteger(ms) || ms < 1) {
+      if (!Number.isFinite(ms) || !Number.isSafeInteger(ms) || ms < 1) {
         throw new RangeError('block_time_ms must be a positive integer');
       }
       blockTimeMs = ms;
       schedule();
+    },
+    blockTimeMs(): number | undefined {
+      return blockTimeMs;
     },
     stopAutoProduce(): void {
       if (timer !== undefined) clearInterval(timer);

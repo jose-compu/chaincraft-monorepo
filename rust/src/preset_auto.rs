@@ -488,6 +488,10 @@ impl PresetAutoProducer {
         Ok(())
     }
 
+    pub fn block_time_ms(&self) -> Option<i64> {
+        *self.block_time_ms.lock().expect("lock")
+    }
+
     pub fn stop_auto_produce(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(h) = self.handle.take() {

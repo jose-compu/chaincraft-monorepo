@@ -159,6 +159,7 @@ def start_browser(config: Dict[str, Any]) -> Dict[str, Any]:
     out["resume_auto_produce"] = auto.resume_auto_produce
     out["is_auto_produce_paused"] = auto.is_auto_produce_paused
     out["set_block_time_ms"] = auto.set_block_time_ms
+    out["block_time_ms"] = auto.block_time_ms
 
     def close() -> None:
         auto.stop_auto_produce()

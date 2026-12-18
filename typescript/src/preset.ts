@@ -102,6 +102,10 @@ export class PresetHandle {
     this.auto?.setBlockTimeMs(ms);
   }
 
+  blockTimeMs(): number | undefined {
+    return this.auto?.blockTimeMs();
+  }
+
   close(): void {
     this.auto?.stopAutoProduce();
     this.auto = undefined;

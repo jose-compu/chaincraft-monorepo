@@ -369,6 +369,9 @@ class PresetAutoProducer:
         self._block_time_ms = ms
         self._start_thread()
 
+    def block_time_ms(self) -> Optional[int]:
+        return self._block_time_ms
+
     def stop_auto_produce(self) -> None:
         self._stop.set()
         if self._thread is not None:
