@@ -18,15 +18,16 @@ whose scheme is `webrtc`.
 |---|---|
 | `webrtc` | Required. This node's canonical `webrtc:` address (valid peer id). |
 | `peers` | Optional list of other `webrtc:` addresses to join for relay. Default `[]`. |
-| `block_time_ms` | Optional positive integer; same automatic tick behaviour as `node.preset`. |
+| `block_time_ms` | Optional positive integer (finite); same automatic tick behaviour as `node.preset`. When omitted, no automatic timer runs. |
 | Other keys | Same as `node.preset` for the chosen `protocol`. |
 
 ## Handle
 
 `state()`, `submit(message)`, and `produce(time, producer)` (transfer only)
-match the TCP preset semantics. With `block_time_ms`, the handle also exposes
+match the TCP preset semantics. `defaultBlockTimeMs(protocol, consensus?)` matches
+`node.preset` (see that document for the default table). With `block_time_ms`, the handle also exposes
 `pauseAutoProduce()`, `resumeAutoProduce()`, `isAutoProducePaused()`,
-`setBlockTimeMs(ms)`, and `close()` (stops timers). `submit` applies locally and writes one
+`blockTimeMs()`, `setBlockTimeMs(ms)`, and `close()` (stops timers). `submit` applies locally and writes one
 envelope with `ts` fixed at 0 and type `app.<protocol>` on every attached
 link. Invalid messages return false and write nothing.
 

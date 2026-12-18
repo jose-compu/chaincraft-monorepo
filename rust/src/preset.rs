@@ -40,6 +40,48 @@ const CONSENSUS: &[&str] = &[
     "ouroboros",
 ];
 
+pub const BLOCKTIME_POW_MS: i64 = 3000;
+pub const BLOCKTIME_DEFAULT_MS: i64 = 2000;
+
+const TRANSFER_CONSENSUS: &[&str] = &[
+    "pow",
+    "poa",
+    "pos",
+    "pbft",
+    "poet",
+    "avalanche",
+    "beacon",
+    "pox",
+    "ouroboros",
+    "tendermint",
+    "hotstuff",
+];
+
+/// Recommended automatic block interval for a preset protocol (does not start timers).
+pub fn default_block_time_ms(protocol: &str, consensus: Option<&str>) -> Result<i64, String> {
+    if protocol == "transfer" {
+        let c = consensus.ok_or_else(|| "consensus required for transfer".to_string())?;
+        if !TRANSFER_CONSENSUS.contains(&c) {
+            return Err("invalid consensus".into());
+        }
+        return Ok(if c == "pow" {
+            BLOCKTIME_POW_MS
+        } else {
+            BLOCKTIME_DEFAULT_MS
+        });
+    }
+    let known =
+        CONSENSUS.contains(&protocol) || matches!(protocol, "balance" | "utxo" | "crdt" | "pubsub");
+    if !known {
+        return Err("invalid protocol".into());
+    }
+    Ok(if protocol == "pow" {
+        BLOCKTIME_POW_MS
+    } else {
+        BLOCKTIME_DEFAULT_MS
+    })
+}
+
 enum PresetObject {
     Balance(BalanceLedger),
     Utxo(UtxoLedger),
@@ -413,6 +455,14 @@ impl PresetHandle {
             Some(auto) => auto.set_block_time_ms(ms),
             None => Err("block_time_ms is not configured".into()),
         }
+    }
+
+    pub fn block_time_ms(&self) -> Option<i64> {
+        self.auto_producer
+            .lock()
+            .expect("lock")
+            .as_ref()
+            .and_then(PresetAutoProducer::block_time_ms)
     }
 
     pub fn close(&self) {

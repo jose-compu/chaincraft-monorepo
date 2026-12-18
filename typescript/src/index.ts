@@ -166,6 +166,11 @@ export {
 } from './chainDriver.ts';
 export { PresetHandle, start as presetStart } from './preset.ts';
 export {
+  BLOCKTIME_DEFAULT_MS,
+  BLOCKTIME_POW_MS,
+  defaultBlockTimeMs,
+} from './presetCore.ts';
+export {
   advancePresetAuto,
   attachPresetAutoProducer,
   parseBlockTimeMs,

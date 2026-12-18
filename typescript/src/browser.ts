@@ -32,4 +32,9 @@ export {
   type RelayItem,
 } from './peer.ts';
 export { BrowserPresetHandle, startBrowser, type BrowserLink } from './browserPreset.ts';
+export {
+  BLOCKTIME_DEFAULT_MS,
+  BLOCKTIME_POW_MS,
+  defaultBlockTimeMs,
+} from './presetCore.ts';
 export { openPeerSession, type OpenPeerSessionOptions, type PeerSession } from './openPeerSession.ts';

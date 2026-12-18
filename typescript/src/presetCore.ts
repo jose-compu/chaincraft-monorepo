@@ -31,6 +31,34 @@ const CONSENSUS = new Set([
 
 export const PROTOCOLS = new Set(['transfer', 'balance', 'utxo', 'crdt', 'pubsub', ...CONSENSUS]);
 
+export const BLOCKTIME_POW_MS = 3000;
+export const BLOCKTIME_DEFAULT_MS = 2000;
+
+const TRANSFER_CONSENSUS = new Set([
+  'pow',
+  'poa',
+  'pos',
+  'pbft',
+  'poet',
+  'avalanche',
+  'beacon',
+  'pox',
+  'ouroboros',
+  'tendermint',
+  'hotstuff',
+]);
+
+/** Recommended automatic block interval for a preset protocol (does not start timers). */
+export function defaultBlockTimeMs(protocol: string, consensus?: string): number {
+  if (protocol === 'transfer') {
+    if (consensus === undefined) throw new RangeError('consensus required for transfer');
+    if (!TRANSFER_CONSENSUS.has(consensus)) throw new RangeError('invalid consensus');
+    return consensus === 'pow' ? BLOCKTIME_POW_MS : BLOCKTIME_DEFAULT_MS;
+  }
+  if (!PROTOCOLS.has(protocol)) throw new RangeError('invalid protocol');
+  return protocol === 'pow' ? BLOCKTIME_POW_MS : BLOCKTIME_DEFAULT_MS;
+}
+
 const CONSENSUS_EXTRA: Record<string, ReadonlySet<string>> = {
   pow: new Set(['difficulty']),
   poa: new Set(['authorities']),
@@ -200,6 +228,9 @@ export function validateConsensusConfig(
   rejectUnknown(config, mesh ? meshAllowed(protocol) : browserAllowed(protocol));
   if (config['block_time_ms'] !== undefined) {
     const bt = config['block_time_ms'];
+    if (typeof bt === 'number' && !Number.isFinite(bt)) {
+      throw new RangeError('block_time_ms must be a positive integer');
+    }
     if (!isWireInt(bt) || bt < 1) {
       throw new RangeError('block_time_ms must be a positive integer');
     }

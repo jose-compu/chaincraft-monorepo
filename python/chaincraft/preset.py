@@ -9,9 +9,9 @@ from typing import Any, Dict, Mapping, Optional
 from .chain import TransferChain
 from .mesh import Mesh, parse_listen
 from .preset_auto import PresetAutoProducer
-from .preset_core import build_target
+from .preset_core import build_target, default_block_time_ms
 
-__all__ = ["start"]
+__all__ = ["start", "default_block_time_ms"]
 
 
 def start(config: Mapping[str, Any]) -> Dict[str, Any]:
@@ -74,6 +74,7 @@ def _attach_auto(config: Mapping[str, Any], handle: Dict[str, Any]) -> None:
     handle["resume_auto_produce"] = auto.resume_auto_produce
     handle["is_auto_produce_paused"] = auto.is_auto_produce_paused
     handle["set_block_time_ms"] = auto.set_block_time_ms
+    handle["block_time_ms"] = auto.block_time_ms
     orig_close = handle["close"]
 
     def close() -> None:
