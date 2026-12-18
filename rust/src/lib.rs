@@ -48,6 +48,7 @@ pub mod object;
 pub mod peer;
 pub mod pipeline;
 pub mod preset;
+pub mod preset_auto;
 pub mod pubsub;
 pub mod reticulum;
 pub mod storage;

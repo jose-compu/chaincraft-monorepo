@@ -23,6 +23,9 @@ use crate::ledger_balance::BalanceLedger;
 use crate::ledger_utxo::UtxoLedger;
 use crate::mesh::Mesh;
 use crate::object::ApplicationObject;
+use crate::preset_auto::{
+    advance_preset_auto, parse_block_time_ms, PresetAutoContext, PresetAutoProducer,
+};
 use crate::pubsub::PubSub;
 
 const CONSENSUS: &[&str] = &[
@@ -309,6 +312,8 @@ pub struct PresetHandle {
     object: Option<Arc<Mutex<PresetObject>>>,
     protocol: String,
     mesh: Arc<Mutex<Mesh>>,
+    auto_producer: Mutex<Option<PresetAutoProducer>>,
+    auto_ctx: Arc<Mutex<PresetAutoContext>>,
 }
 
 impl PresetHandle {
@@ -382,9 +387,85 @@ impl PresetHandle {
         Mesh::connect(&self.mesh, addr)
     }
 
+    pub fn pause_auto_produce(&self) {
+        if let Some(auto) = self.auto_producer.lock().expect("lock").as_ref() {
+            auto.pause_auto_produce();
+        }
+    }
+
+    pub fn resume_auto_produce(&self) {
+        if let Some(auto) = self.auto_producer.lock().expect("lock").as_ref() {
+            auto.resume_auto_produce();
+        }
+    }
+
+    pub fn is_auto_produce_paused(&self) -> bool {
+        self.auto_producer
+            .lock()
+            .expect("lock")
+            .as_ref()
+            .map(PresetAutoProducer::is_auto_produce_paused)
+            .unwrap_or(true)
+    }
+
+    pub fn set_block_time_ms(&self, ms: i64) -> Result<(), String> {
+        match self.auto_producer.lock().expect("lock").as_ref() {
+            Some(auto) => auto.set_block_time_ms(ms),
+            None => Err("block_time_ms is not configured".into()),
+        }
+    }
+
     pub fn close(&self) {
+        if let Some(mut auto) = self.auto_producer.lock().expect("lock").take() {
+            auto.stop_auto_produce();
+        }
         Mesh::close(&self.mesh);
     }
+}
+
+fn attach_mesh_blocktime(
+    handle: PresetHandle,
+    config: &BTreeMap<String, JsonValue>,
+) -> Result<PresetHandle, String> {
+    let Some(ms) = parse_block_time_ms(config)? else {
+        return Ok(handle);
+    };
+    let auto_ctx = Arc::new(Mutex::new(PresetAutoContext::new("alice")));
+    let slot = Arc::new(Mutex::new(Some(handle)));
+    let slot_t = Arc::clone(&slot);
+    let ctx_t = Arc::clone(&auto_ctx);
+    let cfg = config.clone();
+    let tick: Arc<Mutex<dyn FnMut() + Send>> = Arc::new(Mutex::new(move || {
+        let mut guard = slot_t.lock().expect("lock");
+        let Some(h) = guard.as_mut() else {
+            return;
+        };
+        let mut ctx = ctx_t.lock().expect("lock");
+        let proto = cfg
+            .get("protocol")
+            .and_then(JsonValue::as_str)
+            .unwrap_or("");
+        if proto == "transfer" {
+            ctx.transfer_time += 1;
+            let actor = ctx.actor.clone();
+            let _ = h.produce(ctx.transfer_time, Some(&actor));
+            return;
+        }
+        let state = h.state();
+        let _ = advance_preset_auto(&cfg, &mut ctx, &state, &mut |msg| h.submit(msg), &mut None);
+    }));
+    let auto_producer = PresetAutoProducer::spawn(tick, ms);
+    let mut out = slot.lock().expect("lock").take().expect("handle");
+    out.auto_producer = Mutex::new(Some(auto_producer));
+    out.auto_ctx = auto_ctx;
+    Ok(out)
+}
+
+fn preset_finish(
+    handle: PresetHandle,
+    config: &BTreeMap<String, JsonValue>,
+) -> Result<PresetHandle, String> {
+    attach_mesh_blocktime(handle, config)
 }
 
 fn reject_unknown(
@@ -400,8 +481,9 @@ fn reject_unknown(
 }
 
 fn consensus_allowed(protocol: &str) -> BTreeSet<&'static str> {
-    let mut set: BTreeSet<&'static str> =
-        ["protocol", "listen", "peers", "udp"].into_iter().collect();
+    let mut set: BTreeSet<&'static str> = ["protocol", "listen", "peers", "udp", "block_time_ms"]
+        .into_iter()
+        .collect();
     let extra: &[&str] = match protocol {
         "pow" => &["difficulty"],
         "poa" => &["authorities"],
@@ -464,6 +546,11 @@ fn validate_consensus_config(
         browser_allowed(protocol)
     };
     reject_unknown(map, &allowed)?;
+    if let Some(bt) = map.get("block_time_ms") {
+        if bt.as_i64().filter(|n| *n >= 1).is_none() {
+            return Err("block_time_ms must be a positive integer".into());
+        }
+    }
     match protocol {
         "pow" => {
             if let Some(difficulty) = map.get("difficulty") {
@@ -587,6 +674,7 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
             "listen",
             "peers",
             "udp",
+            "block_time_ms",
         ]
         .into_iter()
         .collect();
@@ -626,43 +714,64 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
         let chain = Arc::new(Mutex::new(chain));
         let mesh = mesh_for_transfer(Arc::clone(&chain), listen, &peers, udp)?;
         let listen_addr = mesh.lock().expect("lock").listen_addr().to_owned();
-        return Ok(PresetHandle {
-            listen_addr,
-            chain: Some(chain),
-            object: None,
-            protocol: protocol.to_owned(),
-            mesh,
-        });
+        return preset_finish(
+            PresetHandle {
+                listen_addr,
+                chain: Some(chain),
+                object: None,
+                protocol: protocol.to_owned(),
+                mesh,
+                auto_producer: Mutex::new(None),
+                auto_ctx: Arc::new(Mutex::new(PresetAutoContext::new("alice"))),
+            },
+            map,
+        );
     }
 
     if protocol == "balance" {
-        let allowed: BTreeSet<&str> = ["protocol", "genesis", "listen", "peers", "udp"]
-            .into_iter()
-            .collect();
+        let allowed: BTreeSet<&str> = [
+            "protocol",
+            "genesis",
+            "listen",
+            "peers",
+            "udp",
+            "block_time_ms",
+        ]
+        .into_iter()
+        .collect();
         reject_unknown(map, &allowed)?;
         let genesis = match map.get("genesis") {
             Some(v) => json_i64_map(v)?,
             None => crate::ledger_balance::default_allocations(),
         };
         let obj = PresetObject::Balance(BalanceLedger::new(genesis)?);
-        return object_handle(obj, protocol, listen, &peers, udp);
+        return object_handle(obj, protocol, listen, &peers, udp, map);
     }
 
     if protocol == "utxo" {
-        let allowed: BTreeSet<&str> = ["protocol", "genesis", "listen", "peers", "udp"]
-            .into_iter()
-            .collect();
+        let allowed: BTreeSet<&str> = [
+            "protocol",
+            "genesis",
+            "listen",
+            "peers",
+            "udp",
+            "block_time_ms",
+        ]
+        .into_iter()
+        .collect();
         reject_unknown(map, &allowed)?;
         let genesis = match map.get("genesis") {
             Some(v) => json_i64_map(v)?,
             None => crate::ledger_utxo::default_allocations(),
         };
         let obj = PresetObject::Utxo(UtxoLedger::new(genesis)?);
-        return object_handle(obj, protocol, listen, &peers, udp);
+        return object_handle(obj, protocol, listen, &peers, udp, map);
     }
 
     if protocol == "crdt" {
-        let allowed: BTreeSet<&str> = ["protocol", "listen", "peers", "udp"].into_iter().collect();
+        let allowed: BTreeSet<&str> = ["protocol", "listen", "peers", "udp", "block_time_ms"]
+            .into_iter()
+            .collect();
         reject_unknown(map, &allowed)?;
         return object_handle(
             PresetObject::Crdt(CrdtKv::new()),
@@ -670,11 +779,14 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
             listen,
             &peers,
             udp,
+            map,
         );
     }
 
     if protocol == "pubsub" {
-        let allowed: BTreeSet<&str> = ["protocol", "listen", "peers", "udp"].into_iter().collect();
+        let allowed: BTreeSet<&str> = ["protocol", "listen", "peers", "udp", "block_time_ms"]
+            .into_iter()
+            .collect();
         reject_unknown(map, &allowed)?;
         return object_handle(
             PresetObject::PubSub(PubSub::new()),
@@ -682,12 +794,13 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
             listen,
             &peers,
             udp,
+            map,
         );
     }
 
     validate_consensus_config(protocol, map, true)?;
     let obj = consensus_object(protocol, map)?;
-    object_handle(obj, protocol, listen, &peers, udp)
+    object_handle(obj, protocol, listen, &peers, udp, map)
 }
 
 fn json_i64_map(value: &JsonValue) -> Result<BTreeMap<String, i64>, String> {
@@ -860,21 +973,29 @@ fn object_handle(
     listen: &str,
     peers: &JsonValue,
     udp: bool,
+    config: &BTreeMap<String, JsonValue>,
 ) -> Result<PresetHandle, String> {
     let obj = Arc::new(Mutex::new(obj));
     let mesh = mesh_for_object(Arc::clone(&obj), protocol, listen, peers, udp)?;
     let listen_addr = mesh.lock().expect("lock").listen_addr().to_owned();
-    Ok(PresetHandle {
-        listen_addr,
-        chain: None,
-        object: Some(obj),
-        protocol: protocol.to_owned(),
-        mesh,
-    })
+    preset_finish(
+        PresetHandle {
+            listen_addr,
+            chain: None,
+            object: Some(obj),
+            protocol: protocol.to_owned(),
+            mesh,
+            auto_producer: Mutex::new(None),
+            auto_ctx: Arc::new(Mutex::new(PresetAutoContext::new("alice"))),
+        },
+        config,
+    )
 }
 
 fn browser_allowed(protocol: &str) -> BTreeSet<&'static str> {
-    let mut set: BTreeSet<&'static str> = ["protocol", "webrtc", "peers"].into_iter().collect();
+    let mut set: BTreeSet<&'static str> = ["protocol", "webrtc", "peers", "block_time_ms"]
+        .into_iter()
+        .collect();
     let extra: &[&str] = match protocol {
         "pow" => &["difficulty"],
         "poa" => &["authorities"],

@@ -8,8 +8,8 @@
 TypeScript implementation of the Chaincraft wire protocol, object semantics, and
 Level 2 stack (consensus, ledgers, BitTorrent, channels). Same observable
 behaviour as the Python `chaincraft` package and the Rust `chaincraft` crate.
-Release **[1.20.1](https://www.npmjs.com/package/@chaincraft/core/v/1.20.1)** on npm.
-1.20.1 adds `channel.browser` (browser mesh over a WebRTC data-channel string link).
+Release **[1.20.2](https://www.npmjs.com/package/@chaincraft/core/v/1.20.2)** on npm.
+1.20.2 adds `channel.browser` (browser mesh over a WebRTC data-channel string link).
 60 of 61 registry features implemented plus the UDP framing exemption.
 
 Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,

@@ -1,6 +1,6 @@
 # protocol.dht
 
-**Release:** 1.20.1
+**Release:** 1.20.2
 
 Pedagogical Kademlia-style routing table and key-value store on the mesh.
 One local table per mesh client. Gossip type is `app.dht`. This is not

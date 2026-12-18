@@ -8,6 +8,7 @@ from typing import Any, Dict, Mapping, Optional
 
 from .chain import TransferChain
 from .mesh import Mesh, parse_listen
+from .preset_auto import PresetAutoProducer
 from .preset_core import build_target
 
 __all__ = ["start"]
@@ -23,9 +24,9 @@ def start(config: Mapping[str, Any]) -> Dict[str, Any]:
     protocol, chain, obj = build_target(config, mesh=True)
     if chain is not None:
         mesh = _mesh_for(chain, protocol, listen, peers, udp)
-        return _transfer_handle(mesh, chain)
+        return _transfer_handle(mesh, chain, config)
     mesh = _mesh_for(obj, protocol, listen, peers, udp)
-    return _object_handle(mesh, obj, protocol)
+    return _object_handle(mesh, obj, protocol, config)
 
 
 def _mesh_for(
@@ -61,7 +62,28 @@ def _mesh_for(
     return mesh
 
 
-def _object_handle(mesh: Mesh, obj: Any, protocol: str) -> Dict[str, Any]:
+def _attach_auto(config: Mapping[str, Any], handle: Dict[str, Any]) -> None:
+    produce_fn = handle.get("produce")
+    auto = PresetAutoProducer(
+        config,
+        handle["state"],
+        handle["submit"],
+        produce=produce_fn if callable(produce_fn) else None,
+    )
+    handle["pause_auto_produce"] = auto.pause_auto_produce
+    handle["resume_auto_produce"] = auto.resume_auto_produce
+    handle["is_auto_produce_paused"] = auto.is_auto_produce_paused
+    handle["set_block_time_ms"] = auto.set_block_time_ms
+    orig_close = handle["close"]
+
+    def close() -> None:
+        auto.stop_auto_produce()
+        orig_close()
+
+    handle["close"] = close
+
+
+def _object_handle(mesh: Mesh, obj: Any, protocol: str, config: Mapping[str, Any]) -> Dict[str, Any]:
     app = f"app.{protocol}"
 
     def state() -> Any:
@@ -82,17 +104,19 @@ def _object_handle(mesh: Mesh, obj: Any, protocol: str) -> Dict[str, Any]:
     def close() -> None:
         mesh.close()
 
-    return {
+    out = {
         "listen_addr": mesh.listen_addr,
         "state": state,
         "submit": submit,
         "connect": connect,
         "close": close,
     }
+    _attach_auto(config, out)
+    return out
 
 
-def _transfer_handle(mesh: Mesh, chain: TransferChain) -> Dict[str, Any]:
-    base = _object_handle(mesh, chain, "transfer")
+def _transfer_handle(mesh: Mesh, chain: TransferChain, config: Mapping[str, Any]) -> Dict[str, Any]:
+    base = _object_handle(mesh, chain, "transfer", config)
 
     def submit(message: Any) -> bool:
         if isinstance(message, dict) and message.get("chain") == "transfer":

@@ -9,6 +9,7 @@ from .browser import BrowserMesh, MemoryLink, MAX_LINK_BYTES
 from .canonical import CanonicalError
 from .channel import parse_address
 from .envelope import Envelope, ProtocolError
+from .preset_auto import PresetAutoProducer
 from .preset_core import build_target
 
 __all__ = ["start_browser"]
@@ -137,7 +138,7 @@ def start_browser(config: Dict[str, Any]) -> Dict[str, Any]:
             "impl": impl,
         }
 
-    return {
+    out: Dict[str, Any] = {
         "webrtc_addr": local["canonical"],
         "protocol": protocol,
         "state": state,
@@ -148,6 +149,23 @@ def start_browser(config: Dict[str, Any]) -> Dict[str, Any]:
         "take": take,
         "ready": ready,
     }
+    auto = PresetAutoProducer(
+        config,
+        state,
+        submit,
+        produce=produce if chain is not None else None,
+    )
+    out["pause_auto_produce"] = auto.pause_auto_produce
+    out["resume_auto_produce"] = auto.resume_auto_produce
+    out["is_auto_produce_paused"] = auto.is_auto_produce_paused
+    out["set_block_time_ms"] = auto.set_block_time_ms
+
+    def close() -> None:
+        auto.stop_auto_produce()
+        links.clear()
+
+    out["close"] = close
+    return out
 
 
 def start_browser_json(text: str) -> Dict[str, Any]:

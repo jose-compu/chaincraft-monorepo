@@ -165,6 +165,12 @@ export {
   POX_SEED,
 } from './chainDriver.ts';
 export { PresetHandle, start as presetStart } from './preset.ts';
+export {
+  advancePresetAuto,
+  attachPresetAutoProducer,
+  parseBlockTimeMs,
+  type PresetAutoActions,
+} from './presetAuto.ts';
 export { Mempool, transactionId as mempoolTransactionId } from './mempool.ts';
 export * as fees from './fees.ts';
 export { MessageStore, isValidId as isValidStoreId } from './storage.ts';
