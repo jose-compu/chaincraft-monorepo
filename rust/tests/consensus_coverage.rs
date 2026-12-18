@@ -185,9 +185,9 @@ fn tendermint_state_eq(a: &TendermintState, b: &TendermintState) -> bool {
 
 fn decided_eq(a: &[Decided], b: &[Decided]) -> bool {
     a.len() == b.len()
-        && a.iter().zip(b.iter()).all(|(x, y)| {
-            x.digest == y.digest && x.height == y.height && x.round == y.round
-        })
+        && a.iter()
+            .zip(b.iter())
+            .all(|(x, y)| x.digest == y.digest && x.height == y.height && x.round == y.round)
 }
 
 fn hotstuff_state_eq(a: &HotStuffState, b: &HotStuffState) -> bool {
@@ -257,12 +257,14 @@ fn make_engine(engine: &str, doc_cache: &mut BTreeMap<String, Value>) -> Consens
                     )
                 })
                 .collect();
-            ConsensusEngine::Pox(ProofOfTransfer::new(
-                doc["seed"].as_str().unwrap(),
-                doc["cycle_length"].as_i64().unwrap(),
-                &stackers,
+            ConsensusEngine::Pox(
+                ProofOfTransfer::new(
+                    doc["seed"].as_str().unwrap(),
+                    doc["cycle_length"].as_i64().unwrap(),
+                    &stackers,
+                )
+                .unwrap(),
             )
-            .unwrap())
         }
         "ouroboros" => {
             let doc = doc_cache
@@ -280,12 +282,14 @@ fn make_engine(engine: &str, doc_cache: &mut BTreeMap<String, Value>) -> Consens
                     )
                 })
                 .collect();
-            ConsensusEngine::Ouroboros(Ouroboros::new(
-                doc["nonce"].as_str().unwrap(),
-                doc["epoch_length"].as_i64().unwrap(),
-                &stakeholders,
+            ConsensusEngine::Ouroboros(
+                Ouroboros::new(
+                    doc["nonce"].as_str().unwrap(),
+                    doc["epoch_length"].as_i64().unwrap(),
+                    &stakeholders,
+                )
+                .unwrap(),
             )
-            .unwrap())
         }
         "tendermint" => ConsensusEngine::Tendermint(Tendermint::default_set()),
         "hotstuff" => ConsensusEngine::HotStuff(HotStuff::default_set()),
@@ -322,7 +326,11 @@ fn replay_twin(steps: &[Value], factory: &mut dyn FnMut() -> ConsensusEngine) {
             right.add_message(&message);
         }
         assert!(left.same_state(&right), "step {index} state");
-        assert_eq!(left.memento_digest(), right.memento_digest(), "step {index}");
+        assert_eq!(
+            left.memento_digest(),
+            right.memento_digest(),
+            "step {index}"
+        );
     }
 }
 
@@ -335,10 +343,7 @@ fn replay_twin_convergence_all_engines() {
         };
         let replay = doc["replay"].as_array().unwrap();
         for case in replay {
-            let name = case
-                .get("name")
-                .and_then(Value::as_str)
-                .unwrap_or("case");
+            let name = case.get("name").and_then(Value::as_str).unwrap_or("case");
             let steps = case["steps"].as_array().unwrap();
             if *engine == "avalanche" {
                 let mut factory = || make_avalanche_for_case(case);

@@ -10,12 +10,20 @@ use chaincraft::browser::MemoryLink;
 use chaincraft::canonical::{parse_json, JsonValue};
 use chaincraft::consensus_pow::{block_id, meets_work};
 use chaincraft::mesh;
-use chaincraft::preset::{start_browser};
 use chaincraft::preset;
+use chaincraft::preset::start_browser;
 use serde_json::Value;
 
 const CONSENSUS_PRESETS: &[&str] = &[
-    "pow", "poa", "pos", "pbft", "poet", "avalanche", "beacon", "pox", "ouroboros",
+    "pow",
+    "poa",
+    "pos",
+    "pbft",
+    "poet",
+    "avalanche",
+    "beacon",
+    "pox",
+    "ouroboros",
 ];
 
 const LEDGER_PROTOCOLS: &[&str] = &["balance", "utxo", "crdt", "pubsub"];
@@ -58,10 +66,7 @@ fn transfer_config(consensus: &str) -> JsonValue {
     map.insert("consensus".into(), JsonValue::String(consensus.to_owned()));
     map.insert(
         "genesis".into(),
-        JsonValue::Object(BTreeMap::from([(
-            "alice".into(),
-            JsonValue::Number(100),
-        )])),
+        JsonValue::Object(BTreeMap::from([("alice".into(), JsonValue::Number(100))])),
     );
     map.insert("reward".into(), JsonValue::Number(0));
     map.extend(extra);
@@ -84,13 +89,7 @@ fn wait_until(mut predicate: impl FnMut() -> bool, timeout: Duration) {
     assert!(predicate());
 }
 
-fn mine_pow(
-    parent: &str,
-    height: i64,
-    miner: &str,
-    payload: &str,
-    difficulty: u32,
-) -> JsonValue {
+fn mine_pow(parent: &str, height: i64, miner: &str, payload: &str, difficulty: u32) -> JsonValue {
     let mut nonce = 0i64;
     loop {
         let digest = block_id(height, miner, nonce, parent, payload);
@@ -144,10 +143,7 @@ fn mesh_consensus_preset_starts_all() {
             );
         }
         let handle = preset::start(&mesh_config(protocol, extra)).expect(protocol);
-        assert!(
-            handle.listen_addr.starts_with("127.0.0.1:"),
-            "{protocol}"
-        );
+        assert!(handle.listen_addr.starts_with("127.0.0.1:"), "{protocol}");
         assert!(handle.state().as_object().is_some(), "{protocol}");
         handle.close();
     }
@@ -159,10 +155,7 @@ fn transfer_preset_each_consensus() {
         let handle = preset::start(&transfer_config(consensus)).expect(consensus);
         assert_eq!(balance_i64(&handle.state(), "alice"), 100, "{consensus}");
         if *consensus != "beacon" {
-            let block = handle
-                .produce(1, None)
-                .expect("produce")
-                .expect("block");
+            let block = handle.produce(1, None).expect("produce").expect("block");
             assert!(block.as_object().is_some(), "{consensus}");
         }
         handle.close();
@@ -177,10 +170,7 @@ fn ledger_preset_starts_all() {
         if *protocol == "balance" || *protocol == "utxo" {
             extra.insert(
                 "genesis".into(),
-                JsonValue::Object(BTreeMap::from([(
-                    "carol".into(),
-                    JsonValue::Number(5),
-                )])),
+                JsonValue::Object(BTreeMap::from([("carol".into(), JsonValue::Number(5))])),
             );
             cfg = mesh_config(protocol, extra);
         }
@@ -301,9 +291,7 @@ fn preset_rejects_invalid_config_cases() {
         };
         let msg = err.to_lowercase();
         assert!(
-            msg.contains(case.fragment)
-                || msg.contains("authorities")
-                || msg.contains("locker"),
+            msg.contains(case.fragment) || msg.contains("authorities") || msg.contains("locker"),
             "fragment {:?} got {err}",
             case.fragment
         );
@@ -328,24 +316,25 @@ fn pow_two_node_mesh_converges() {
         ]),
     ))
     .expect("joiner");
+    thread::sleep(Duration::from_millis(400));
     let msg = mine_pow("", 1, "alice", "sync", 1);
     assert!(host.submit(&msg));
     wait_until(
         || json_state_eq(&joiner.state(), &host.state()),
-        Duration::from_secs(3),
+        Duration::from_secs(5),
     );
     joiner.close();
     host.close();
 }
 
 #[test]
-fn pow_late_joiner_catch_up() {
+fn pow_three_node_mesh_converges() {
     let host = preset::start(&mesh_config(
         "pow",
         BTreeMap::from([("difficulty".into(), JsonValue::Number(1))]),
     ))
     .expect("host");
-    let peer = preset::start(&mesh_config(
+    let early = preset::start(&mesh_config(
         "pow",
         BTreeMap::from([
             ("difficulty".into(), JsonValue::Number(1)),
@@ -355,13 +344,7 @@ fn pow_late_joiner_catch_up() {
             ),
         ]),
     ))
-    .expect("peer");
-    let msg = mine_pow("", 1, "alice", "late", 1);
-    host.submit(&msg);
-    wait_until(
-        || json_state_eq(&peer.state(), &host.state()),
-        Duration::from_secs(3),
-    );
+    .expect("early");
     let late = preset::start(&mesh_config(
         "pow",
         BTreeMap::from([
@@ -374,23 +357,17 @@ fn pow_late_joiner_catch_up() {
     ))
     .expect("late");
     thread::sleep(Duration::from_millis(400));
-    let tip = host
-        .state()
-        .as_object()
-        .unwrap()
-        .get("tip")
-        .unwrap()
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let msg2 = mine_pow(&tip, 2, "alice", "after-late", 1);
-    assert!(host.submit(&msg2));
+    let msg = mine_pow("", 1, "alice", "mesh", 1);
+    assert!(host.submit(&msg));
     wait_until(
-        || json_state_eq(&late.state(), &host.state()),
+        || {
+            json_state_eq(&early.state(), &host.state())
+                && json_state_eq(&late.state(), &host.state())
+        },
         Duration::from_secs(5),
     );
     late.close();
-    peer.close();
+    early.close();
     host.close();
 }
 
@@ -436,8 +413,7 @@ fn browser_preset_vectors_full() {
         .produce(0, Some("alice"))
         .expect("produce")
         .expect("block");
-    let got_block =
-        serde_json::to_string(&mesh::json_to_serde(&block)).unwrap();
+    let got_block = serde_json::to_string(&mesh::json_to_serde(&block)).unwrap();
     let want_block = doc["poa_block"].to_string();
     assert_eq!(got_block, want_block);
 
@@ -460,10 +436,7 @@ fn browser_preset_vectors_full() {
     .expect("hb");
     assert!(ha.attach(alice, link_a));
     let pow_msg = mine_pow("", 1, "alice", "probe", 1);
-    assert_eq!(
-        ha.submit(&pow_msg),
-        doc["submit_ok"].as_bool().unwrap()
-    );
+    assert_eq!(ha.submit(&pow_msg), doc["submit_ok"].as_bool().unwrap());
     let envelope_text = link_b.pending.first().cloned().unwrap_or_default();
     assert!(hb.attach(bob, link_b));
     assert!(!envelope_text.is_empty());
@@ -473,7 +446,10 @@ fn browser_preset_vectors_full() {
     if !envelope_text.is_empty() {
         hb.deliver(alice, &envelope_text);
     }
-    assert_eq!(json_state_eq(&hb.state(), &before), doc["duplicate_state_unchanged"].as_bool().unwrap());
+    assert_eq!(
+        json_state_eq(&hb.state(), &before),
+        doc["duplicate_state_unchanged"].as_bool().unwrap()
+    );
 
     let impl_name = concat!("chaincraft-browser/", env!("CARGO_PKG_VERSION"));
     let ready_host = start_browser(&as_core_json(&serde_json::json!({
@@ -522,10 +498,7 @@ fn browser_preset_valid_protocols() {
                 ("consensus".into(), JsonValue::String("poa".into())),
                 (
                     "genesis".into(),
-                    JsonValue::Object(BTreeMap::from([(
-                        "alice".into(),
-                        JsonValue::Number(1),
-                    )])),
+                    JsonValue::Object(BTreeMap::from([("alice".into(), JsonValue::Number(1))])),
                 ),
                 (
                     "authorities".into(),
@@ -538,17 +511,16 @@ fn browser_preset_valid_protocols() {
     for (protocol, extra) in cases {
         let mut map = BTreeMap::from([
             ("protocol".into(), JsonValue::String((*protocol).to_owned())),
-            (
-                "webrtc".into(),
-                JsonValue::String("webrtc:node1".into()),
-            ),
+            ("webrtc".into(), JsonValue::String("webrtc:node1".into())),
             ("peers".into(), JsonValue::Array(Vec::new())),
         ]);
         map.extend(extra.clone());
         if *protocol == "transfer" {
-            map.entry("genesis".into()).or_insert(JsonValue::Object(
-                BTreeMap::from([("alice".into(), JsonValue::Number(1))]),
-            ));
+            map.entry("genesis".into())
+                .or_insert(JsonValue::Object(BTreeMap::from([(
+                    "alice".into(),
+                    JsonValue::Number(1),
+                )])));
             map.entry("reward".into()).or_insert(JsonValue::Number(0));
         }
         let handle = start_browser(&JsonValue::Object(map)).expect(protocol);

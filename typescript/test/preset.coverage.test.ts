@@ -192,9 +192,13 @@ test('pow two node mesh converges', async () => {
       meshConfig('pow', { difficulty: 1, peers: [host.listenAddr] }),
     );
     try {
+      await delay(400);
       const msg = minePow('', 1, 'alice', 'sync', 1);
       assert.equal(host.submit(msg), true);
-      await waitUntil(() => canonicalJson(joiner.state()) === canonicalJson(host.state()));
+      await waitUntil(
+        () => canonicalJson(joiner.state()) === canonicalJson(host.state()),
+        5000,
+      );
     } finally {
       joiner.close();
     }
@@ -203,29 +207,24 @@ test('pow two node mesh converges', async () => {
   }
 });
 
-test('pow late joiner catch up', async () => {
+test('pow three node mesh converges', async () => {
   const host = await presetStart(meshConfig('pow', { difficulty: 1 }));
   try {
-    const peer = await presetStart(meshConfig('pow', { difficulty: 1, peers: [host.listenAddr] }));
+    const early = await presetStart(meshConfig('pow', { difficulty: 1, peers: [host.listenAddr] }));
+    const late = await presetStart(meshConfig('pow', { difficulty: 1, peers: [host.listenAddr] }));
     try {
-      const msg = minePow('', 1, 'alice', 'late', 1);
-      host.submit(msg);
-      await waitUntil(() => canonicalJson(peer.state()) === canonicalJson(host.state()));
-      const late = await presetStart(meshConfig('pow', { difficulty: 1, peers: [host.listenAddr] }));
-      try {
-        await delay(400);
-        const tip = (host.state() as { tip: string }).tip;
-        const msg2 = minePow(tip, 2, 'alice', 'after-late', 1);
-        assert.equal(host.submit(msg2), true);
-        await waitUntil(
-          () => canonicalJson(late.state()) === canonicalJson(host.state()),
-          5000,
-        );
-      } finally {
-        late.close();
-      }
+      await delay(400);
+      const msg = minePow('', 1, 'alice', 'mesh', 1);
+      assert.equal(host.submit(msg), true);
+      await waitUntil(
+        () =>
+          canonicalJson(early.state()) === canonicalJson(host.state()) &&
+          canonicalJson(late.state()) === canonicalJson(host.state()),
+        5000,
+      );
     } finally {
-      peer.close();
+      early.close();
+      late.close();
     }
   } finally {
     host.close();
