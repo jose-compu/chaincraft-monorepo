@@ -149,7 +149,7 @@
                   <option value="3000">3s</option>
                   <option value="5000">5s</option>
                 </select>
-                <button type="button" class="btn btn-secondary" id="pg-blocktime-toggle">Auto</button>
+                <button type="button" class="btn btn-secondary" id="pg-blocktime-toggle" disabled aria-pressed="false">Pause</button>
               </span>
             </div>
           </div>
@@ -478,20 +478,38 @@
       return 2000;
     }
 
+    function resetBlocktimeToggle() {
+      const toggle = document.getElementById("pg-blocktime-toggle");
+      if (!toggle) return;
+      toggle.disabled = true;
+      toggle.textContent = "Pause";
+      toggle.setAttribute("aria-pressed", "false");
+      toggle.onclick = null;
+    }
+
     function wireBlocktimeControls(handle, session, presetName) {
       session.presetHandle = handle;
       const toggle = document.getElementById("pg-blocktime-toggle");
       const select = document.getElementById("pg-blocktime-ms");
       let autoOn = true;
-      const sync = () => {
-        toggle.textContent = autoOn ? "Auto" : "Paused";
+      const syncToggle = () => {
+        toggle.textContent = autoOn ? "Pause" : "Resume";
+        toggle.setAttribute("aria-pressed", autoOn ? "true" : "false");
         if (autoOn) handle.resumeAutoProduce();
         else handle.pauseAutoProduce();
       };
+      toggle.disabled = false;
       handle.setBlockTimeMs(presetBlockTimeMs());
-      handle.resumeAutoProduce();
-      toggle.onclick = () => { autoOn = !autoOn; sync(); };
-      select.onchange = () => handle.setBlockTimeMs(presetBlockTimeMs());
+      syncToggle();
+      toggle.onclick = () => {
+        if (toggle.disabled || session.closed) return;
+        autoOn = !autoOn;
+        syncToggle();
+      };
+      select.onchange = () => {
+        if (session.closed) return;
+        handle.setBlockTimeMs(presetBlockTimeMs());
+      };
       if (presetName && presetShowsBalances(presetName)) {
         installBalancePanelWatch(handle, session, presetName);
       }
@@ -1555,6 +1573,7 @@ await demoPeerEnvelope(log);`,
       const session = newSession(SESSION_KEY);
       const actionBtn = document.getElementById("pg-preset-action");
       actionBtn.disabled = true;
+      resetBlocktimeToggle();
 
       const history = [];
       const historyIds = new Set();
@@ -1807,6 +1826,7 @@ await demoPeerEnvelope(log);`,
       if (transferBtn) transferBtn.disabled = true;
       const btWrap = document.getElementById("pg-blocktime-wrap");
       if (btWrap) btWrap.hidden = !(live && ex.preset);
+      if (!(live && ex.preset)) resetBlocktimeToggle();
       if (!exampleShowsBalances(ex)) hideAccountBalancesPanel();
       document.getElementById("example-desc").textContent = ex.desc;
       updateInviteButtonState();
