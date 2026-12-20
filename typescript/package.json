@@ -59,7 +59,10 @@
     "bt-node": "node src/btNode.ts",
     "chat-node": "node src/chatNode.ts",
     "topic-node": "node src/topicNode.ts",
-    "dht-node": "node src/dhtNode.ts"
+    "dht-node": "node src/dhtNode.ts",
+    "test:smoke:live:peer": "CHAINCRAFT_PEER_LIVE=1 node --test test/peer.live.test.ts",
+    "test:smoke:live:playground": "CHAINCRAFT_PLAYGROUND_LIVE=1 node ../scripts/smoke_playground_live.mjs",
+    "test:smoke:live": "npm run test:smoke:live:peer && npm run test:smoke:live:playground"
   },
   "dependencies": {
     "@noble/ciphers": "^1.3.0",
@@ -68,6 +71,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "playwright": "^1.55.0",
     "typescript": "^5.9.0"
   }
 }
