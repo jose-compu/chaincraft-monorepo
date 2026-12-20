@@ -390,6 +390,44 @@ does not alter wire framing. Working feature id: `cli.console`.
   MUST return byte-identical JSON for vector cases. Browser mesh clients keep
   using Playground and `browser.preset`; they do not expose this RPC server.
 
+**Standalone web explorer**
+
+Ships in the same lockstep minor family as `cli.console`, as a separate binary
+so core node installs stay lean. The explorer is a thin HTTP server plus a
+static UI bundle; it talks to any Chaincraft node over the shared JSON-RPC 2.0
+and WebSocket API (`cli.console` on the node). One build works against Python,
+Rust, and TypeScript nodes without reimplementation. Working feature id:
+`cli.explorer`.
+
+- **Executable and entry points.** Standalone `chaincraft-explorer` (or
+  `chaincraft explorer --rpc <url>`) binding loopback by default. Flags pass
+  through RPC base URL, optional bearer token, and listen address for the UI
+  server. Python, Rust, and TypeScript each publish their own explorer binary;
+  behaviour and RPC usage are identical across implementations.
+- **Network and peers (live).** Peer list or simple graph, per-peer connection
+  state, gossip throughput, drop and rejection counters, and `node_info`
+  (implementation version, wire envelope `v` = 1, active preset).
+- **Protocol and consensus (live).** Surfaces the active engine (`pow`, `poa`,
+  `pos`, `pbft`, `poet`, `avalanche`, `beacon`, `pox`, `ouroboros`,
+  `tendermint`, `hotstuff`, and future presets), current height / round / slot /
+  view, configured `block_time_ms`, auto-produce status, quorum or finality
+  progress where the preset exposes it. WebSocket subscriptions mirror
+  `cli.console` `subscribe` for round and block updates.
+- **Blockchain and historical data.** Paginated block list and detail,
+  envelope and transaction feed, mempool / pending queue, state browser
+  (accounts and balances, UTXO sets, CRDT keys, pubsub topics, Merkle and
+  memento digests). Search by block height, envelope or transaction hash,
+  peer id, or address. Historical pages use RPC `get_block`, `get_envelope`,
+  and `state`; optional local index or SQLite cache (opt-in) accelerates
+  repeated scans without changing node wire behaviour.
+- **Security and deployment.** Read-only UI by default; no admin actions in the
+  explorer process. Optional `Authorization: Bearer` header when the target
+  node requires a token. Static assets are prebuilt (no heavyweight SPA
+  runtime shipped with the binary); suitable for air-gapped or CI artifact
+  download. Spec: `SPEC/features/cli-explorer.md`; vectors:
+  `conformance/vectors/cli-explorer.json` for RPC proxy behaviour and fixed
+  UI fixture snapshots where testable without a browser driver.
+
 ### Quantum-Resistant Cryptography Roadmap
 
 This track adds **NIST-standard post-quantum cryptography (PQC)** across Python,
