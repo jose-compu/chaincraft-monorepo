@@ -340,6 +340,153 @@ lockstep across Python, Rust, and TypeScript. Envelope `v` stays 1.
   authenticated and bound to the node identity; which key an address is
   derived from; and which Yggdrasil wire version an interop adapter accepts.
 
+### Quantum-Resistant Cryptography Roadmap
+
+This track adds **NIST-standard post-quantum cryptography (PQC)** across Python,
+Rust, and TypeScript without breaking wire envelope **`v` = 1**. New algorithms
+are opt-in via explicit `alg` tags and optional dependency extras. Lockstep
+spec, vectors, and three implementations apply to each phase, same as any
+other Level 2 feature.
+
+#### Current posture
+
+**Already strong against a harvest-now, decrypt-later threat to symmetric
+cryptography (Grover’s bound):**
+
+| Area | Mechanism | Notes |
+|---|---|---|
+| Payload digests | SHA-256 over canonical JSON | Envelope `id` (wire-v1 §2) |
+| Merkle roots | SHA-256 of canonical JSON | Transfers, blocks, mementos, BitTorrent piece trees |
+| PoW | Double SHA-256 style work | Consensus object, not broken by Shor |
+| AEAD payloads | ChaCha20-Poly1305 (RFC 8439) | `crypto.box` / sealed chat and pubsub |
+| Symmetric key size | 256-bit shared secret material | X25519 output used directly as AEAD key |
+
+**Needs migration (broken by a cryptographically relevant quantum computer via
+Shor’s algorithm on elliptic-curve problems):**
+
+| Area | Today | Risk |
+|---|---|---|
+| Envelope signatures | `ed25519`, `schnorr` (secp256k1) | Forged envelopes and gossip |
+| `chain.transfer` | Schnorr over secp256k1 | Forged transactions |
+| `crypto.box` transport | X25519 ECDH | Session keys decrypted later if recorded |
+| `crypto.vrf` | Deterministic ECDSA on secp256k1 | Predictable or forged VRF outputs |
+| Consensus votes / proposals | Digest signatures tied to node keys | Equivocation, forged commits (PoA, PoS, PBFT, Transfer, Balance, UTXO presets) |
+
+BLS (e.g. future Gasper work in [#18](https://github.com/jose-compu/chaincraft-monorepo/issues/18)) is likewise vulnerable and would migrate with the same agility framework.
+
+#### Standards and interop baseline
+
+Primary parameter sets (NIST process, 2024):
+
+| Standard | Algorithm | Role in Chaincraft |
+|---|---|---|
+| FIPS 203 | **ML-KEM-768** (optional ML-KEM-1024 for high-assurance profiles) | PQC key encapsulation for transport and sealed sessions |
+| FIPS 204 | **ML-DSA-65** (optional ML-DSA-87) | PQC signatures on envelopes, transactions, consensus messages |
+| FIPS 205 | **SLH-DSA-SHA2-128s** or **SLH-DSA-SHAKE-128s** | Long-lived, infrequently rotated root keys (genesis, validator set roots, recovery) |
+
+**Hybrid transition (recommended default during migration):**
+
+| Hybrid | Classical + PQC | Use when |
+|---|---|---|
+| `ed25519+ml-dsa-65` | Ed25519 and ML-DSA-65 on the same 32-byte envelope digest | Envelopes, txs, hot consensus keys |
+| `x25519+ml-kem-768` | X25519 and ML-KEM-768 shared secrets combined (e.g. HKDF-SHA256) | `crypto.box`, peer session keys, WebRTC-adjacent channels |
+
+Wire envelope `v` stays 1. New `alg` string values and, where needed, `pk`
+/ `sig` encodings as hex (length implied by algorithm) are registered in
+`SPEC/wire-v1.md` §6 and feature specs. Nodes that do not implement PQC MUST
+reject unknown `alg` values without processing payload side effects.
+
+Cross-language interop targets **byte-identical** KEM ciphertexts, signature
+bytes, and hybrid combiner outputs. Golden vectors in `conformance/vectors/`
+are generated once from the Python reference path and consumed unmodified by
+Rust and TypeScript.
+
+#### Recommended dependencies (verified on registries, Dec 2026)
+
+Packages below are **maintained**, map to FIPS 203/204/205, and favor easy
+install (prebuilt wheels or pure Rust / pure JS) over a mandatory liboqs compile
+for end users.
+
+| Language | Primary (default recommendation) | Standards | Install / runtime | Why |
+|---|---|---|---|---|
+| **Python** | [`pqcrypto`](https://pypi.org/project/pqcrypto/) 1.0.0 | ML-KEM, ML-DSA, SLH-DSA | `pip install pqcrypto`; manylinux / macOS / Windows wheels (`cp39-abi3`) | One extra covers all three FIPS families without CMake or liboqs |
+| **Python** (pure, slower) | [`kyber-py`](https://pypi.org/project/kyber-py/) 1.2.0, [`dilithium-py`](https://pypi.org/project/dilithium-py/) 1.5.1 | ML-KEM (FIPS 203), ML-DSA (FIPS 204) | Pure Python ≥3.9; no native build | Vectors, CI without wheels, teaching; pair with `pqcrypto` for SLH-DSA |
+| **Python** (optional native) | [`liboqs-python`](https://pypi.org/project/liboqs-python/) 0.17.0 | Broad PQ suite via liboqs | Requires liboqs on the host | Accelerated lab setups only; not default for `pip install chaincraft` |
+| **Rust** | [`ml-kem`](https://crates.io/crates/ml-kem) 0.3.x, [`ml-dsa`](https://crates.io/crates/ml-dsa) 0.1.x, [`slh-dsa`](https://crates.io/crates/slh-dsa) 0.2.x | FIPS 203, 204, 205 | Pure Rust; `default-features = false` per crate docs | RustCrypto stacks; highest recent download volume on crates.io |
+| **Rust** (alternate pure API) | [`fips203`](https://crates.io/crates/fips203) 0.5.x, [`fips204`](https://crates.io/crates/fips204) 0.5.x, [`fips205`](https://crates.io/crates/fips205) 0.5.x | FIPS 203, 204, 205 | Pure Rust | Parallel implementations for cross-checking vectors |
+| **Rust** (optional FFI) | [`pqcrypto-mlkem`](https://crates.io/crates/pqcrypto-mlkem), [`pqcrypto-mldsa`](https://crates.io/crates/pqcrypto-mldsa), [`pqcrypto-sphincsplus`](https://crates.io/crates/pqcrypto-sphincsplus) | ML-KEM, ML-DSA, SPHINCS+ family | liboqs-backed | Optional performance path behind a Cargo feature |
+| **TypeScript** | [`@noble/post-quantum`](https://www.npmjs.com/package/@noble/post-quantum) 0.8.x | FIPS 203, 204, 205 (`ml-kem`, `ml-dsa`, `slh-dsa` subpaths) | Pure JS; works in browser, Node, and Playground | Matches Chaincraft’s `@chaincraft/core/browser` constraint (no native addons) |
+
+Suggested optional extras (names illustrative, exact feature IDs land with spec):
+
+```text
+pip install "chaincraft[pqc]"          # pulls pqcrypto
+cargo build --features chaincraft/pqc  # ml-kem + ml-dsa + slh-dsa
+npm install @chaincraft/core @noble/post-quantum
+```
+
+#### Phased milestones
+
+Each phase is a lockstep minor (or dedicated patch series if only docs and
+`planned` registry entries). No envelope `v` bump until an explicit 2.0 decision.
+
+**Phase 1: Crypto agility and algorithm-tagged material**
+
+- Extend `SPEC/wire-v1.md` §6 with a versioned algorithm registry (`alg` strings,
+  public key and signature byte lengths, hybrid encoding rules).
+- Plumb algorithm dispatch in all three `crypto` modules; verification remains
+  failure-safe (invalid, never uncaught exceptions on the receive path).
+- Add `ctl.hello` (or successor) fields for offered signature and KEM algorithms;
+  retain full interop with existing Ed25519-only peers.
+- Register features in `SPEC/features.yaml` as `planned`, then `implemented`
+  with vectors: `crypto.pqc.agility` (or split per primitive).
+- **Deliverable:** nodes can advertise and verify at least one PQC `alg` on test
+  envelopes while production defaults stay classical.
+
+**Phase 2: Post-quantum and hybrid signatures**
+
+- Implement **ML-DSA-65** and **hybrid Ed25519 + ML-DSA-65** for:
+  - wire envelopes (`id` digest unchanged; dual `sig` or structured hybrid field per spec),
+  - `chain.transfer` and preset block headers,
+  - consensus presets: PoA, PoS, PBFT, Transfer, Balance, UTXO (vote / proposal / commit paths).
+- Size budget: ML-DSA-65 signatures are ~3.3 KiB; gossip and Meshtastic fragment
+  paths must account for larger envelopes (spec maximum frame sizes, fragmentation).
+- **Deliverable:** `conformance/vectors/crypto-pqc-signatures.json` (and preset
+  replay slices) pass in Python, Rust, and TypeScript.
+
+**Phase 3: Post-quantum and hybrid transport key exchange**
+
+- Implement **ML-KEM-768** and **hybrid X25519 + ML-KEM-768** for `crypto.box` and
+  any future encrypted transport (browser data channel, TCP session upgrade).
+- Define KDF input order and domain separation strings in spec (parity-critical).
+- **Deliverable:** cross-language vectors for seal/open round-trips and hybrid
+  session keys; optional interop with recorded classical-only peers (classical-only mode).
+
+**Phase 4: Stateless hash-based signatures and Playground demo**
+
+- **SLH-DSA** (FIPS 205, SHA2-128s or SHAKE-128s profile) for long-lived keys:
+  genesis trust anchors, validator set commitments, slow-rotation recovery keys.
+- Document operational constraints (stateless signing CPU cost, signature size ~8 KiB
+  for 128s parameters) and restrict usage to low-frequency signing roles.
+- Browser **Playground preset**: pure JS demo using `@noble/post-quantum` (keygen,
+  sign envelope digest, verify) alongside existing Ed25519 controls.
+- **Deliverable:** vectors for SLH-DSA on fixed digests; Playground documents payload
+  limits for WebRTC / PeerJS gossip.
+
+#### Conformance and performance guardrails
+
+- **Vectors:** all PQC behaviour is pinned under `conformance/vectors/` with fixed
+  seeds and known answer tests aligned to NIST ACVP-style byte fixtures where available.
+- **Default install stays lean:** PQC crates and packages are optional extras; classical
+  Ed25519 / Schnorr / X25519 remain the default code path until a preset opts in.
+- **Payload budgeting:** document maximum safe message rates for Meshtastic fragments,
+  UDP datagram cap (65507 bytes), and browser gossip when ML-DSA or SLH-DSA signatures
+  dominate frame size; presets may cap concurrent PQC peers.
+- **Parity gate:** each phase updates `SPEC/features.yaml` in the same pull request as
+  the three manifests; `tools/parity_check.py` and `conformance/run_all.py` are mandatory.
+- **Security review:** hybrid combiner and algorithm identifier strings receive explicit
+  spec text to prevent downgrade and ambiguity attacks.
+
 ### 2.0
 
 2.0 is reserved for a breaking change that cannot ship as a 1.x minor —
