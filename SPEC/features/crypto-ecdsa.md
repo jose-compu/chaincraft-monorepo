@@ -1,6 +1,6 @@
 # crypto.ecdsa
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 ECDSA over secp256k1. Level 2 signing primitive used by ledgers and by `crypto.vrf`.
 

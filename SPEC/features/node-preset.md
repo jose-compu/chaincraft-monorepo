@@ -1,6 +1,6 @@
 # node.preset
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 One JSON configuration object, with the same keys in all three languages, that
 starts a `chain.transfer` node on a mesh or constructs an existing protocol
@@ -29,7 +29,8 @@ rejected. Invalid config raises `ValueError` / `RangeError` / `Result` error.
 | `protocol` | `transfer`, `balance`, `utxo`, `crdt`, `pubsub`, or one of the nine consensus names |
 | `consensus` | Required when `protocol` is `transfer` |
 | `genesis` | Required when `protocol` is `transfer`; same rules as `chain.transfer` |
-| `reward` | Optional non-negative integer for transfer |
+| `reward` | Optional non-negative legacy reward for transfer |
+| `reward_schedule` | Optional schedule object or name (`chain.rewards`); mutually exclusive with `reward` |
 | `authorities` | Required for `poa` transfer preset |
 | `listen` | Default `127.0.0.1:0`, passed to mesh start |
 | `peers` | List of addresses for `connect` |

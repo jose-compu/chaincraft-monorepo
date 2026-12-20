@@ -1,6 +1,6 @@
 # consensus.pos
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 Prototype proof-of-stake object. Weighted, deterministic proposer
 selection. No tokens move; stake is a constructor parameter.

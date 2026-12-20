@@ -1,6 +1,6 @@
 # cli.node
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 JSON-lines command surface for a node process. The live interop runner
 (`conformance/runner/run_interop.py`) speaks this protocol on stdin and

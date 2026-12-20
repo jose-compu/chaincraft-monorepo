@@ -6,12 +6,12 @@ content-addressed store. Consensus, ledgers, and sync are a feature class in
 the same library, not the default.
 
 Three implementations — Python, Rust, and TypeScript — are held at **100%
-feature parity**. The spec release is **1.20.2** (`SPEC/release.yaml`). The
+feature parity**. The spec release is **1.21.0** (`SPEC/release.yaml`). The
 wire envelope `v` stays **1**. Tagged
-[`v1.20.2`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2).
-Published: [PyPI `chaincraft` 1.20.2](https://pypi.org/project/chaincraft/1.20.2/),
-[crates.io `chaincraft` 1.20.2](https://crates.io/crates/chaincraft/1.20.2),
-[npm `@chaincraft/core` 1.20.2](https://www.npmjs.com/package/@chaincraft/core/v/1.20.2).
+[`v1.21.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0).
+Published: [PyPI `chaincraft` 1.21.0](https://pypi.org/project/chaincraft/1.21.0/),
+[crates.io `chaincraft` 1.21.0](https://crates.io/crates/chaincraft/1.21.0),
+[npm `@chaincraft/core` 1.21.0](https://www.npmjs.com/package/@chaincraft/core/v/1.21.0).
 
 Parity is a CI gate, not a promise. This document states the commitment, the
 machinery that enforces it, what has already shipped, and what comes next.
@@ -214,6 +214,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.17.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.17.0) | Pedagogical Kademlia-style DHT (`protocol.dht`) | [#12](https://github.com/jose-compu/chaincraft-monorepo/issues/12) |
 | [1.18.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.18.0) | Reticulum (RNS) channel adapter (`channel.reticulum`) | [#113](https://github.com/jose-compu/chaincraft-monorepo/issues/113) |
 | [1.20.2](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2) | Browser data-channel mesh (`channel.browser`) | [#53](https://github.com/jose-compu/chaincraft-monorepo/issues/53) |
+| [1.21.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0) | Block reward schedules (`chain.rewards`) on `chain.transfer` | [#138](https://github.com/jose-compu/chaincraft-monorepo/issues/138) |
 
 Consensus already in the library: PoW, PoS, PBFT, Tendermint, HotStuff, PoA,
 PoET, Avalanche (Slush / Snowflake / Snowball), the VRF beacon, PoX, and
@@ -230,19 +231,9 @@ stays the interop default.
 
 ### Next
 
-**1.21.0** (lockstep minor: spec, vectors, and all three implementations)
-
-- **Block rewards for transfer / PoW blockchains.** Coinbase / block reward
-  crediting the miner or producer on valid blocks, across Python, Rust, and
-  TypeScript with parity vectors and spec.
-- **Configurable reward and tokenomics schedules as part of the chosen preset.**
-  `node.preset` and `browser.preset` select from built-in reward and tokenomics
-  schedules (such as fixed block reward, halving schedule, tail emission, linear
-  or geometric decay, and supply cap rules) as preset parameters.
-- **Playground transaction transfer and gossip.** A Transfer button and
-  transaction signing/submission flow in the browser build and Playground so
-  browser peers can submit transfers, gossip transactions over PeerJS, and
-  mine or produce blocks that include those transactions and block rewards.
+- **Playground transaction transfer and gossip** (website `docs` branch): Transfer
+  control, signed submits, and halving-style rewards in `playground.html` after
+  npm publish (see [#138](https://github.com/jose-compu/chaincraft-monorepo/issues/138)).
 
 - [#18](https://github.com/jose-compu/chaincraft-monorepo/issues/18) Ethereum Gasper (Casper FFG + LMD-GHOST)
 

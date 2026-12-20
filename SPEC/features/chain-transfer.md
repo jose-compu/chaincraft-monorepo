@@ -1,6 +1,6 @@
 # chain.transfer
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 Pedagogical account chain: signed transfers, a chain-local fee-ordered
 mempool, block headers with state and transaction roots, and fork choice
@@ -15,7 +15,8 @@ Integers are in `0..=2^53-1`. Booleans and floats are not integers. Digests are
 | Name | Default | Rule |
 |---|---|---|
 | `genesis` | — | Non-empty map of account id → balance `1..=2^53-1` |
-| `reward` | `0` | Non-negative integer credited to the producer per block |
+| `reward` | `0` | Legacy per-transfer credit to the producer (fee plus reward); see `chain.rewards` for schedules |
+| `reward_schedule` | — | Optional schedule object or name; mutually exclusive with non-zero `reward` |
 
 ## Transaction body
 
@@ -181,7 +182,8 @@ in `conformance/vectors/consensus-ouroboros.json` driver replay.
 
 ## Snapshot
 
-`state()` returns balances, nonces, canonical block ids, height, and tip.
+`state()` returns balances, nonces, canonical block ids, height, tip, `total_supply`,
+`last_reward`, and `reward_schedule` (see `chain-rewards.md`).
 
 `conformance/vectors/chain-transfer.json` pins two-block runs per consensus,
 rejection cases, and PoW/PoA reorgs.

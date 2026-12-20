@@ -1,6 +1,6 @@
 # crypto.box
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 Pedagogical sealed box for payload encryption. X25519 key agreement and
 ChaCha20-Poly1305 AEAD. This is **not** NaCl `crypto_box` (XSalsa20 and
