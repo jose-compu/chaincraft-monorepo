@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Chaincraft 1.20.2 — Open-source framework for peer-to-peer protocols">
-  <title>Chaincraft 1.20.2 — Open-source framework for peer-to-peer protocols</title>
+  <meta name="description" content="Chaincraft 1.21.0 — Open-source framework for peer-to-peer protocols">
+  <title>Chaincraft 1.21.0 — Open-source framework for peer-to-peer protocols</title>
   <link rel="stylesheet" href="styles.css?v=7">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
 </head>
@@ -21,7 +21,7 @@
       <a href="#hello">Hello</a>
       <a href="playground.html">Playground</a>
       <a href="#install">Install</a>
-      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2" target="_blank" rel="noopener">v1.20.2</a>
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0" target="_blank" rel="noopener">v1.21.0</a>
       <a href="https://github.com/jose-compu/chaincraft-monorepo" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
@@ -32,10 +32,10 @@
       <h1>Open-source framework<br>for peer-to-peer protocols</h1>
       <p class="tagline">Open-source framework for peer-to-peer protocols</p>
       <div class="hero-cta">
-        <a class="btn" href="#install">Install 1.20.2</a>
+        <a class="btn" href="#install">Install 1.21.0</a>
         <a class="btn btn-secondary" href="#hello">Hello World</a>
         <a class="btn btn-secondary" href="playground.html">Playground</a>
-        <a class="btn btn-secondary" href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2" target="_blank" rel="noopener">GitHub release</a>
+        <a class="btn btn-secondary" href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0" target="_blank" rel="noopener">GitHub release</a>
       </div>
     </header>
 
@@ -203,11 +203,20 @@
           </p>
         </article>
         <article class="why-card">
+          <h3>Block rewards and tokenomics</h3>
+          <p>
+            <code>chain.rewards</code> adds configurable halving, linear, geometric, and
+            capped schedules on <code>chain.transfer</code> in Python, Rust, and TypeScript.
+            Legacy integer <code>reward</code> behaviour is unchanged.
+          </p>
+        </article>
+        <article class="why-card">
           <h3>Browser preset</h3>
           <p>
             <code>browser.preset</code> runs the same JSON presets as
             <code>node.preset</code> in tabs over PeerJS WebRTC links via
-            <code>startBrowser</code>. Wire envelope <code>v</code> stays 1.
+            <code>startBrowser</code>. The Playground signs live transfers with
+            <code>@chaincraft/core/browser</code>. Wire envelope <code>v</code> stays 1.
           </p>
         </article>
         <article class="why-card">
@@ -222,7 +231,7 @@
     </section>
 
     <section id="stack" class="alt-bg" aria-labelledby="stack-heading">
-      <h2 id="stack-heading">Protocol stack (1.20.2)</h2>
+      <h2 id="stack-heading">Protocol stack (1.21.0)</h2>
       <p class="section-lead">
         Wire, objects, then a blockchain stack: consensus, ledger, mempool,
         fees. Invalid messages are rejected the same way in every language.
@@ -283,7 +292,7 @@
           </tr>
         </tbody>
       </table>
-      <p><strong>1.20.2</strong> (same decisions in all three languages):</p>
+      <p><strong>1.21.0</strong> (same decisions in all three languages):</p>
       <div class="pill-grid">
         <span class="pill pill-gossip">channel.browser: BrowserMesh on WebRTC data channel; @chaincraft/core/browser</span>
         <span class="pill pill-gossip">browser.preset: preset chains in browser tabs over PeerJS</span>
@@ -294,6 +303,7 @@
         <span class="pill pill-gossip">crypto.box: X25519 sealed payloads for optional encrypted chat and topic posts</span>
         <span class="pill pill-gossip">protocol.chat: group chat on app.chat; chat_node mesh client</span>
         <span class="pill pill-gossip">protocol.pubsub: topics on app.topic; relay_targets and topic_node</span>
+        <span class="pill pill-pow">chain.rewards: block reward schedules and supply cap on chain.transfer</span>
         <span class="pill pill-pow">chain.transfer: stricter verify before apply; additive conformance vectors</span>
         <span class="pill pill-pow">transfer: Schnorr-signed transfers, mempool, preset JSON starts mesh + consensus</span>
         <span class="pill pill-pow">node.preset: optional consensus keys, object state() on preset handles</span>
@@ -398,7 +408,7 @@ print(env.id)  # sha256 of the canonical payload</code></pre>
     <section id="parity" class="alt-bg" aria-labelledby="parity-heading">
       <h2 id="parity-heading">Parity</h2>
       <p class="section-lead">
-        63 of 63 registry features in Python, Rust, and TypeScript. All three accept and reject the
+        64 of 64 registry features in Python, Rust, and TypeScript. All three accept and reject the
         same inputs and emit the same bytes. The registry is
         <code>SPEC/features.yaml</code>. CI fails when a language drifts.
       </p>
@@ -407,23 +417,23 @@ print(env.id)  # sha256 of the canonical payload</code></pre>
           <tr>
             <th>Core</th>
             <th>Package</th>
-            <th>1.20.2</th>
+            <th>1.21.0</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td>Python</td>
-            <td><a href="https://pypi.org/project/chaincraft/1.20.2/"><code>chaincraft</code> 1.20.2 (PyPI)</a></td>
+            <td><a href="https://pypi.org/project/chaincraft/1.21.0/"><code>chaincraft</code> 1.21.0 (PyPI)</a></td>
             <td>Published on PyPI. Reference. Vectors are generated from it. Node: <code>python3 -m chaincraft.node</code>.</td>
           </tr>
           <tr>
             <td>Rust</td>
-            <td><a href="https://crates.io/crates/chaincraft/1.20.2"><code>chaincraft</code> 1.20.2 (crates.io)</a></td>
+            <td><a href="https://crates.io/crates/chaincraft/1.21.0"><code>chaincraft</code> 1.21.0 (crates.io)</a></td>
             <td>Published. Same wire and error classes. Bins: <code>chaincraft-node</code>, <code>chaincraft-bt-node</code>.</td>
           </tr>
           <tr>
             <td>TypeScript</td>
-            <td><a href="https://www.npmjs.com/package/@chaincraft/core/v/1.20.2"><code>@chaincraft/core</code> 1.20.2 (npm)</a></td>
+            <td><a href="https://www.npmjs.com/package/@chaincraft/core/v/1.21.0"><code>@chaincraft/core</code> 1.21.0 (npm)</a></td>
             <td>Published with provenance via npm trusted publishing. The unscoped npm name <code>chaincraft</code> belongs to another project.</td>
           </tr>
         </tbody>
@@ -465,7 +475,7 @@ python3 conformance/runner/run_interop.py</code></pre>
 
       <div class="hello-steps">
         <article class="hello-step">
-          <h3>Install 1.20.2</h3>
+          <h3>Install 1.21.0</h3>
           <p>
             From the package registries. Python 3.9+, a Rust toolchain, and
             Node 20+.
@@ -514,7 +524,7 @@ const peer = new Peer(id, peerOptions());</code></pre>
             It prints <code>ready</code> with the bound address.
           </p>
           <pre class="code-block"><code class="language-bash">python3 -m chaincraft.node</code></pre>
-          <pre class="code-block"><code class="language-json">{"event":"ready","addr":"0.0.0.0:9735","impl":"py-chaincraft/1.20.2"}</code></pre>
+          <pre class="code-block"><code class="language-json">{"event":"ready","addr":"0.0.0.0:9735","impl":"py-chaincraft/1.21.0"}</code></pre>
           <p>
             Same bind after the registry installs:
             <code>chaincraft-node</code> and
@@ -627,7 +637,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-chaincraft = "1.20.2"</code></pre>
+chaincraft = "1.21.0"</code></pre>
           <pre class="code-block"><code class="language-rust">use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -738,10 +748,10 @@ python3 -m chaincraft.node 0.0.0.0:9736
     <section id="install" class="alt-bg" aria-labelledby="install-heading">
       <h2 id="install-heading">Install</h2>
       <p class="section-lead">
-        Release 1.20.2 on all three registries —
-        <a href="https://pypi.org/project/chaincraft/1.20.2/"><code>chaincraft</code> 1.20.2 on PyPI</a>,
-        <a href="https://crates.io/crates/chaincraft/1.20.2"><code>chaincraft</code> 1.20.2 on crates.io</a>,
-        <a href="https://www.npmjs.com/package/@chaincraft/core/v/1.20.2"><code>@chaincraft/core</code> 1.20.2 on npm</a>.
+        Release 1.21.0 on all three registries —
+        <a href="https://pypi.org/project/chaincraft/1.21.0/"><code>chaincraft</code> 1.21.0 on PyPI</a>,
+        <a href="https://crates.io/crates/chaincraft/1.21.0"><code>chaincraft</code> 1.21.0 on crates.io</a>,
+        <a href="https://www.npmjs.com/package/@chaincraft/core/v/1.21.0"><code>@chaincraft/core</code> 1.21.0 on npm</a>.
       </p>
       <pre class="code-block"><code class="language-bash">pip install chaincraft
 cargo add chaincraft
@@ -756,7 +766,7 @@ npm install @chaincraft/core</code></pre>
       <pre class="code-block"><code class="language-javascript">import { Mesh } from "@chaincraft/core";</code></pre>
       <p>
         Release:
-        <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2">v1.20.2</a>.
+        <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0">v1.21.0</a>.
         Nodes from source are in
         <a href="#hello">Hello World</a>.
       </p>
@@ -776,7 +786,7 @@ npm install @chaincraft/core</code></pre>
             BitTorrent is a separate Mesh client.
           </p>
           <ul class="card-links">
-            <li><a href="#install">Install 1.20.2</a></li>
+            <li><a href="#install">Install 1.21.0</a></li>
             <li><a href="#hello">Hello World</a></li>
             <li><a href="hello-world.md">Walkthrough</a></li>
             <li><a href="https://github.com/jose-compu/chaincraft-monorepo/blob/main/SPEC/features/cli-node.md">cli.node spec</a></li>
@@ -830,19 +840,19 @@ npm install @chaincraft/core</code></pre>
 
   <footer class="site-footer">
     <img src="chaincraft-logo.png" alt="" width="48" height="48">
-      <p>Chaincraft 1.20.2 — MIT licensed · Open-source toolkit for peer-to-peer protocols like blockchains</p>
+      <p>Chaincraft 1.21.0 — MIT licensed · Open-source toolkit for peer-to-peer protocols like blockchains</p>
     <p>
       <a href="https://github.com/jose-compu/chaincraft-monorepo">GitHub</a> ·
-      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2">v1.20.2</a> ·
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0">v1.21.0</a> ·
       <a href="https://github.com/jose-compu/chaincraft-monorepo/blob/main/SPEC/wire-v1.md">Wire spec</a> ·
       <a href="hello-world.md">Hello World</a> ·
       <a href="playground.html">Playground</a>
     </p>
     <p>
       Packages:
-      <a href="https://pypi.org/project/chaincraft/1.20.2/"><code>chaincraft</code> 1.20.2 (PyPI)</a> ·
-      <a href="https://crates.io/crates/chaincraft/1.20.2"><code>chaincraft</code> 1.20.2 (crates.io)</a> ·
-      <a href="https://www.npmjs.com/package/@chaincraft/core/v/1.20.2"><code>@chaincraft/core</code> 1.20.2 (npm)</a>
+      <a href="https://pypi.org/project/chaincraft/1.21.0/"><code>chaincraft</code> 1.21.0 (PyPI)</a> ·
+      <a href="https://crates.io/crates/chaincraft/1.21.0"><code>chaincraft</code> 1.21.0 (crates.io)</a> ·
+      <a href="https://www.npmjs.com/package/@chaincraft/core/v/1.21.0"><code>@chaincraft/core</code> 1.21.0 (npm)</a>
     </p>
   </footer>
 
