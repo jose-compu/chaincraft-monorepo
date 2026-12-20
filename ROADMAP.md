@@ -340,6 +340,94 @@ lockstep across Python, Rust, and TypeScript. Envelope `v` stays 1.
   authenticated and bound to the node identity; which key an address is
   derived from; and which Yggdrasil wire version an interop adapter accepts.
 
+**Node live console and RPC inspection**
+
+A lockstep minor adds an attachable operator surface for a **running** mesh
+node, complementary to the stdin JSON-lines protocol of `cli.node` (interop
+runner and `connect` / `send` / `ids` / `quit`). Mesh gossip and envelope
+`v` stay **1**; inspection uses a separate JSON-RPC 2.0 control plane that
+does not alter wire framing. Working feature id: `cli.console`.
+
+- **CLI entry (`chaincraft console`, alias `attach`).** Interactive REPL and
+  one-shot query mode (`--exec` / `-c`) targeting a node RPC endpoint.
+  Python: `python3 -m chaincraft.console`; Rust: `chaincraft-console`; TypeScript:
+  `chaincraft-ts-console` (Node.js; not bundled in `@chaincraft/core/browser`).
+- **Transports.** Local HTTP POST for request/response; WebSocket (and optional
+  Server-Sent Events) for `subscribe` notifications; optional Unix domain
+  socket / named pipe on platforms that support it. Default bind:
+  `127.0.0.1` with an ephemeral or configurable port, or a filesystem socket
+  path. Remote bind requires explicit `--rpc-addr` (or equivalent) and is
+  discouraged in presets.
+- **Inspection methods (read-only default).**
+  - **Node identity:** `node_info` (implementation string, spec release,
+    peer id / listen address, uptime, active `node.preset` / protocol and
+    consensus labels, wire envelope `v` = 1).
+  - **Peers and transport:** `peers` (addresses, connection state, RTT where
+    available), gossip relay counters, message drop and rejection tallies.
+  - **Consensus and chain:** `consensus_state` (height, round, slot, view as
+    applicable), configured `block_time_ms`, auto-produce paused flag, latest
+    `StateMemento` / Merkle digest, recent blocks or envelopes via
+    `get_block` / `get_envelope`.
+  - **Ledger and mempool:** `state` (balance, UTXO, or CRDT KV snapshot per
+    active preset), `mempool` (pending queue summary).
+- **Live events.** `subscribe` over WebSocket or SSE streams new blocks,
+  consensus round transitions, peer join/leave, and rejected envelopes (with
+  rejection class, not stack traces).
+- **Optional write/admin controls (opt-in).** Disabled unless the node starts
+  with `--rpc-admin` (name illustrative). When enabled, methods may include:
+  `pause_auto_produce` / `resume_auto_produce`, `set_block_time_ms`,
+  `submit` (signed transfer or protocol message), `connect` / `drop_peer`.
+  Bearer token auth via `--rpc-token` or environment variable when any write
+  method is enabled.
+- **Security defaults.** Read-only inspection on loopback only; no anonymous
+  write surface. Admin and token flags are documented as local-operator
+  features, not safe on `0.0.0.0`.
+- **Parity and conformance.** One normative method catalogue and JSON-RPC
+  error code table in `SPEC/features/cli-console.md`; registry entry
+  `cli.console` in `SPEC/features.yaml`; golden request/response and
+  subscription fixtures under `conformance/vectors/cli-console.json`
+  (generated with the first implementation). Python, Rust, and TypeScript
+  MUST return byte-identical JSON for vector cases. Browser mesh clients keep
+  using Playground and `browser.preset`; they do not expose this RPC server.
+
+**Standalone web explorer**
+
+Ships in the same lockstep minor family as `cli.console`, as a separate binary
+so core node installs stay lean. The explorer is a thin HTTP server plus a
+static UI bundle; it talks to any Chaincraft node over the shared JSON-RPC 2.0
+and WebSocket API (`cli.console` on the node). One build works against Python,
+Rust, and TypeScript nodes without reimplementation. Working feature id:
+`cli.explorer`.
+
+- **Executable and entry points.** Standalone `chaincraft-explorer` (or
+  `chaincraft explorer --rpc <url>`) binding loopback by default. Flags pass
+  through RPC base URL, optional bearer token, and listen address for the UI
+  server. Python, Rust, and TypeScript each publish their own explorer binary;
+  behaviour and RPC usage are identical across implementations.
+- **Network and peers (live).** Peer list or simple graph, per-peer connection
+  state, gossip throughput, drop and rejection counters, and `node_info`
+  (implementation version, wire envelope `v` = 1, active preset).
+- **Protocol and consensus (live).** Surfaces the active engine (`pow`, `poa`,
+  `pos`, `pbft`, `poet`, `avalanche`, `beacon`, `pox`, `ouroboros`,
+  `tendermint`, `hotstuff`, and future presets), current height / round / slot /
+  view, configured `block_time_ms`, auto-produce status, quorum or finality
+  progress where the preset exposes it. WebSocket subscriptions mirror
+  `cli.console` `subscribe` for round and block updates.
+- **Blockchain and historical data.** Paginated block list and detail,
+  envelope and transaction feed, mempool / pending queue, state browser
+  (accounts and balances, UTXO sets, CRDT keys, pubsub topics, Merkle and
+  memento digests). Search by block height, envelope or transaction hash,
+  peer id, or address. Historical pages use RPC `get_block`, `get_envelope`,
+  and `state`; optional local index or SQLite cache (opt-in) accelerates
+  repeated scans without changing node wire behaviour.
+- **Security and deployment.** Read-only UI by default; no admin actions in the
+  explorer process. Optional `Authorization: Bearer` header when the target
+  node requires a token. Static assets are prebuilt (no heavyweight SPA
+  runtime shipped with the binary); suitable for air-gapped or CI artifact
+  download. Spec: `SPEC/features/cli-explorer.md`; vectors:
+  `conformance/vectors/cli-explorer.json` for RPC proxy behaviour and fixed
+  UI fixture snapshots where testable without a browser driver.
+
 ### Quantum-Resistant Cryptography Roadmap
 
 This track adds **NIST-standard post-quantum cryptography (PQC)** across Python,
