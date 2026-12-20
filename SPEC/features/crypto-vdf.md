@@ -1,6 +1,6 @@
 # crypto.vdf
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 Sloth VDF: sequential modular square roots, verified by modular squaring.
 

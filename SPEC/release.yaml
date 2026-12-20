@@ -11,7 +11,7 @@
 #   - every markdown file under SPEC/ is listed here
 #   - every listed file contains **Release:** <release>
 
-release: "1.20.2"
+release: "1.21.0"
 wire_protocol: 1
 status: current
 since: "2026-12-17"
@@ -27,6 +27,7 @@ documents:
   - SPEC/features/channel-meshtastic.md
   - SPEC/features/channel-reticulum.md
   - SPEC/features/channel-peer.md
+  - SPEC/features/chain-rewards.md
   - SPEC/features/chain-transfer.md
   - SPEC/features/cli-node.md
   - SPEC/features/consensus-avalanche.md

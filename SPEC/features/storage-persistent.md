@@ -1,6 +1,6 @@
 # storage.persistent
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 Prototype content-addressed message store. It specifies the *semantics*
 of persistence: keys, insertion order, capacity, dump and load.

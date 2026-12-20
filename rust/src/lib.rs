@@ -51,6 +51,7 @@ pub mod preset;
 pub mod preset_auto;
 pub mod pubsub;
 pub mod reticulum;
+pub mod rewards;
 pub mod storage;
 pub mod stream;
 pub mod topic;

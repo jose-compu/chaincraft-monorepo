@@ -1,6 +1,6 @@
 # browser.preset
 
-**Release:** 1.20.2
+**Release:** 1.21.0
 
 JSON configuration that constructs the same protocol objects as `node.preset`
 without a TCP mesh. Envelopes move on caller-attached `webrtc:` links. The
@@ -9,7 +9,8 @@ browser package exports `startBrowser`; Python and Rust expose
 
 ## `start_browser(config)` / `startBrowser(config)`
 
-Uses the same `protocol`, `consensus`, `genesis`, `reward`, `authorities`,
+Uses the same `protocol`, `consensus`, `genesis`, `reward`, `reward_schedule`,
+`authorities`,
 and consensus optional keys as `node.preset`. Unknown keys are rejected.
 `listen` and `udp` are rejected. Every `peers` entry MUST parse as an address
 whose scheme is `webrtc`.

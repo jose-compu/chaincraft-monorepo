@@ -80,6 +80,7 @@ FEATURES = frozenset(
         "protocol.crdt-kv",
         "protocol.dht",
         "chain.transfer",
+        "chain.rewards",
         "node.preset",
         "browser.preset",
         "protocol.chat",

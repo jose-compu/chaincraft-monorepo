@@ -157,6 +157,14 @@ export {
   type ChainDriver,
 } from './chain.ts';
 export {
+  BPS as REWARD_BPS,
+  RewardSchedule,
+  checkedMul as rewardCheckedMul,
+  era as rewardEra,
+  legacyScheduleReport,
+  parseRewardSchedule,
+} from './rewards.ts';
+export {
   makeDriver,
   ouroTable,
   OURO_EPOCH,

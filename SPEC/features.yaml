@@ -709,6 +709,16 @@ features:
       rust:       { state: implemented, since: "2026-11-26" }
       typescript: { state: implemented, since: "2026-11-26" }
 
+  - id: chain.rewards
+    level: 2
+    spec: SPEC/features/chain-rewards.md
+    summary: Block reward schedules and coinbase minting on the transfer chain
+    vectors: conformance/vectors/chain-rewards.json
+    status:
+      python:     { state: implemented, since: "2026-12-20" }
+      rust:       { state: implemented, since: "2026-12-20" }
+      typescript: { state: implemented, since: "2026-12-20" }
+
   - id: protocol.chat
     level: 2
     spec: SPEC/features/protocol-chat.md

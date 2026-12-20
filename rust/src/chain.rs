@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use crate::canonical::{canonical_bytes, JsonValue, MAX_SAFE_INT};
 use crate::crypto::{self, Algorithm};
 use crate::object::merkle_digest;
+use crate::rewards::{legacy_schedule_report, parse_reward_schedule, RewardSchedule};
 
 fn is_int(value: &JsonValue) -> Option<i64> {
     value.as_i64()
@@ -194,7 +195,7 @@ impl ChainMempool {
 }
 
 fn apply_tx(
-    reward: i64,
+    tx_reward: i64,
     _genesis: &BTreeMap<String, i64>,
     tx: &JsonValue,
     producer: &str,
@@ -221,7 +222,7 @@ fn apply_tx(
     if balances.get(recipient).unwrap_or(&0) + amount > MAX_SAFE_INT {
         return false;
     }
-    let producer_credit = fee + reward;
+    let producer_credit = fee + tx_reward;
     if balances.get(producer).unwrap_or(&0) + producer_credit > MAX_SAFE_INT {
         return false;
     }
@@ -256,6 +257,41 @@ fn tx_body(tx: &JsonValue) -> JsonValue {
     JsonValue::Object(parsed)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn apply_block_transactions(
+    tx_reward: i64,
+    legacy_reward: i64,
+    schedule: Option<&RewardSchedule>,
+    genesis: &BTreeMap<String, i64>,
+    txs: &[JsonValue],
+    producer: &str,
+    balances: &mut BTreeMap<String, i64>,
+    nonces: &mut BTreeMap<String, i64>,
+    height: i64,
+) -> Option<i64> {
+    for tx in txs {
+        if !apply_tx(tx_reward, genesis, tx, producer, balances, nonces) {
+            return None;
+        }
+    }
+    if schedule.is_none() {
+        return Some(legacy_reward * txs.len() as i64);
+    }
+    let schedule = schedule.expect("schedule");
+    let mint = schedule.mint(height, balances.values().sum()).ok()?;
+    if mint > 0 {
+        if balances.get(producer).unwrap_or(&0) + mint > MAX_SAFE_INT {
+            return None;
+        }
+        balances.insert(
+            producer.to_owned(),
+            balances.get(producer).unwrap_or(&0) + mint,
+        );
+        nonces.entry(producer.to_owned()).or_insert(0);
+    }
+    Some(mint)
+}
+
 pub trait ChainDriver: Send {
     fn build_proof(&mut self, block: &JsonValue) -> Result<JsonValue, String>;
     fn authorize(&mut self, block: &JsonValue, proof: &JsonValue) -> bool;
@@ -264,7 +300,12 @@ pub trait ChainDriver: Send {
 
 pub struct TransferChain {
     genesis: BTreeMap<String, i64>,
+    legacy_reward: i64,
+    #[allow(dead_code)]
     reward: i64,
+    schedule: Option<RewardSchedule>,
+    tx_reward: i64,
+    last_reward: i64,
     driver: Option<Box<dyn ChainDriver>>,
     blocks: BTreeMap<String, JsonValue>,
     mempool: ChainMempool,
@@ -279,17 +320,32 @@ impl TransferChain {
     pub fn new(
         genesis: BTreeMap<String, i64>,
         reward: i64,
+        reward_schedule: Option<JsonValue>,
         driver: Option<Box<dyn ChainDriver>>,
     ) -> Result<Self, String> {
         if reward < 0 {
             return Err("reward must be >= 0".into());
         }
+        if reward_schedule.is_some() && reward != 0 {
+            return Err("reward and reward_schedule are mutually exclusive".into());
+        }
         let genesis = normalize_genesis(&genesis)?;
+        let genesis_supply: i64 = genesis.values().sum();
+        let legacy_reward = reward;
+        let schedule = match reward_schedule {
+            Some(value) => Some(parse_reward_schedule(&value, genesis_supply)?),
+            None => None,
+        };
+        let tx_reward = if schedule.is_none() { reward } else { 0 };
         let balances = genesis.clone();
         let nonces = genesis.keys().cloned().map(|k| (k, 0)).collect();
         Ok(Self {
             genesis,
-            reward,
+            legacy_reward,
+            reward: legacy_reward,
+            schedule,
+            tx_reward,
+            last_reward: 0,
             driver,
             blocks: BTreeMap::new(),
             mempool: ChainMempool::new(),
@@ -331,7 +387,18 @@ impl TransferChain {
         balances: &mut BTreeMap<String, i64>,
         nonces: &mut BTreeMap<String, i64>,
     ) -> bool {
-        apply_tx(self.reward, &self.genesis, tx, producer, balances, nonces)
+        apply_tx(
+            self.tx_reward,
+            &self.genesis,
+            tx,
+            producer,
+            balances,
+            nonces,
+        )
+    }
+
+    fn circulating(balances: &BTreeMap<String, i64>) -> i64 {
+        balances.values().sum()
     }
 
     fn apply_block_transactions(
@@ -340,13 +407,19 @@ impl TransferChain {
         producer: &str,
         balances: &mut BTreeMap<String, i64>,
         nonces: &mut BTreeMap<String, i64>,
-    ) -> bool {
-        for tx in txs {
-            if !apply_tx(self.reward, &self.genesis, tx, producer, balances, nonces) {
-                return false;
-            }
-        }
-        true
+        height: i64,
+    ) -> Option<i64> {
+        apply_block_transactions(
+            self.tx_reward,
+            self.legacy_reward,
+            self.schedule.as_ref(),
+            &self.genesis,
+            txs,
+            producer,
+            balances,
+            nonces,
+            height,
+        )
     }
 
     fn replay_canonical(&mut self, canon: &[String]) {
@@ -355,6 +428,7 @@ impl TransferChain {
         self.canonical.clear();
         self.height = 0;
         self.tip.clear();
+        self.last_reward = 0;
         for bid in canon {
             let block = match self.blocks.get(bid) {
                 Some(b) => b.clone(),
@@ -364,38 +438,38 @@ impl TransferChain {
                 .as_object()
                 .and_then(|o| o.get("header"))
                 .expect("header");
+            let hdr = header.as_object().expect("header");
+            let height = hdr
+                .get("height")
+                .and_then(JsonValue::as_i64)
+                .expect("height");
             let txs = block
                 .as_object()
                 .and_then(|o| o.get("transactions"))
                 .and_then(JsonValue::as_array)
                 .map(|items| items.to_vec())
                 .unwrap_or_default();
-            let producer = header
-                .as_object()
-                .and_then(|h| h.get("producer"))
+            let producer = hdr
+                .get("producer")
                 .and_then(JsonValue::as_str)
                 .expect("producer");
-            let reward = self.reward;
-            for tx in &txs {
-                if !apply_tx(
-                    reward,
-                    &self.genesis,
-                    tx,
-                    producer,
-                    &mut self.balances,
-                    &mut self.nonces,
-                ) {
-                    return;
-                }
-            }
+            let block_reward = match apply_block_transactions(
+                self.tx_reward,
+                self.legacy_reward,
+                self.schedule.as_ref(),
+                &self.genesis,
+                &txs,
+                producer,
+                &mut self.balances,
+                &mut self.nonces,
+                height,
+            ) {
+                Some(r) => r,
+                None => return,
+            };
+            self.last_reward = block_reward;
             self.canonical.push(bid.to_owned());
-            self.height = header
-                .as_object()
-                .unwrap()
-                .get("height")
-                .unwrap()
-                .as_i64()
-                .unwrap();
+            self.height = height;
             self.tip = bid.to_owned();
         }
     }
@@ -507,13 +581,27 @@ impl TransferChain {
                     .and_then(|h| h.get("producer"))
                     .and_then(JsonValue::as_str)
                     .unwrap();
-                if !self.apply_block_transactions(&ptxs, pprod, &mut balances, &mut nonces) {
+                let pheight = pb
+                    .as_object()
+                    .and_then(|o| o.get("header"))
+                    .and_then(JsonValue::as_object)
+                    .and_then(|h| h.get("height"))
+                    .and_then(JsonValue::as_i64)
+                    .unwrap();
+                if self
+                    .apply_block_transactions(&ptxs, pprod, &mut balances, &mut nonces, pheight)
+                    .is_none()
+                {
                     return false;
                 }
             }
         }
         let producer = hdr.get("producer").unwrap().as_str().unwrap();
-        if !self.apply_block_transactions(txs, producer, &mut balances, &mut nonces) {
+        let height = hdr.get("height").unwrap().as_i64().unwrap();
+        if self
+            .apply_block_transactions(txs, producer, &mut balances, &mut nonces, height)
+            .is_none()
+        {
             return false;
         }
         let snap = JsonValue::object([
@@ -651,6 +739,19 @@ impl TransferChain {
                 break;
             }
         }
+        if let Some(schedule) = &self.schedule {
+            let mint = schedule.mint(height, Self::circulating(&balances))?;
+            if mint > 0 {
+                if balances.get(producer).unwrap_or(&0) + mint > MAX_SAFE_INT {
+                    return Ok(None);
+                }
+                balances.insert(
+                    producer.to_owned(),
+                    balances.get(producer).unwrap_or(&0) + mint,
+                );
+                nonces.entry(producer.to_owned()).or_insert(0);
+            }
+        }
         let snap = JsonValue::object([
             (
                 "balances".into(),
@@ -712,6 +813,14 @@ impl TransferChain {
         true
     }
 
+    fn reward_schedule_report(&self) -> JsonValue {
+        if let Some(schedule) = &self.schedule {
+            JsonValue::Object(schedule.normalized().clone())
+        } else {
+            JsonValue::Object(legacy_schedule_report(self.legacy_reward))
+        }
+    }
+
     pub fn state(&self) -> JsonValue {
         JsonValue::object([
             (
@@ -742,6 +851,12 @@ impl TransferChain {
             ),
             ("height".into(), JsonValue::Number(self.height)),
             ("tip".into(), JsonValue::String(self.tip.clone())),
+            (
+                "total_supply".into(),
+                JsonValue::Number(Self::circulating(&self.balances)),
+            ),
+            ("last_reward".into(), JsonValue::Number(self.last_reward)),
+            ("reward_schedule".into(), self.reward_schedule_report()),
         ])
     }
 }

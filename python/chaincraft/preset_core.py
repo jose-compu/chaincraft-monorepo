@@ -235,6 +235,7 @@ def build_target(config: Mapping[str, Any], *, mesh: bool) -> Tuple[str, Optiona
                 "consensus",
                 "genesis",
                 "reward",
+                "reward_schedule",
                 "authorities",
                 "listen",
                 "peers",
@@ -247,6 +248,7 @@ def build_target(config: Mapping[str, Any], *, mesh: bool) -> Tuple[str, Optiona
                 "consensus",
                 "genesis",
                 "reward",
+                "reward_schedule",
                 "authorities",
                 "webrtc",
                 "peers",
@@ -254,6 +256,8 @@ def build_target(config: Mapping[str, Any], *, mesh: bool) -> Tuple[str, Optiona
             }
         )
         reject_unknown(config, transfer_keys)
+        if "reward" in config and "reward_schedule" in config:
+            raise ValueError("reward and reward_schedule are mutually exclusive")
         consensus = config.get("consensus")
         if not isinstance(consensus, str):
             raise ValueError("consensus required for transfer")
@@ -261,6 +265,7 @@ def build_target(config: Mapping[str, Any], *, mesh: bool) -> Tuple[str, Optiona
         if not isinstance(genesis, dict):
             raise ValueError("genesis required")
         reward = config.get("reward", 0)
+        reward_schedule = config.get("reward_schedule")
         opts: Dict[str, Any] = {}
         if consensus == "poa":
             authorities = config.get("authorities")
@@ -268,7 +273,12 @@ def build_target(config: Mapping[str, Any], *, mesh: bool) -> Tuple[str, Optiona
                 raise ValueError("authorities required for poa")
             opts["authorities"] = authorities
         driver = make_driver(consensus, **opts)
-        chain = TransferChain(genesis, reward=reward, driver=driver)
+        chain = TransferChain(
+            genesis,
+            reward=reward,
+            driver=driver,
+            reward_schedule=reward_schedule,
+        )
         return protocol, chain, None
     if protocol == "balance":
         keys = (

@@ -11,6 +11,11 @@ import {
 } from './canonical.ts';
 import { SCHNORR, sign, validSchnorrPubkey, verify } from './crypto.ts';
 import { merkleDigest } from './object.ts';
+import {
+  legacyScheduleReport,
+  parseRewardSchedule,
+  type RewardSchedule,
+} from './rewards.ts';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const SIG128 = /^[0-9a-f]{128}$/;
@@ -155,7 +160,7 @@ function sortedNumericMap(values: Record<string, number>): Record<string, JsonVa
 }
 
 function applyTx(
-  reward: number,
+  txReward: number,
   tx: JsonValue,
   producer: string,
   balances: Record<string, number>,
@@ -181,7 +186,7 @@ function applyTx(
   const senderBal = balances[sender] ?? 0;
   if (senderBal < amount + fee) return false;
   if ((balances[recipient] ?? 0) + amount > MAX_SAFE_INT) return false;
-  const producerCredit = fee + reward;
+  const producerCredit = fee + txReward;
   if ((balances[producer] ?? 0) + producerCredit > MAX_SAFE_INT) return false;
   balances[sender] = senderBal - amount - fee;
   balances[recipient] = (balances[recipient] ?? 0) + amount;
@@ -235,7 +240,11 @@ export interface ChainDriver {
 
 export class TransferChain {
   private readonly genesis: Record<string, number>;
-  private readonly reward: number;
+  private readonly legacyReward: number;
+  readonly reward: number;
+  private readonly schedule: RewardSchedule | undefined;
+  private readonly txReward: number;
+  private lastReward = 0;
   private driver: ChainDriver | undefined;
   private readonly blocks = new Map<string, JsonValue>();
   private readonly mempool = new ChainMempool();
@@ -249,12 +258,26 @@ export class TransferChain {
     genesis: Readonly<Record<string, number>>,
     reward = 0,
     driver?: ChainDriver,
+    rewardSchedule?: JsonValue | string,
   ) {
     if (!Number.isSafeInteger(reward) || reward < 0) {
       throw new Error('reward must be >= 0');
     }
+    if (rewardSchedule !== undefined && reward !== 0) {
+      throw new Error('reward and reward_schedule are mutually exclusive');
+    }
     this.genesis = normalizeGenesis(genesis);
+    const genesisSupply = Object.values(this.genesis).reduce((a, b) => a + b, 0);
+    this.legacyReward = reward;
     this.reward = reward;
+    this.schedule =
+      rewardSchedule === undefined
+        ? undefined
+        : parseRewardSchedule(
+            typeof rewardSchedule === 'string' ? rewardSchedule : (rewardSchedule as Record<string, JsonValue>),
+            genesisSupply,
+          );
+    this.txReward = this.schedule === undefined ? reward : 0;
     this.driver = driver;
     this.balances = { ...this.genesis };
     this.nonces = Object.fromEntries(Object.keys(this.genesis).map((k) => [k, 0]));
@@ -285,7 +308,11 @@ export class TransferChain {
     balances: Record<string, number>,
     nonces: Record<string, number>,
   ): boolean {
-    return applyTx(this.reward, tx, producer, balances, nonces);
+    return applyTx(this.txReward, tx, producer, balances, nonces);
+  }
+
+  private circulating(balances: Readonly<Record<string, number>>): number {
+    return Object.values(balances).reduce((a, b) => a + b, 0);
   }
 
   private applyBlockTransactions(
@@ -293,11 +320,21 @@ export class TransferChain {
     producer: string,
     balances: Record<string, number>,
     nonces: Record<string, number>,
-  ): boolean {
+    height: number,
+  ): number | undefined {
     for (const tx of txs) {
-      if (!this.applyTxLocal(tx, producer, balances, nonces)) return false;
+      if (!this.applyTxLocal(tx, producer, balances, nonces)) return undefined;
     }
-    return true;
+    if (this.schedule === undefined) {
+      return this.legacyReward * txs.length;
+    }
+    const mint = this.schedule.mint(height, this.circulating(balances));
+    if (mint > 0) {
+      if ((balances[producer] ?? 0) + mint > MAX_SAFE_INT) return undefined;
+      balances[producer] = (balances[producer] ?? 0) + mint;
+      if (nonces[producer] === undefined) nonces[producer] = 0;
+    }
+    return mint;
   }
 
   private replayCanonical(canon: readonly string[]): void {
@@ -306,6 +343,7 @@ export class TransferChain {
     this.canonical = [];
     this.height = 0;
     this.tip = '';
+    this.lastReward = 0;
     for (const bid of canon) {
       const block = this.blocks.get(bid);
       if (block === undefined) return;
@@ -316,13 +354,19 @@ export class TransferChain {
       const txs = obj['transactions'];
       if (header === undefined || !Array.isArray(txs)) return;
       const producer = header['producer'];
-      if (typeof producer !== 'string') return;
-      for (const tx of txs) {
-        if (!applyTx(this.reward, tx, producer, this.balances, this.nonces)) return;
-      }
-      this.canonical.push(bid);
       const height = header['height'];
-      if (isInt(height)) this.height = height;
+      if (typeof producer !== 'string' || !isInt(height)) return;
+      const blockReward = this.applyBlockTransactions(
+        txs,
+        producer,
+        this.balances,
+        this.nonces,
+        height,
+      );
+      if (blockReward === undefined) return;
+      this.lastReward = blockReward;
+      this.canonical.push(bid);
+      this.height = height;
       this.tip = bid;
     }
   }
@@ -417,12 +461,19 @@ export class TransferChain {
         if (!Array.isArray(ptxs) || pheader === undefined) return false;
         const pprod = pheader['producer'];
         if (typeof pprod !== 'string') return false;
-        if (!this.applyBlockTransactions(ptxs, pprod, balances, nonces)) return false;
+        const pheight = pheader['height'];
+        if (!isInt(pheight)) return false;
+        if (this.applyBlockTransactions(ptxs, pprod, balances, nonces, pheight) === undefined) {
+          return false;
+        }
       }
     }
     const producer = hdr['producer'];
     if (typeof producer !== 'string') return false;
-    if (!this.applyBlockTransactions(txs, producer, balances, nonces)) return false;
+    if (!isInt(height)) return false;
+    if (this.applyBlockTransactions(txs, producer, balances, nonces, height) === undefined) {
+      return false;
+    }
     const snap: JsonValue = {
       balances: sortedNumericMap(balances),
       nonces: sortedNumericMap(nonces),
@@ -499,6 +550,14 @@ export class TransferChain {
         break;
       }
     }
+    if (this.schedule !== undefined) {
+      const mint = this.schedule.mint(height, this.circulating(balances));
+      if (mint > 0) {
+        if ((balances[producer] ?? 0) + mint > MAX_SAFE_INT) return undefined;
+        balances[producer] = (balances[producer] ?? 0) + mint;
+        if (nonces[producer] === undefined) nonces[producer] = 0;
+      }
+    }
     const snap: JsonValue = {
       balances: sortedNumericMap(balances),
       nonces: sortedNumericMap(nonces),
@@ -535,6 +594,13 @@ export class TransferChain {
     return true;
   }
 
+  private rewardScheduleReport(): JsonValue {
+    if (this.schedule !== undefined) {
+      return { ...this.schedule.normalized };
+    }
+    return legacyScheduleReport(this.legacyReward);
+  }
+
   state(): JsonValue {
     return {
       balances: sortedNumericMap(this.balances),
@@ -542,6 +608,9 @@ export class TransferChain {
       canonical: this.canonical,
       height: this.height,
       tip: this.tip,
+      total_supply: this.circulating(this.balances),
+      last_reward: this.lastReward,
+      reward_schedule: this.rewardScheduleReport(),
     };
   }
 }

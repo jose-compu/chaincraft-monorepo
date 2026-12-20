@@ -1901,6 +1901,45 @@ def _chain_transfer_replay_step(chain, step, where):
     assert st["tip"] == step["tip"], where
 
 
+def _chain_rewards_replay_step(chain, step, where):
+    _chain_transfer_replay_step(chain, step, where)
+    st = chain.state()
+    if "total_supply" in step:
+        assert st["total_supply"] == step["total_supply"], where
+    if "last_reward" in step:
+        assert st["last_reward"] == step["last_reward"], where
+    if "reward_schedule" in step:
+        assert st["reward_schedule"] == step["reward_schedule"], where
+
+
+@cases("chain-rewards.json", "parse")
+def test_chain_rewards_parse(case):
+    from chaincraft.rewards import parse_reward_schedule
+
+    genesis = load("chain-rewards.json")["genesis"]
+    genesis_supply = sum(genesis.values())
+    with pytest.raises(ValueError, match=case["error"]):
+        parse_reward_schedule(case["value"], genesis_supply)
+
+
+@cases("chain-rewards.json", "replay")
+def test_chain_rewards_replay(case):
+    from chaincraft.chain import TransferChain
+    from chaincraft.chain_driver import make_driver
+
+    genesis = load("chain-rewards.json")["genesis"]
+    driver = make_driver(case["consensus"], **case.get("options", {}))
+    schedule = case.get("reward_schedule")
+    chain = TransferChain(
+        genesis,
+        reward=case["reward"],
+        driver=driver,
+        reward_schedule=schedule,
+    )
+    for index, step in enumerate(case["steps"]):
+        _chain_rewards_replay_step(chain, step, f"{case['name']} step {index}")
+
+
 @cases("chain-transfer.json", "replay")
 def test_chain_transfer_replay(case):
     from chaincraft.chain import TransferChain

@@ -1974,6 +1974,40 @@ fn assert_chain_state(where_: &str, got: &JsonValue, step: &Value) {
             .unwrap(),
         "{where_} tip"
     );
+    if step.get("total_supply").is_some() {
+        assert_eq!(
+            step["total_supply"].as_i64().unwrap(),
+            got.as_object()
+                .unwrap()
+                .get("total_supply")
+                .unwrap()
+                .as_i64()
+                .unwrap(),
+            "{where_} total_supply"
+        );
+    }
+    if step.get("last_reward").is_some() {
+        assert_eq!(
+            step["last_reward"].as_i64().unwrap(),
+            got.as_object()
+                .unwrap()
+                .get("last_reward")
+                .unwrap()
+                .as_i64()
+                .unwrap(),
+            "{where_} last_reward"
+        );
+    }
+    if step.get("reward_schedule").is_some() {
+        assert_eq!(
+            serde_json::to_string(&step["reward_schedule"]).unwrap(),
+            serde_json::to_string(&chaincraft::mesh::json_to_serde(
+                got.as_object().unwrap().get("reward_schedule").unwrap()
+            ))
+            .unwrap(),
+            "{where_} reward_schedule"
+        );
+    }
 }
 
 fn json_i64_map_from_core(value: &JsonValue) -> std::collections::BTreeMap<String, i64> {
@@ -2069,6 +2103,42 @@ fn chain_transfer_run_case(chain: &mut TransferChain, case: &serde_json::Value) 
     }
 }
 
+fn chain_rewards_schedule(case: &serde_json::Value) -> Option<chaincraft::canonical::JsonValue> {
+    case.get("reward_schedule").map(as_core_json)
+}
+
+#[test]
+fn chain_rewards_parse() {
+    use chaincraft::rewards::parse_reward_schedule;
+
+    let doc = load("chain-rewards.json");
+    let genesis_supply: i64 = json_i64_map(&doc["genesis"]).values().sum();
+    for item in doc["parse"].as_array().unwrap() {
+        let name = item["name"].as_str().unwrap();
+        let value = as_core_json(&item["value"]);
+        let want = item["error"].as_str().unwrap();
+        let result = parse_reward_schedule(&value, genesis_supply);
+        assert!(result.is_err(), "{name} expected error");
+        assert_eq!(result.unwrap_err(), want, "{name}");
+    }
+}
+
+#[test]
+fn chain_rewards_replay() {
+    let doc = load("chain-rewards.json");
+    let genesis = json_i64_map(&doc["genesis"]);
+    for case in doc["replay"].as_array().unwrap() {
+        let consensus = case["consensus"].as_str().unwrap();
+        let reward = case["reward"].as_i64().unwrap();
+        let options = as_core_json(&case["options"]);
+        let driver = make_driver(consensus, &options).expect("driver");
+        let schedule = chain_rewards_schedule(case);
+        let mut chain =
+            TransferChain::new(genesis.clone(), reward, schedule, Some(driver)).expect("chain");
+        chain_transfer_run_case(&mut chain, case);
+    }
+}
+
 #[test]
 fn chain_transfer_replay() {
     let doc = load("chain-transfer.json");
@@ -2078,7 +2148,8 @@ fn chain_transfer_replay() {
         let reward = case["reward"].as_i64().unwrap();
         let options = as_core_json(&case["options"]);
         let driver = make_driver(consensus, &options).expect("driver");
-        let mut chain = TransferChain::new(genesis.clone(), reward, Some(driver)).expect("chain");
+        let mut chain =
+            TransferChain::new(genesis.clone(), reward, None, Some(driver)).expect("chain");
         chain_transfer_run_case(&mut chain, case);
     }
 }
@@ -2092,7 +2163,8 @@ fn chain_transfer_cases() {
         let reward = case["reward"].as_i64().unwrap();
         let options = as_core_json(&case["options"]);
         let driver = make_driver(consensus, &options).expect("driver");
-        let mut chain = TransferChain::new(genesis.clone(), reward, Some(driver)).expect("chain");
+        let mut chain =
+            TransferChain::new(genesis.clone(), reward, None, Some(driver)).expect("chain");
         chain_transfer_run_case(&mut chain, case);
     }
 }
@@ -2193,6 +2265,7 @@ fn node_preset_replay() {
     let mut chain = TransferChain::new(
         json_i64_map(&doc["valid_config"]["genesis"]),
         0,
+        None,
         Some(
             make_driver(
                 doc["valid_config"]["consensus"].as_str().unwrap(),

@@ -1,0 +1,223 @@
+{
+  "feature": "chain.rewards",
+  "spec": "SPEC/features/chain-rewards.md",
+  "description": "Block reward schedules on the transfer chain.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "genesis": {
+    "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+    "bob": 50
+  },
+  "parse": [
+    {
+      "name": "unknown name",
+      "value": "nope",
+      "rejects": true,
+      "error": "unknown reward schedule name"
+    },
+    {
+      "name": "unknown kind",
+      "value": {
+        "kind": "bogus",
+        "initial": 1
+      },
+      "rejects": true,
+      "error": "unknown reward schedule kind"
+    },
+    {
+      "name": "bad key",
+      "value": {
+        "kind": "fixed",
+        "initial": 1,
+        "extra": 2
+      },
+      "rejects": true,
+      "error": "unknown reward schedule key: extra"
+    },
+    {
+      "name": "cap low",
+      "value": {
+        "kind": "fixed",
+        "initial": 1,
+        "cap": 1049
+      },
+      "rejects": true,
+      "error": "cap out of range"
+    }
+  ],
+  "replay": [
+    {
+      "consensus": "pow",
+      "name": "fixed schedule pow empty blocks",
+      "options": {},
+      "reward": 0,
+      "steps": [
+        {
+          "op": "produce",
+          "accepted": true,
+          "producer": "alice",
+          "time": 1,
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50,
+            "alice": 1
+          },
+          "canonical": [
+            "28e4d1c9248f681c2d95828e00b3307357630971d01e1ba12176381bfeaeb269"
+          ],
+          "height": 1,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0,
+            "alice": 0
+          },
+          "tip": "28e4d1c9248f681c2d95828e00b3307357630971d01e1ba12176381bfeaeb269",
+          "total_supply": 1051,
+          "last_reward": 1,
+          "reward_schedule": {
+            "kind": "fixed",
+            "initial": 1
+          }
+        },
+        {
+          "op": "produce",
+          "accepted": true,
+          "producer": "alice",
+          "time": 2,
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50,
+            "alice": 2
+          },
+          "canonical": [
+            "28e4d1c9248f681c2d95828e00b3307357630971d01e1ba12176381bfeaeb269",
+            "bce1f9c0ce690e961450edb325b8ae3452ed88d274289a9ba6989a574b021af6"
+          ],
+          "height": 2,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0,
+            "alice": 0
+          },
+          "tip": "bce1f9c0ce690e961450edb325b8ae3452ed88d274289a9ba6989a574b021af6",
+          "total_supply": 1052,
+          "last_reward": 1,
+          "reward_schedule": {
+            "kind": "fixed",
+            "initial": 1
+          }
+        }
+      ],
+      "reward_schedule": "fixed"
+    },
+    {
+      "consensus": "pow",
+      "name": "halving height 1",
+      "options": {},
+      "reward": 0,
+      "steps": [
+        {
+          "op": "produce",
+          "accepted": true,
+          "producer": "alice",
+          "time": 1,
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50,
+            "alice": 50
+          },
+          "canonical": [
+            "c7b2ab6ac287f2d554b0dd6a33e4a6561e007466f906c6139b4371d3b5b13f7d"
+          ],
+          "height": 1,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0,
+            "alice": 0
+          },
+          "tip": "c7b2ab6ac287f2d554b0dd6a33e4a6561e007466f906c6139b4371d3b5b13f7d",
+          "total_supply": 1100,
+          "last_reward": 50,
+          "reward_schedule": {
+            "kind": "halving",
+            "initial": 50,
+            "interval": 4
+          }
+        }
+      ],
+      "reward_schedule": "halving"
+    },
+    {
+      "consensus": "pow",
+      "name": "legacy reward schedule report",
+      "options": {},
+      "reward": 2,
+      "steps": [
+        {
+          "op": "produce",
+          "accepted": true,
+          "producer": "alice",
+          "time": 1,
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50
+          },
+          "canonical": [
+            "d2c7d526a140fe61f76868214066c93d27dc9f57ebf4af2dee22b950ca69e9c0"
+          ],
+          "height": 1,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0
+          },
+          "tip": "d2c7d526a140fe61f76868214066c93d27dc9f57ebf4af2dee22b950ca69e9c0",
+          "total_supply": 1050,
+          "last_reward": 0,
+          "reward_schedule": {
+            "kind": "legacy",
+            "reward": 2
+          }
+        }
+      ]
+    },
+    {
+      "consensus": "pow",
+      "name": "fixed object schedule",
+      "options": {},
+      "reward": 0,
+      "steps": [
+        {
+          "op": "produce",
+          "accepted": true,
+          "producer": "alice",
+          "time": 1,
+          "balances": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 1000,
+            "bob": 50,
+            "alice": 3
+          },
+          "canonical": [
+            "ab977f314fd412c1b621d029d9260c2bb7b115a999c17c0f1a8399e4249967c2"
+          ],
+          "height": 1,
+          "nonces": {
+            "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645": 0,
+            "bob": 0,
+            "alice": 0
+          },
+          "tip": "ab977f314fd412c1b621d029d9260c2bb7b115a999c17c0f1a8399e4249967c2",
+          "total_supply": 1053,
+          "last_reward": 3,
+          "reward_schedule": {
+            "kind": "fixed",
+            "initial": 3
+          }
+        }
+      ],
+      "reward_schedule": {
+        "kind": "fixed",
+        "initial": 3
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from . import crypto
 from .canonical import MAX_SAFE_INT, canonical_bytes, canonical_json
 from .object import merkle_digest
+from .rewards import RewardSchedule, legacy_schedule_report, parse_reward_schedule
 
 __all__ = [
     "TransferChain",
@@ -175,11 +176,21 @@ class TransferChain:
         genesis: Mapping[str, int],
         reward: int = 0,
         driver: Optional[Any] = None,
+        reward_schedule: Optional[Any] = None,
     ) -> None:
         if not _is_int(reward) or reward < 0:
             raise ValueError("reward must be >= 0")
+        if reward_schedule is not None and reward != 0:
+            raise ValueError("reward and reward_schedule are mutually exclusive")
         self._genesis = _normalize_genesis(genesis)
+        genesis_supply = sum(self._genesis.values())
+        self._legacy_reward = reward
         self.reward = reward
+        self._schedule: Optional[RewardSchedule] = None
+        if reward_schedule is not None:
+            self._schedule = parse_reward_schedule(reward_schedule, genesis_supply)
+        self._tx_reward = reward if self._schedule is None else 0
+        self._last_reward = 0
         self._driver = driver
         self._blocks: Dict[str, Dict[str, Any]] = {}
         self._mempool = _ChainMempool()
@@ -239,7 +250,7 @@ class TransferChain:
             return False
         if balances.get(recipient, 0) + amount > MAX_SAFE_INT:
             return False
-        producer_credit = fee + self.reward
+        producer_credit = fee + self._tx_reward
         if balances.get(producer, 0) + producer_credit > MAX_SAFE_INT:
             return False
         balances[sender] = sender_bal - amount - fee
@@ -252,17 +263,30 @@ class TransferChain:
             nonces[producer] = 0
         return True
 
+    def _circulating(self, balances: Mapping[str, int]) -> int:
+        return sum(balances.values())
+
     def _apply_block_transactions(
         self,
         txs: Sequence[Dict[str, Any]],
         producer: str,
         balances: Dict[str, int],
         nonces: Dict[str, int],
-    ) -> bool:
+        height: int,
+    ) -> Optional[int]:
         for tx in txs:
             if not self._apply_tx(tx, producer, balances, nonces):
-                return False
-        return True
+                return None
+        if self._schedule is None:
+            return self._legacy_reward * len(txs)
+        mint = self._schedule.mint(height, self._circulating(balances))
+        if mint > 0:
+            if balances.get(producer, 0) + mint > MAX_SAFE_INT:
+                return None
+            balances[producer] = balances.get(producer, 0) + mint
+            if producer not in nonces:
+                nonces[producer] = 0
+        return mint
 
     def _replay_canonical(self, canon: List[str]) -> None:
         self._balances = dict(self._genesis)
@@ -270,16 +294,23 @@ class TransferChain:
         self._canonical = []
         self._height = 0
         self._tip = ""
+        self._last_reward = 0
         for bid in canon:
             block = self._blocks.get(bid)
             if block is None:
                 return
             header = block["header"]
             txs = block.get("transactions") or []
-            if not self._apply_block_transactions(
-                txs, header["producer"], self._balances, self._nonces
-            ):
+            block_reward = self._apply_block_transactions(
+                txs,
+                header["producer"],
+                self._balances,
+                self._nonces,
+                header["height"],
+            )
+            if block_reward is None:
                 return
+            self._last_reward = block_reward
             self._canonical.append(bid)
             self._height = header["height"]
             self._tip = bid
@@ -347,15 +378,19 @@ class TransferChain:
             chain_prefix = self._canonical_for_parent(parent)
             for pid in chain_prefix:
                 pb = self._blocks[pid]
-                if not self._apply_block_transactions(
+                if self._apply_block_transactions(
                     pb.get("transactions") or [],
                     pb["header"]["producer"],
                     balances,
                     nonces,
-                ):
+                    pb["header"]["height"],
+                ) is None:
                     return False
-        if not self._apply_block_transactions(
-            txs, header["producer"], balances, nonces
+        if (
+            self._apply_block_transactions(
+                txs, header["producer"], balances, nonces, header["height"]
+            )
+            is None
         ):
             return False
         snap = {
@@ -439,6 +474,16 @@ class TransferChain:
                 nonces = trial_non
             else:
                 break
+        if self._schedule is None:
+            pass
+        else:
+            mint = self._schedule.mint(height, self._circulating(balances))
+            if mint > 0:
+                if balances.get(producer, 0) + mint > MAX_SAFE_INT:
+                    return None
+                balances[producer] = balances.get(producer, 0) + mint
+                if producer not in nonces:
+                    nonces[producer] = 0
         snap = {
             "balances": dict(sorted(balances.items())),
             "nonces": dict(sorted(nonces.items())),
@@ -472,6 +517,11 @@ class TransferChain:
                 return False
         return True
 
+    def _reward_schedule_report(self) -> Dict[str, Any]:
+        if self._schedule is not None:
+            return dict(self._schedule.normalized)
+        return legacy_schedule_report(self._legacy_reward)
+
     def state(self) -> Dict[str, Any]:
         return {
             "balances": dict(self._balances),
@@ -479,4 +529,7 @@ class TransferChain:
             "canonical": list(self._canonical),
             "height": self._height,
             "tip": self._tip,
+            "total_supply": self._circulating(self._balances),
+            "last_reward": self._last_reward,
+            "reward_schedule": self._reward_schedule_report(),
         }

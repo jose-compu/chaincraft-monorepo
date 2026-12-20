@@ -6217,6 +6217,147 @@ def protocol_pubsub_vectors() -> Dict[str, Any]:
     }
 
 
+def _chain_rewards_step_state(chain: Any) -> Dict[str, Any]:
+    base = _chain_transfer_step_state(chain)
+    st = chain.state()
+    base["total_supply"] = st["total_supply"]
+    base["last_reward"] = st["last_reward"]
+    base["reward_schedule"] = st["reward_schedule"]
+    return base
+
+
+def _chain_rewards_replay_case(
+    name: str,
+    consensus: str,
+    options: Dict[str, Any],
+    reward: int,
+    reward_schedule: Any,
+    genesis: Dict[str, int],
+) -> Dict[str, Any]:
+    from chaincraft.chain import TransferChain
+    from chaincraft.chain_driver import make_driver
+
+    driver = make_driver(consensus, **options)
+    chain = TransferChain(
+        genesis,
+        reward=reward,
+        driver=driver,
+        reward_schedule=reward_schedule,
+    )
+    steps: List[Dict[str, Any]] = []
+    heights = [1, 2] if name.startswith("fixed schedule") else [1]
+    for height in heights:
+        producer = _chain_transfer_producer(consensus, driver, height)
+        block = chain.produce(height, producer)
+        step: Dict[str, Any] = {
+            "op": "produce",
+            "accepted": block is not None,
+            "producer": producer,
+            "time": height,
+            **_chain_rewards_step_state(chain),
+        }
+        steps.append(step)
+    case: Dict[str, Any] = {
+        "consensus": consensus,
+        "name": name,
+        "options": options,
+        "reward": reward,
+        "steps": steps,
+    }
+    if reward_schedule is not None:
+        case["reward_schedule"] = reward_schedule
+    return case
+
+
+def chain_rewards_vectors() -> Dict[str, Any]:
+    from chaincraft.rewards import parse_reward_schedule
+
+    sender_pk = crypto.public_key(crypto.SCHNORR, SECKEY_B).hex()
+    genesis = {sender_pk: 1000, "bob": 50}
+    genesis_supply = sum(genesis.values())
+    parse_cases = [
+        ("unknown name", "nope", "unknown reward schedule name"),
+        (
+            "unknown kind",
+            {"kind": "bogus", "initial": 1},
+            "unknown reward schedule kind",
+        ),
+        (
+            "bad key",
+            {"kind": "fixed", "initial": 1, "extra": 2},
+            "unknown reward schedule key: extra",
+        ),
+        (
+            "cap low",
+            {"kind": "fixed", "initial": 1, "cap": genesis_supply - 1},
+            "cap out of range",
+        ),
+    ]
+    parse = [
+        {
+            "name": name,
+            "value": value,
+            "rejects": True,
+            "error": error,
+        }
+        for name, value, error in parse_cases
+    ]
+    for item in parse:
+        try:
+            parse_reward_schedule(item["value"], genesis_supply)
+            raise RuntimeError(f"expected reject for {item['name']}")
+        except ValueError as exc:
+            if str(exc) != item["error"]:
+                raise RuntimeError(
+                    f"{item['name']}: expected {item['error']!r}, got {exc!r}"
+                ) from exc
+
+    replay = [
+        _chain_rewards_replay_case(
+            "fixed schedule pow empty blocks",
+            "pow",
+            {},
+            0,
+            "fixed",
+            genesis,
+        ),
+        _chain_rewards_replay_case(
+            "halving height 1",
+            "pow",
+            {},
+            0,
+            "halving",
+            genesis,
+        ),
+        _chain_rewards_replay_case(
+            "legacy reward schedule report",
+            "pow",
+            {},
+            2,
+            None,
+            genesis,
+        ),
+        _chain_rewards_replay_case(
+            "fixed object schedule",
+            "pow",
+            {},
+            0,
+            {"kind": "fixed", "initial": 3},
+            genesis,
+        ),
+    ]
+    return {
+        **header(
+            "chain.rewards",
+            "SPEC/features/chain-rewards.md",
+            "Block reward schedules on the transfer chain.",
+        ),
+        "genesis": genesis,
+        "parse": parse,
+        "replay": replay,
+    }
+
+
 def chain_transfer_vectors() -> Dict[str, Any]:
     from chaincraft.chain import TransferChain, sign_transfer
     from chaincraft.chain_driver import make_driver
@@ -6533,6 +6674,7 @@ def main() -> int:
     write("protocol-chat.json", protocol_chat_vectors())
     write("protocol-pubsub.json", protocol_pubsub_vectors())
     print("\nLevel 2 — transfer chain and preset")
+    write("chain-rewards.json", chain_rewards_vectors())
     write("chain-transfer.json", chain_transfer_vectors())
     write("node-preset.json", node_preset_vectors())
     write("browser-preset.json", browser_preset_vectors())

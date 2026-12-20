@@ -88,6 +88,7 @@ import {
   verifyTransfer,
   makeDriver,
   presetStart,
+  parseRewardSchedule,
 } from '../src/index.ts';
 import { buildRegistry, snapshot } from './conformanceObjects.ts';
 
@@ -962,16 +963,31 @@ function assertChainState(where: string, got: JsonValue, step: Case): void {
   assert.deepEqual(state['canonical'], step['canonical'], `${where} canonical`);
   assert.equal(state['height'], step['height'], `${where} height`);
   assert.equal(state['tip'], step['tip'], `${where} tip`);
+  if (step['total_supply'] !== undefined) {
+    assert.equal(state['total_supply'], step['total_supply'], `${where} total_supply`);
+  }
+  if (step['last_reward'] !== undefined) {
+    assert.equal(state['last_reward'], step['last_reward'], `${where} last_reward`);
+  }
+  if (step['reward_schedule'] !== undefined) {
+    assert.deepEqual(state['reward_schedule'], step['reward_schedule'], `${where} reward_schedule`);
+  }
 }
 
 function runChainTransferCase(
   genesis: Record<string, number>,
   case_: Case,
   verifyTransfer: (tx: JsonValue) => boolean,
+  rewardSchedule?: JsonValue | string,
 ): void {
   const name = String(case_['name']);
   const driver = makeDriver(String(case_['consensus']), case_['options'] as JsonValue);
-  const chain = new TransferChain(genesis, case_['reward'] as number, driver);
+  const chain = new TransferChain(
+    genesis,
+    case_['reward'] as number,
+    driver,
+    rewardSchedule,
+  );
   for (const [index, step] of (case_['steps'] as Case[]).entries()) {
     const where = `${name} step ${index}`;
     const op = step['op'];
@@ -1019,6 +1035,33 @@ test('chain-transfer.json cases', () => {
   const genesis = jsonI64Map(doc['genesis']);
   for (const case_ of (doc['cases'] as Case[] | undefined) ?? []) {
     runChainTransferCase(genesis, case_, verifyTransfer);
+  }
+});
+
+test('chain-rewards.json parse', () => {
+  const doc = load('chain-rewards.json');
+  const genesisSupply = Object.values(jsonI64Map(doc['genesis'])).reduce((a, b) => a + b, 0);
+  for (const item of doc['parse'] as Case[]) {
+    const name = String(item['name']);
+    const value = item['value'] as string | Record<string, JsonValue>;
+    const want = String(item['error']);
+    assert.throws(
+      () => parseRewardSchedule(value, genesisSupply),
+      (err: Error) => {
+        assert.equal(err.message, want, name);
+        return true;
+      },
+      name,
+    );
+  }
+});
+
+test('chain-rewards.json replay', () => {
+  const doc = load('chain-rewards.json');
+  const genesis = jsonI64Map(doc['genesis']);
+  for (const case_ of doc['replay'] as Case[]) {
+    const schedule = case_['reward_schedule'] as JsonValue | string | undefined;
+    runChainTransferCase(genesis, case_, verifyTransfer, schedule);
   }
 });
 

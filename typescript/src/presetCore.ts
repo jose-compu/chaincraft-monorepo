@@ -304,6 +304,7 @@ export function buildTarget(map: Record<string, JsonValue>, mesh: boolean): Pres
           'consensus',
           'genesis',
           'reward',
+          'reward_schedule',
           'authorities',
           'listen',
           'peers',
@@ -315,12 +316,16 @@ export function buildTarget(map: Record<string, JsonValue>, mesh: boolean): Pres
           'consensus',
           'genesis',
           'reward',
+          'reward_schedule',
           'authorities',
           'webrtc',
           'peers',
           'block_time_ms',
         ]);
     rejectUnknown(map, keys);
+    if (map['reward'] !== undefined && map['reward_schedule'] !== undefined) {
+      throw new Error('reward and reward_schedule are mutually exclusive');
+    }
     const consensus = map['consensus'];
     if (typeof consensus !== 'string') throw new Error('consensus required for transfer');
     const genesisVal = map['genesis'];
@@ -328,6 +333,7 @@ export function buildTarget(map: Record<string, JsonValue>, mesh: boolean): Pres
     const genesis = jsonI64Map(genesisVal);
     const reward =
       typeof map['reward'] === 'number' && Number.isSafeInteger(map['reward']) ? map['reward'] : 0;
+    const rewardSchedule = map['reward_schedule'];
     const opts: JsonValue = {};
     if (consensus === 'poa') {
       const authorities = map['authorities'];
@@ -337,7 +343,16 @@ export function buildTarget(map: Record<string, JsonValue>, mesh: boolean): Pres
       (opts as Record<string, JsonValue>)['authorities'] = authorities;
     }
     const driver = makeDriver(consensus, opts);
-    const chain = new TransferChain(genesis, reward, driver);
+    const chain = new TransferChain(
+      genesis,
+      reward,
+      driver,
+      rewardSchedule === undefined
+        ? undefined
+        : typeof rewardSchedule === 'string'
+          ? rewardSchedule
+          : rewardSchedule,
+    );
     return { protocol, chain, object: undefined };
   }
   if (protocol === 'balance') {
