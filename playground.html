@@ -118,6 +118,59 @@
       0%, 100% { opacity: 1; }
       50% { opacity: 0.5; }
     }
+    .pg-hero {
+      text-align: left;
+      padding: 1rem 1.5rem 1.15rem;
+    }
+    .pg-hero-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      max-width: var(--playground);
+      margin: 0 auto;
+    }
+    .pg-hero-mark {
+      width: 2.25rem;
+      height: 2.25rem;
+      flex-shrink: 0;
+      image-rendering: pixelated;
+      filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.35));
+    }
+    .pg-hero-copy {
+      min-width: 0;
+    }
+    .pg-hero h1 {
+      margin: 0 0 0.2rem;
+      font-size: clamp(0.85rem, 2vw, 1rem);
+      line-height: 1.35;
+    }
+    .pg-hero .tagline {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      max-width: none;
+    }
+    .pg-hero-lead {
+      margin: 0.55rem auto 0;
+      max-width: var(--playground);
+      font-size: 0.8125rem;
+      line-height: 1.45;
+      text-align: left;
+    }
+    .pg-hero-lead code {
+      font-size: 0.78em;
+    }
+    #playground-demos {
+      padding: 0.65rem 1.5rem 2rem;
+    }
+    @media (max-width: 800px) {
+      .pg-hero {
+        padding: 0.85rem 1rem 1rem;
+      }
+      #playground-demos {
+        padding: 0.5rem 1rem 1.75rem;
+      }
+    }
   </style>
 </head>
 <body>
@@ -137,13 +190,17 @@
   </header>
 
   <main id="top">
-    <header class="hero">
-      <img class="hero-logo" src="chaincraft-logo-full.png" alt="Chaincraft voxel chain logo" width="200" height="200">
-      <h1>Browser playground</h1>
-      <p class="tagline">Open-source framework for peer-to-peer protocols</p>
-      <p class="section-lead playground-lead">
+    <header class="hero pg-hero">
+      <div class="pg-hero-row">
+        <img class="pg-hero-mark" src="chaincraft-logo.png" alt="" width="36" height="36" aria-hidden="true">
+        <div class="pg-hero-copy">
+          <h1>Browser playground</h1>
+          <p class="tagline">Open-source framework for peer-to-peer protocols</p>
+        </div>
+      </div>
+      <p class="section-lead playground-lead pg-hero-lead">
         Loads <code>@chaincraft/core@1.21.0/browser</code> and <code>peerjs</code> from esm.sh.
-        Pick an example, edit the code on the left, and read console output on the right.
+        Pick an example, edit the code, read console output.
       </p>
     </header>
 
