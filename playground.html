@@ -84,6 +84,40 @@
       font-weight: 500;
       flex-shrink: 0;
     }
+    .pg-connection-status {
+      margin: 0.35rem 0 0;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      width: fit-content;
+      max-width: 100%;
+    }
+    .pg-connection-status[hidden] {
+      display: none !important;
+    }
+    .pg-connection-status.is-pending {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #121820;
+      animation: pg-conn-pulse 1.35s ease-in-out infinite;
+    }
+    .pg-connection-status.is-connected {
+      border-color: var(--grass);
+      color: var(--grass);
+    }
+    .pg-connection-status.is-disconnected,
+    .pg-connection-status.is-error {
+      border-color: #b85c5c;
+      color: #e8a0a0;
+    }
+    @keyframes pg-conn-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
   </style>
 </head>
 <body>
@@ -122,6 +156,7 @@
             <label class="demo-label" for="example-select">Example</label>
             <select id="example-select" class="demo-input demo-input-single" aria-describedby="example-desc"></select>
             <p id="example-desc" class="demo-desc playground-example-desc"></p>
+            <p id="pg-connection-status" class="pg-connection-status pg-live-only" hidden role="status" aria-live="polite"></p>
           </div>
           <div class="playground-actions">
             <div class="playground-actions-primary">
@@ -1080,6 +1115,86 @@ await demoPeerEnvelope(log);`,
       updateInviteButtonState();
     }
 
+    function resetLiveConnectionStatus() {
+      const el = document.getElementById("pg-connection-status");
+      if (!el) return;
+      el.textContent = "";
+      el.hidden = true;
+      el.className = "pg-connection-status pg-live-only";
+    }
+
+    function hostReadyLabel(guestCount) {
+      const n = Math.max(0, guestCount | 0);
+      if (n === 1) return "Host ready (1 peer)";
+      return `Host ready (${n} peers)`;
+    }
+
+    function setLiveConnectionStatus(state) {
+      const el = document.getElementById("pg-connection-status");
+      if (!el) return;
+      const ex = currentExample();
+      if (!ex?.live) {
+        el.hidden = true;
+        return;
+      }
+      el.hidden = false;
+      el.className = "pg-connection-status pg-live-only";
+      let text = "";
+      switch (state.kind) {
+        case "host-register":
+          el.classList.add("is-pending");
+          text = "Registering host peer...";
+          break;
+        case "host-ready":
+          el.classList.add("is-connected");
+          text = hostReadyLabel(state.guestCount);
+          break;
+        case "guest-connecting":
+          el.classList.add("is-pending");
+          text = `Connecting to host ${shortId(state.remote)}...`;
+          break;
+        case "guest-connected":
+          el.classList.add("is-connected");
+          text = `Connected to host ${shortId(state.remote)}`;
+          break;
+        case "guest-disconnected":
+          el.classList.add("is-disconnected");
+          text = "Disconnected from host";
+          break;
+        case "guest-error":
+          el.classList.add("is-error");
+          text = "Could not connect to host";
+          break;
+        default:
+          el.hidden = true;
+          return;
+      }
+      el.textContent = text;
+    }
+
+    function installGuestInitialSyncLog(conn, log) {
+      let count = 0;
+      let timer = null;
+      let done = false;
+      const flush = () => {
+        if (done || count === 0) return;
+        done = true;
+        log(`Synced ${count} message(s) from host`);
+      };
+      conn.on("data", () => {
+        if (done) return;
+        count += 1;
+        clearTimeout(timer);
+        timer = setTimeout(flush, 80);
+      });
+    }
+
+    function wireGuestConnectionLifecycle(conn, remoteId) {
+      conn.on("close", () => {
+        setLiveConnectionStatus({ kind: "guest-disconnected" });
+      });
+    }
+
     function updateInviteButtonState() {
       const ex = currentExample();
       const live = !!ex?.live;
@@ -1438,6 +1553,11 @@ await demoPeerEnvelope(log);`,
         if (prev.presetHandle?.close) prev.presetHandle.close();
         prev.close();
       }
+      resetLiveConnectionStatus();
+      const pendingHost = params().peer;
+      if (pendingHost) {
+        setLiveConnectionStatus({ kind: "guest-connecting", remote: pendingHost });
+      }
       clearHostPeerId();
       const s = {
         closed: false,
@@ -1465,8 +1585,11 @@ await demoPeerEnvelope(log);`,
       return { peer, id };
     }
 
-    async function dialHost(session, remoteId) {
+    async function dialHost(session, remoteId, log) {
+      if (log) log("Joining live session as guest: registering with PeerJS broker...");
+      setLiveConnectionStatus({ kind: "guest-connecting", remote: remoteId });
       const { peer, id } = await openLocalPeer(session);
+      if (log) log(`Peer registered as webrtc:${id}. Dialing host ${remoteId}...`);
       const conn = peer.connect(remoteId, { reliable: true });
       if (!conn) throw new Error("could not create a data connection");
       await new Promise((resolve, reject) => {
@@ -1481,15 +1604,21 @@ await demoPeerEnvelope(log);`,
           () => finish(new Error(`timed out after ${CONNECT_TIMEOUT_MS / 1000} s waiting for the connection to open`)),
           CONNECT_TIMEOUT_MS,
         );
-        conn.on("open", () => finish());
+        conn.on("open", () => {
+          if (log) log(`Connected to host ${remoteId}. Waiting for state sync...`);
+          setLiveConnectionStatus({ kind: "guest-connected", remote: remoteId });
+          finish();
+        });
         conn.on("error", (err) => finish(new Error(reasonOf(err))));
         conn.on("close", () => finish(new Error("connection closed before it opened")));
         peer.on("error", (err) => finish(new Error(reasonOf(err))));
       });
+      wireGuestConnectionLifecycle(conn, remoteId);
       return { peer, id, conn };
     }
 
     function unreachable(log, remote, err) {
+      setLiveConnectionStatus({ kind: "guest-error" });
       log(`Could not reach host ${remote}: ${reasonOf(err)}. The host tab may be closed or unreachable.`);
     }
 
@@ -1500,13 +1629,13 @@ await demoPeerEnvelope(log);`,
       if (remote) {
         let dialed;
         try {
-          dialed = await dialHost(session, remote);
+          dialed = await dialHost(session, remote, log);
         } catch (err) {
           unreachable(log, remote, err);
           return;
         }
         const { conn, id } = dialed;
-        log(`connected to host ${remote}`);
+        installGuestInitialSyncLog(conn, log);
         const reply = new Promise((resolve) => {
           const t = setTimeout(() => resolve(null), CONNECT_TIMEOUT_MS);
           conn.on("data", (data) => { clearTimeout(t); resolve(asText(data)); });
@@ -1530,12 +1659,22 @@ await demoPeerEnvelope(log);`,
         conn.on("close", () => log("host closed the connection."));
         return;
       }
+      setLiveConnectionStatus({ kind: "host-register" });
       const { peer, id } = await openLocalPeer(session);
       setHostPeerId(id);
+      let guestCount = 0;
+      const refreshHostGuests = () => {
+        setLiveConnectionStatus({ kind: "host-ready", guestCount });
+      };
+      refreshHostGuests();
       const seen = new Set();
       peer.on("connection", (conn) => {
         const guest = conn.peer;
-        conn.on("open", () => log(`peer joined: ${guest}`));
+        conn.on("open", () => {
+          guestCount += 1;
+          refreshHostGuests();
+          log(`peer joined: ${guest}`);
+        });
         conn.on("data", (data) => {
           const text = asText(data);
           let env;
@@ -1559,7 +1698,11 @@ await demoPeerEnvelope(log);`,
           conn.send(ack.toJson());
           log(`replied to ${guest} with ${ack.id.slice(0, 12)}`);
         });
-        conn.on("close", () => log(`peer left: ${guest}`));
+        conn.on("close", () => {
+          guestCount = Math.max(0, guestCount - 1);
+          refreshHostGuests();
+          log(`peer left: ${guest}`);
+        });
       });
       log(`host ready webrtc:${id}\nShare your invite link. Keep this tab open.`);
     }
@@ -1640,14 +1783,14 @@ await demoPeerEnvelope(log);`,
       if (remote) {
         let dialed;
         try {
-          dialed = await dialHost(session, remote);
+          dialed = await dialHost(session, remote, log);
         } catch (err) {
           unreachable(log, remote, err);
           return;
         }
         const { conn, id } = dialed;
         const hostAddr = `webrtc:${remote}`;
-        log(`connected to host ${remote}`);
+        installGuestInitialSyncLog(conn, log);
         const handle = startBrowser({ ...cfg, block_time_ms: presetBlockTimeMs(), webrtc: `webrtc:${id}`, peers: [hostAddr] });
         wireBlocktimeControls(handle, session, name);
         handle.attach(hostAddr, new MemoryLink((text) => { remember(text); conn.send(text); }));
@@ -1672,12 +1815,17 @@ await demoPeerEnvelope(log);`,
         return;
       }
 
+      setLiveConnectionStatus({ kind: "host-register" });
       const { peer, id } = await openLocalPeer(session);
       setHostPeerId(id);
       const hostAddr = `webrtc:${id}`;
       const handle = startBrowser({ ...cfg, block_time_ms: presetBlockTimeMs(), webrtc: hostAddr, peers: [] });
       wireBlocktimeControls(handle, session, name);
       const guests = new Map();
+      const refreshHostGuests = () => {
+        setLiveConnectionStatus({ kind: "host-ready", guestCount: guests.size });
+      };
+      refreshHostGuests();
 
       const relayFrom = (fromAddr, text, envId) => {
         for (const [raddr, c] of guests) {
@@ -1697,6 +1845,7 @@ await demoPeerEnvelope(log);`,
           handle.attach(raddr, new MemoryLink((text) => { remember(text); conn.send(text); }));
           handle.take(raddr);
           guests.set(raddr, conn);
+          refreshHostGuests();
           log(`peer joined: ${raddr}`);
           for (const text of history) conn.send(text);
           log(`sent ${history.length} stored message(s) to ${raddr} for sync`);
@@ -1716,7 +1865,10 @@ await demoPeerEnvelope(log);`,
           refreshAccountBalancesPanel(handle, name);
         });
         conn.on("close", () => {
-          if (guests.delete(raddr)) log(`peer left: ${raddr}`);
+          if (guests.delete(raddr)) {
+            refreshHostGuests();
+            log(`peer left: ${raddr}`);
+          }
         });
       });
       log(JSON.stringify(handle.ready("chaincraft-browser/1.21.0"), null, 2));
@@ -1827,6 +1979,7 @@ await demoPeerEnvelope(log);`,
       const btWrap = document.getElementById("pg-blocktime-wrap");
       if (btWrap) btWrap.hidden = !(live && ex.preset);
       if (!(live && ex.preset)) resetBlocktimeToggle();
+      if (!live) resetLiveConnectionStatus();
       if (!exampleShowsBalances(ex)) hideAccountBalancesPanel();
       document.getElementById("example-desc").textContent = ex.desc;
       updateInviteButtonState();
@@ -1937,6 +2090,7 @@ await demoPeerEnvelope(log);`,
     window.__PG_EXAMPLES = [...examplesById.keys()];
 
     if (boot.peer) {
+      setLiveConnectionStatus({ kind: "guest-connecting", remote: boot.peer });
       queueMicrotask(() => document.getElementById("pg-run").click());
     }
   </script>
