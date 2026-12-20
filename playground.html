@@ -7,6 +7,84 @@
   <title>Playground | Chaincraft 1.21.0</title>
   <link rel="stylesheet" href="styles.css?v=14">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
+  <style>
+    .pg-balances-panel {
+      margin-bottom: 1rem;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      border-radius: 2px;
+    }
+    .pg-balances-panel[hidden] {
+      display: none !important;
+    }
+    .pg-balances-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 0.75rem;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      background: #12161c;
+    }
+    .pg-balances-title {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .pg-balances-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .pg-balance-badge {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .pg-balances-body {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+      gap: 0.45rem;
+      padding: 0.65rem 0.75rem 0.75rem;
+    }
+    .pg-balance-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid #2a323c;
+      background: var(--code-bg);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+    .pg-balance-account {
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: default;
+      border-bottom: 1px dotted transparent;
+    }
+    .pg-balance-account:hover {
+      border-bottom-color: var(--text-muted);
+    }
+    .pg-balance-amount {
+      color: var(--grass);
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+  </style>
 </head>
 <body>
   <header class="site-header">
@@ -77,6 +155,19 @@
           </div>
         </div>
 
+        <aside
+          id="pg-balances-panel"
+          class="pg-balances-panel"
+          hidden
+          aria-label="Account balances"
+        >
+          <div class="pg-balances-header">
+            <span class="pg-balances-title">Account balances</span>
+            <span class="pg-balances-badges" id="pg-balances-badges"></span>
+          </div>
+          <div class="pg-balances-body" id="pg-balances-list"></div>
+        </aside>
+
         <div class="playground-frame">
           <div class="playground-pane playground-pane-code">
             <div class="pane-chrome">
@@ -127,6 +218,219 @@
       return name === "transfer-poa" || name === "transfer-pow";
     }
 
+    const BALANCE_PRESETS = new Set(["transfer-poa", "transfer-pow", "balance", "utxo"]);
+
+    const KNOWN_ACCOUNT_LABELS = {
+      alice: "alice",
+      bob: "bob",
+      carol: "carol",
+    };
+
+    function presetShowsBalances(name) {
+      return BALANCE_PRESETS.has(name);
+    }
+
+    function exampleShowsBalances(ex) {
+      if (!ex) return false;
+      if (ex.preset && presetShowsBalances(ex.preset)) return true;
+      return [
+        "transfer-poa-offline",
+        "balance-offline",
+        "utxo-offline",
+      ].includes(ex.id);
+    }
+
+    function formatAccountKey(key) {
+      const pk = String(key);
+      if (pk === DEMO_TRANSFER_PK) {
+        return { label: "demo-sender", title: pk };
+      }
+      if (KNOWN_ACCOUNT_LABELS[pk]) {
+        return { label: KNOWN_ACCOUNT_LABELS[pk], title: pk };
+      }
+      if (pk.length > 20 && /^[0-9a-f]+$/i.test(pk)) {
+        return { label: `${pk.slice(0, 8)}...${pk.slice(-4)}`, title: pk };
+      }
+      return { label: pk, title: pk };
+    }
+
+    function utxoAmount(entry) {
+      if (!entry || typeof entry !== "object") return 0;
+      const n = entry.amount ?? entry.value;
+      return Number.isFinite(Number(n)) ? Number(n) : 0;
+    }
+
+    function balancesFromState(state, presetName) {
+      const totals = new Map();
+      if (!state || typeof state !== "object") return totals;
+
+      if (presetName === "utxo") {
+        const utxos = state.utxos;
+        if (Array.isArray(utxos)) {
+          for (const u of utxos) {
+            if (!u || !u.owner) continue;
+            totals.set(u.owner, (totals.get(u.owner) || 0) + utxoAmount(u));
+          }
+        } else if (utxos && typeof utxos === "object") {
+          for (const u of Object.values(utxos)) {
+            if (!u || !u.owner) continue;
+            totals.set(u.owner, (totals.get(u.owner) || 0) + utxoAmount(u));
+          }
+        }
+        if (totals.size === 0 && state.balances) {
+          for (const [k, v] of Object.entries(state.balances)) {
+            totals.set(k, Number(v));
+          }
+        }
+        return totals;
+      }
+
+      if (state.balances && typeof state.balances === "object") {
+        for (const [k, v] of Object.entries(state.balances)) {
+          totals.set(k, Number(v));
+        }
+      }
+      return totals;
+    }
+
+    function formatAccountBalancesLines(state, presetName) {
+      const totals = balancesFromState(state, presetName);
+      if (!totals.size) return ["(no balances)"];
+      const rows = [...totals.entries()].sort((a, b) => {
+        if (b[1] !== a[1]) return b[1] - a[1];
+        return formatAccountKey(a[0]).label.localeCompare(formatAccountKey(b[0]).label);
+      });
+      return rows.map(([acct, amt]) => {
+        const { label } = formatAccountKey(acct);
+        return `  ${label}: ${amt}`;
+      });
+    }
+
+    function formatAccountBalancesText(state, presetName) {
+      const lines = formatAccountBalancesLines(state, presetName);
+      const header = presetName === "utxo" ? "UTXO balances (aggregated):" : "Account balances:";
+      return `${header}\n${lines.join("\n")}`;
+    }
+
+    function logAccountBalances(state, presetName, log) {
+      log(formatAccountBalancesText(state, presetName));
+    }
+
+    function hideAccountBalancesPanel() {
+      const panel = document.getElementById("pg-balances-panel");
+      const list = document.getElementById("pg-balances-list");
+      const badges = document.getElementById("pg-balances-badges");
+      if (panel) panel.hidden = true;
+      if (list) list.replaceChildren();
+      if (badges) badges.replaceChildren();
+    }
+
+    function refreshAccountBalancesPanel(handle, presetName) {
+      const panel = document.getElementById("pg-balances-panel");
+      const list = document.getElementById("pg-balances-list");
+      const badges = document.getElementById("pg-balances-badges");
+      if (!panel || !list || !badges || !handle || !presetShowsBalances(presetName)) {
+        hideAccountBalancesPanel();
+        return;
+      }
+
+      let state;
+      try {
+        state = handle.state();
+      } catch {
+        hideAccountBalancesPanel();
+        return;
+      }
+
+      const totals = balancesFromState(state, presetName);
+      if (!totals.size) {
+        hideAccountBalancesPanel();
+        return;
+      }
+
+      panel.hidden = false;
+      badges.replaceChildren();
+
+      const supply = state.total_supply;
+      const lastReward = state.last_reward;
+      const height = state.height;
+      if (supply != null) {
+        const el = document.createElement("span");
+        el.className = "pg-balance-badge";
+        el.textContent = `Supply ${supply}`;
+        badges.appendChild(el);
+      }
+      if (lastReward != null) {
+        const el = document.createElement("span");
+        el.className = "pg-balance-badge";
+        const hTxt = height != null ? ` @ h${height}` : "";
+        el.textContent = `Reward ${lastReward}${hTxt}`;
+        badges.appendChild(el);
+      }
+
+      list.replaceChildren();
+      const rows = [...totals.entries()].sort((a, b) => {
+        if (b[1] !== a[1]) return b[1] - a[1];
+        return formatAccountKey(a[0]).label.localeCompare(formatAccountKey(b[0]).label);
+      });
+      for (const [acct, amt] of rows) {
+        const { label, title } = formatAccountKey(acct);
+        const row = document.createElement("div");
+        row.className = "pg-balance-row";
+        const nameEl = document.createElement("span");
+        nameEl.className = "pg-balance-account";
+        nameEl.textContent = label;
+        nameEl.title = title;
+        const amtEl = document.createElement("span");
+        amtEl.className = "pg-balance-amount";
+        amtEl.textContent = String(amt);
+        row.append(nameEl, amtEl);
+        list.appendChild(row);
+      }
+    }
+
+    function stopBalancePanelWatch(session) {
+      if (session?.balanceWatchTimer) {
+        clearInterval(session.balanceWatchTimer);
+        session.balanceWatchTimer = null;
+      }
+      session.balancePreset = null;
+      hideAccountBalancesPanel();
+    }
+
+    function installBalancePanelWatch(handle, session, presetName) {
+      stopBalancePanelWatch(session);
+      if (!presetShowsBalances(presetName)) return;
+
+      session.balancePreset = presetName;
+      const tick = () => {
+        if (session.closed) {
+          stopBalancePanelWatch(session);
+          return;
+        }
+        refreshAccountBalancesPanel(handle, presetName);
+      };
+
+      if (typeof handle.produce === "function") {
+        const origProduce = handle.produce.bind(handle);
+        handle.produce = (...args) => {
+          const block = origProduce(...args);
+          tick();
+          return block;
+        };
+      }
+
+      const origSubmit = handle.submit.bind(handle);
+      handle.submit = (message) => {
+        const ok = origSubmit(message);
+        if (ok) tick();
+        return ok;
+      };
+
+      session.balanceWatchTimer = setInterval(tick, 400);
+      tick();
+    }
+
     function applyBlocktimeToSelect(ms) {
       const select = document.getElementById("pg-blocktime-ms");
       if (!select || !Number.isFinite(ms) || ms <= 0 || !Number.isInteger(ms)) return;
@@ -174,7 +478,7 @@
       return 2000;
     }
 
-    function wireBlocktimeControls(handle, session) {
+    function wireBlocktimeControls(handle, session, presetName) {
       session.presetHandle = handle;
       const toggle = document.getElementById("pg-blocktime-toggle");
       const select = document.getElementById("pg-blocktime-ms");
@@ -188,6 +492,9 @@
       handle.resumeAutoProduce();
       toggle.onclick = () => { autoOn = !autoOn; sync(); };
       select.onchange = () => handle.setBlockTimeMs(presetBlockTimeMs());
+      if (presetName && presetShowsBalances(presetName)) {
+        installBalancePanelWatch(handle, session, presetName);
+      }
     }
     let lib;
 
@@ -434,8 +741,9 @@ connectBrowserHandles(alice, 'webrtc:alice-tx', bob, 'webrtc:bob-tx');
 
 const block = alice.produce(Math.floor(Date.now() / 1000), 'alice');
 log('produced:', block !== undefined);
-log('alice state:', JSON.stringify(alice.state()));
-log('bob state:', JSON.stringify(bob.state()));`,
+logAccountBalances(alice.state(), 'transfer-poa', log);
+log('bob:', '');
+logAccountBalances(bob.state(), 'transfer-poa', log);`,
           },
           {
             id: "pbft-offline",
@@ -538,9 +846,9 @@ log('state:', JSON.stringify(node.state()));`,
             desc: "Account balances with nonce-checked transfers on the balance preset.",
             live: false,
             code: `const node = startBrowser({ protocol: 'balance', genesis: { alice: 100, bob: 10 }, webrtc: 'webrtc:bal', peers: [] });
-log('before:', JSON.stringify(node.state().balances));
+logAccountBalances(node.state(), 'balance', log);
 log('xfer:', node.submit({ ledger: 'balance', sender: 'alice', recipient: 'bob', amount: 5, fee: 1, nonce: 0 }));
-log('after:', JSON.stringify(node.state()));`,
+logAccountBalances(node.state(), 'balance', log);`,
           },
           {
             id: "utxo-offline",
@@ -548,12 +856,12 @@ log('after:', JSON.stringify(node.state()));`,
             desc: "Spend genesis UTXOs with fee-balanced outputs on the utxo preset.",
             live: false,
             code: `const node = startBrowser({ protocol: 'utxo', genesis: { alice: 50 }, webrtc: 'webrtc:utxo', peers: [] });
-log('start:', JSON.stringify(node.state()));
+logAccountBalances(node.state(), 'utxo', log);
 log('spend:', node.submit({
   ledger: 'utxo', fee: 0, inputs: ['genesis:alice'],
   outputs: [{ owner: 'bob', value: 40 }, { owner: 'alice', value: 10 }],
 }));
-log('state:', JSON.stringify(node.state()));`,
+logAccountBalances(node.state(), 'utxo', log);`,
           },
         ],
       },
@@ -1108,6 +1416,7 @@ await demoPeerEnvelope(log);`,
     function newSession(cardId) {
       const prev = sessions.get(cardId);
       if (prev) {
+        stopBalancePanelWatch(prev);
         if (prev.presetHandle?.close) prev.presetHandle.close();
         prev.close();
       }
@@ -1287,6 +1596,7 @@ await demoPeerEnvelope(log);`,
           if (!ok) { log("action rejected by the preset"); return; }
           const st = handle.state();
           log(`state: ${JSON.stringify(st)}`);
+          refreshAccountBalancesPanel(handle, name);
           if (st.total_supply != null) {
             log(`supply=${st.total_supply} last_reward=${st.last_reward}`);
           }
@@ -1299,6 +1609,7 @@ await demoPeerEnvelope(log);`,
             if (!runTransferAction(handle, log)) return;
             const st = handle.state();
             log(`state: ${JSON.stringify(st)}`);
+            refreshAccountBalancesPanel(handle, name);
             log(`supply=${st.total_supply} last_reward=${st.last_reward}`);
           };
         } else {
@@ -1319,7 +1630,7 @@ await demoPeerEnvelope(log);`,
         const hostAddr = `webrtc:${remote}`;
         log(`connected to host ${remote}`);
         const handle = startBrowser({ ...cfg, block_time_ms: presetBlockTimeMs(), webrtc: `webrtc:${id}`, peers: [hostAddr] });
-        wireBlocktimeControls(handle, session);
+        wireBlocktimeControls(handle, session, name);
         handle.attach(hostAddr, new MemoryLink((text) => { remember(text); conn.send(text); }));
         conn.on("data", (data) => {
           const text = asText(data);
@@ -1328,12 +1639,15 @@ await demoPeerEnvelope(log);`,
           remember(text);
           const after = JSON.stringify(handle.state());
           if (!ok) log("ignored invalid message from host");
-          else if (before !== after) log(`state update: ${after}`);
-          else log(`received message from host (state unchanged): ${after}`);
+          else if (before !== after) {
+            log(`state update: ${after}`);
+            refreshAccountBalancesPanel(handle, name);
+          } else log(`received message from host (state unchanged): ${after}`);
         });
         conn.on("close", () => log("host closed the connection. The host tab may have been closed."));
         log(`joined host ${remote} as ${protocol} peer webrtc:${id}`);
         log(`state: ${JSON.stringify(handle.state())}`);
+        refreshAccountBalancesPanel(handle, name);
         log("The host syncs its stored messages on join. Use the action button to add a block or message.");
         setupActions(handle, `peer-${shortId(id)}`);
         return;
@@ -1343,7 +1657,7 @@ await demoPeerEnvelope(log);`,
       setHostPeerId(id);
       const hostAddr = `webrtc:${id}`;
       const handle = startBrowser({ ...cfg, block_time_ms: presetBlockTimeMs(), webrtc: hostAddr, peers: [] });
-      wireBlocktimeControls(handle, session);
+      wireBlocktimeControls(handle, session, name);
       const guests = new Map();
 
       const relayFrom = (fromAddr, text, envId) => {
@@ -1380,6 +1694,7 @@ await demoPeerEnvelope(log);`,
           log(`received ${env.type} ${env.id.slice(0, 12)} from ${raddr}`);
           relayFrom(raddr, text, env.id);
           log(`state: ${JSON.stringify(handle.state())}`);
+          refreshAccountBalancesPanel(handle, name);
         });
         conn.on("close", () => {
           if (guests.delete(raddr)) log(`peer left: ${raddr}`);
@@ -1387,6 +1702,7 @@ await demoPeerEnvelope(log);`,
       });
       log(JSON.stringify(handle.ready("chaincraft-browser/1.21.0"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
+      refreshAccountBalancesPanel(handle, name);
       log(`host ready webrtc:${id}\nShare the invite link and keep this tab open.`);
       setupActions(handle, "host");
     }
@@ -1491,6 +1807,7 @@ await demoPeerEnvelope(log);`,
       if (transferBtn) transferBtn.disabled = true;
       const btWrap = document.getElementById("pg-blocktime-wrap");
       if (btWrap) btWrap.hidden = !(live && ex.preset);
+      if (!exampleShowsBalances(ex)) hideAccountBalancesPanel();
       document.getElementById("example-desc").textContent = ex.desc;
       updateInviteButtonState();
     }
@@ -1545,6 +1862,9 @@ await demoPeerEnvelope(log);`,
           demoBrowserPreset,
           connectBrowserHandles,
           runPresetAction,
+          logAccountBalances,
+          formatAccountBalancesText,
+          balancesFromState,
           document,
           PEERJS_URL,
         };
