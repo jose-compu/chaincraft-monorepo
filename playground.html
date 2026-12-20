@@ -1601,6 +1601,195 @@ await demoPeerEnvelope(log);`,
       right.attach(leftAddr, new MemoryLink((text) => left.deliver(rightAddr, text)));
     }
 
+    const PG_BC_PREFIX = "chaincraft-pg-";
+    const PG_BC_GRACE_MS = 2500;
+
+    function playgroundIceConfig() {
+      return {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" },
+          { urls: "stun:stun.cloudflare.com:3478" },
+        ],
+      };
+    }
+
+    function attachWebRtcIceLogging(conn, log) {
+      if (!log) return;
+      const watch = () => {
+        const pc = conn.peerConnection;
+        if (!pc) return false;
+        const reportIfBad = () => {
+          if (conn.open) return;
+          const ice = pc.iceConnectionState;
+          const cs = pc.connectionState;
+          if (ice === "failed" || ice === "disconnected" || cs === "failed" || cs === "disconnected") {
+            log(`WebRTC ICE state: iceConnectionState=${ice} connectionState=${cs}`);
+          }
+        };
+        pc.addEventListener("iceconnectionstatechange", reportIfBad);
+        pc.addEventListener("connectionstatechange", reportIfBad);
+        reportIfBad();
+        return true;
+      };
+      if (!watch()) {
+        let tries = 0;
+        const iv = setInterval(() => {
+          tries += 1;
+          if (watch() || conn.open || tries > 40) clearInterval(iv);
+        }, 50);
+      }
+    }
+
+    function makeConnEmitter() {
+      const handlers = { open: [], data: [], close: [], error: [] };
+      return {
+        on(event, fn) {
+          if (handlers[event]) handlers[event].push(fn);
+        },
+        _emit(event, arg) {
+          for (const fn of handlers[event] || []) {
+            try { fn(arg); } catch {}
+          }
+        },
+      };
+    }
+
+    function createHostBroadcastConn(channel, hostId, guestId) {
+      const bus = makeConnEmitter();
+      let open = false;
+      let dead = false;
+      const conn = {
+        peer: guestId,
+        get open() { return open; },
+        send(text) {
+          channel.postMessage({ kind: "data", from: hostId, to: guestId, text });
+        },
+        on: bus.on.bind(bus),
+        close() {
+          if (dead) return;
+          dead = true;
+          open = false;
+          bus._emit("close");
+        },
+        _markOpen() {
+          if (dead || open) return;
+          open = true;
+          bus._emit("open");
+        },
+        _onData(text) {
+          bus._emit("data", text);
+        },
+        _onRemoteClose() {
+          if (dead) return;
+          dead = true;
+          open = false;
+          bus._emit("close");
+        },
+      };
+      return conn;
+    }
+
+    function openPlaygroundHostBroadcast(session, hostId, onConnection) {
+      if (typeof BroadcastChannel === "undefined") return;
+      const channel = new BroadcastChannel(`${PG_BC_PREFIX}${hostId}`);
+      session._pgBroadcastHost = channel;
+      const byGuest = new Map();
+      channel.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg || typeof msg !== "object" || session.closed) return;
+        if (msg.kind === "join" && typeof msg.from === "string" && msg.from) {
+          let conn = byGuest.get(msg.from);
+          if (!conn) {
+            conn = createHostBroadcastConn(channel, hostId, msg.from);
+            byGuest.set(msg.from, conn);
+            onConnection(conn);
+            queueMicrotask(() => {
+              channel.postMessage({ kind: "welcome", to: msg.from, from: hostId });
+              conn._markOpen();
+            });
+          } else {
+            channel.postMessage({ kind: "welcome", to: msg.from, from: hostId });
+            if (!conn.open) queueMicrotask(() => conn._markOpen());
+          }
+        } else if (msg.kind === "data" && typeof msg.from === "string" && msg.text != null) {
+          const conn = byGuest.get(msg.from);
+          if (conn && conn.open) conn._onData(msg.text);
+        } else if (msg.kind === "leave" && typeof msg.from === "string") {
+          const conn = byGuest.get(msg.from);
+          if (conn) {
+            byGuest.delete(msg.from);
+            conn._onRemoteClose();
+          }
+        }
+      };
+    }
+
+    function dialHostViaBroadcast(session, localId, remoteId) {
+      if (typeof BroadcastChannel === "undefined") {
+        return Promise.reject(new Error("BroadcastChannel is not available"));
+      }
+      return new Promise((resolve, reject) => {
+        const channel = new BroadcastChannel(`${PG_BC_PREFIX}${remoteId}`);
+        session._pgBroadcastGuest = channel;
+        const bus = makeConnEmitter();
+        let open = false;
+        let settled = false;
+        const conn = {
+          peer: remoteId,
+          get open() { return open; },
+          send(text) {
+            channel.postMessage({ kind: "data", from: localId, to: remoteId, text });
+          },
+          on: bus.on.bind(bus),
+          close() {
+            if (conn._closed) return;
+            conn._closed = true;
+            try { channel.postMessage({ kind: "leave", from: localId }); } catch {}
+            try { channel.close(); } catch {}
+            open = false;
+            bus._emit("close");
+          },
+          _closed: false,
+        };
+
+        const fail = (err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(welcomeTimer);
+          try { channel.close(); } catch {}
+          reject(err instanceof Error ? err : new Error(String(err)));
+        };
+
+        const welcomeTimer = setTimeout(() => {
+          fail(new Error("BroadcastChannel welcome timed out"));
+        }, CONNECT_TIMEOUT_MS);
+
+        channel.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg || typeof msg !== "object") return;
+          if (msg.kind === "welcome" && msg.to === localId && msg.from === remoteId) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(welcomeTimer);
+            open = true;
+            queueMicrotask(() => {
+              bus._emit("open");
+              resolve(conn);
+            });
+          } else if (msg.kind === "data" && msg.to === localId && msg.from === remoteId && msg.text != null) {
+            if (open) bus._emit("data", msg.text);
+          }
+        };
+
+        try {
+          channel.postMessage({ kind: "join", from: localId });
+        } catch (err) {
+          fail(err);
+        }
+      });
+    }
+
     const sessions = new Map();
 
     function newSession(cardId) {
@@ -1621,6 +1810,14 @@ await demoPeerEnvelope(log);`,
         peers: [],
         close() {
           this.closed = true;
+          if (this._pgBroadcastHost) {
+            try { this._pgBroadcastHost.close(); } catch {}
+            this._pgBroadcastHost = null;
+          }
+          if (this._pgBroadcastGuest) {
+            try { this._pgBroadcastGuest.close(); } catch {}
+            this._pgBroadcastGuest = null;
+          }
           for (const p of this.peers) { try { p.destroy(); } catch {} }
         },
       };
@@ -1632,7 +1829,7 @@ await demoPeerEnvelope(log);`,
       const { fetchPeerId, peerOptions } = await loadLib();
       const Peer = (await import(PEERJS_URL)).default;
       const id = await fetchPeerId();
-      const peer = new Peer(id, peerOptions());
+      const peer = new Peer(id, { ...peerOptions(), config: playgroundIceConfig() });
       session.peers.push(peer);
       await new Promise((resolve, reject) => {
         const t = setTimeout(() => reject(new Error("timed out registering with the PeerJS broker")), 30000);
@@ -1647,31 +1844,102 @@ await demoPeerEnvelope(log);`,
       setLiveConnectionStatus({ kind: "guest-connecting", remote: remoteId });
       const { peer, id } = await openLocalPeer(session);
       if (log) log(`Peer registered as webrtc:${id}. Dialing host ${remoteId}...`);
-      const conn = peer.connect(remoteId, { reliable: true });
-      if (!conn) throw new Error("could not create a data connection");
-      await new Promise((resolve, reject) => {
-        let done = false;
-        const finish = (err) => {
-          if (done) return;
-          done = true;
-          clearTimeout(t);
-          err ? reject(err) : resolve();
-        };
-        const t = setTimeout(
-          () => finish(new Error(`timed out after ${CONNECT_TIMEOUT_MS / 1000} s waiting for the connection to open`)),
-          CONNECT_TIMEOUT_MS,
-        );
-        conn.on("open", () => {
-          if (log) log(`Connected to host ${remoteId}. Waiting for state sync...`);
+
+      let finished = false;
+      let webrtcConn = null;
+      let bcInflight = false;
+      let bcGraceTimer = null;
+      let overallTimer = null;
+
+      let activeBcConn = null;
+
+      const dropLosers = (winner) => {
+        clearTimeout(overallTimer);
+        clearTimeout(bcGraceTimer);
+        if (webrtcConn && webrtcConn !== winner) {
+          try { webrtcConn.close(); } catch {}
+        }
+        if (activeBcConn && activeBcConn !== winner) {
+          try { activeBcConn.close(); } catch {}
+          activeBcConn = null;
+        }
+        if (session._pgBroadcastGuest) {
+          try { session._pgBroadcastGuest.close(); } catch {}
+          session._pgBroadcastGuest = null;
+        }
+      };
+
+      return await new Promise((resolve, reject) => {
+        const win = (conn, viaLog) => {
+          if (finished) return;
+          finished = true;
+          dropLosers(conn);
+          if (viaLog && log) log(viaLog);
           setLiveConnectionStatus({ kind: "guest-connected", remote: remoteId });
-          finish();
+          wireGuestConnectionLifecycle(conn, remoteId);
+          resolve({ peer, id, conn });
+        };
+
+        const startBroadcastDial = () => {
+          if (finished || bcInflight) return;
+          bcInflight = true;
+          dialHostViaBroadcast(session, id, remoteId)
+            .then((bcConn) => {
+              if (finished) {
+                try { bcConn.close(); } catch {}
+                return;
+              }
+              if (webrtcConn && webrtcConn.open) {
+                try { bcConn.close(); } catch {}
+                return;
+              }
+              activeBcConn = bcConn;
+              win(
+                bcConn,
+                `Connected to host ${remoteId} via same-browser tab channel (WebRTC ICE did not open in time)`,
+              );
+            })
+            .catch(() => {});
+        };
+
+        overallTimer = setTimeout(() => {
+          if (finished) return;
+          finished = true;
+          dropLosers(null);
+          reject(new Error(`timed out after ${CONNECT_TIMEOUT_MS / 1000} s waiting for the connection to open`));
+        }, CONNECT_TIMEOUT_MS);
+
+        webrtcConn = peer.connect(remoteId, { reliable: true });
+        if (!webrtcConn) {
+          startBroadcastDial();
+          return;
+        }
+        attachWebRtcIceLogging(webrtcConn, log);
+
+        webrtcConn.on("open", () => {
+          if (finished) {
+            try { webrtcConn.close(); } catch {}
+            return;
+          }
+          win(webrtcConn, `Connected to host ${remoteId}. Waiting for state sync...`);
         });
-        conn.on("error", (err) => finish(new Error(reasonOf(err))));
-        conn.on("close", () => finish(new Error("connection closed before it opened")));
-        peer.on("error", (err) => finish(new Error(reasonOf(err))));
+        webrtcConn.on("error", (err) => {
+          if (log) log(`WebRTC data connection error: ${reasonOf(err)}`);
+          clearTimeout(bcGraceTimer);
+          startBroadcastDial();
+        });
+        webrtcConn.on("close", () => {
+          if (!finished && !webrtcConn.open) {
+            clearTimeout(bcGraceTimer);
+            startBroadcastDial();
+          }
+        });
+
+        bcGraceTimer = setTimeout(() => {
+          if (finished || webrtcConn.open) return;
+          startBroadcastDial();
+        }, PG_BC_GRACE_MS);
       });
-      wireGuestConnectionLifecycle(conn, remoteId);
-      return { peer, id, conn };
     }
 
     function unreachable(log, remote, err) {
@@ -1725,7 +1993,7 @@ await demoPeerEnvelope(log);`,
       };
       refreshHostGuests();
       const seen = new Set();
-      peer.on("connection", (conn) => {
+      const attachEnvelopeHostGuest = (conn) => {
         const guest = conn.peer;
         conn.on("open", () => {
           guestCount += 1;
@@ -1760,7 +2028,9 @@ await demoPeerEnvelope(log);`,
           refreshHostGuests();
           log(`peer left: ${guest}`);
         });
-      });
+      };
+      peer.on("connection", attachEnvelopeHostGuest);
+      openPlaygroundHostBroadcast(session, id, attachEnvelopeHostGuest);
       log(`host ready webrtc:${id}\nShare your invite link. Keep this tab open.`);
     }
 
@@ -1895,7 +2165,7 @@ await demoPeerEnvelope(log);`,
         }
       };
 
-      peer.on("connection", (conn) => {
+      const attachPresetHostGuest = (conn) => {
         const raddr = `webrtc:${conn.peer}`;
         conn.on("open", () => {
           handle.joinPeer(raddr);
@@ -1927,7 +2197,9 @@ await demoPeerEnvelope(log);`,
             log(`peer left: ${raddr}`);
           }
         });
-      });
+      };
+      peer.on("connection", attachPresetHostGuest);
+      openPlaygroundHostBroadcast(session, id, attachPresetHostGuest);
       log(JSON.stringify(handle.ready("chaincraft-browser/1.21.0"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
       refreshAccountBalancesPanel(handle, name);
