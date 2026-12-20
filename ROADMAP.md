@@ -575,6 +575,114 @@ Each phase is a lockstep minor (or dedicated patch series if only docs and
 - **Security review:** hybrid combiner and algorithm identifier strings receive explicit
   spec text to prevent downgrade and ambiguity attacks.
 
+### Octra Fork, FHE, and STARK Aggregation
+
+This track forks the Octra execution model into Chaincraft: deterministic **OCTB**
+bytecode on the **Octra VM**, **Applied** (AppliedML / AML) for on-chain programs,
+**HFHE / Circles** fully homomorphic encryption for private state, and a **Rust STARK
+aggregation** layer that compresses PQ signature checks, VM traces, and FHE
+state-transition proofs into compact block proofs. Wire envelope **`v` = 1** stays
+frozen; new execution, FHE, and proof artefacts are opt-in preset and registry
+features with lockstep spec and vectors where they affect observable node behaviour.
+Node consensus, networking, post-quantum cryptography, and STARK aggregation remain
+aligned with the **Quantum-Resistant Cryptography Roadmap** above and Chaincraft's
+existing Rust-centric mesh core.
+
+#### Recommended layer and language architecture
+
+| Layer | Language / runtime | Rationale |
+|---|---|---|
+| Node, consensus, networking, PQ crypto, STARK aggregation | **Rust** | Performance, memory safety, and mature PQ and STARK crate ecosystems; matches Chaincraft's production Rust node and parity-critical paths |
+| On-chain programs / private-state apps | **Applied (AML)** or **Rust/WASM** | Retain or refine Octra's **Applied** language (AppliedML / AML), which compiles to **OCTB** for the **Octra VM**, exposes standard types (`int`, `bool`, `address`, maps, structs, enums), keeps execution visible, and targets tokens, bridges, state machines, and encrypted-state apps (HFHE / Circles). Applied suits application logic, not node or consensus layers. Optional **Rust/WASM** complements Applied for general contracts that call FHE host functions |
+| Low-level FHE cryptographic core (HFHE / Circles) | **C++/OCaml via FFI** (selective Rust port) | Preserve performance and audit surface of the existing HFHE / Circles engine behind a narrow Rust FFI boundary first; port hot paths to Rust only where benchmarking and review justify it |
+
+#### Optional VM presets for programmable blockchain transactions
+
+Blockchain presets gain an optional execution layer **beside** base account-model and
+UTXO transfers (including block rewards from upcoming **1.21.0** work). The default
+stays lightweight; VM overhead applies only when a preset opts in.
+
+| Preset key | Execution engine | Scope |
+|---|---|---|
+| `none` (default) | No VM | Base transfers only (balance / UTXO + rewards); zero VM metering or state-root extension beyond existing mementos |
+| `wasm` | Deterministic Rust/WASM runtime | General-purpose deploy/call transactions; optional FHE host functions for encrypted arguments or state slots |
+| `octb` | Octra VM (OCTB bytecode) | Applied (AML) programs with HFHE / Circles encrypted state, bridges, and state machines |
+| `evm` | Embeddable Rust EVM (e.g. `revm`) | Solidity/EVM-compatible deploy/call on any blockchain preset; EVM gas metering; optional Ethereum JSON-RPC compatibility for tooling |
+| Custom / extensible | Registered backend | Third-party or experimental engines implementing the shared **ExecutionEngine** interface |
+
+**`VmPreset` / `ExecutionEngine` abstraction (all blockchain presets that enable a VM):**
+
+- Uniform **transaction payload dispatch**: classify and route base transfer vs.
+  contract deploy vs. contract call without forking block structure.
+- **Deterministic gas / metering** tied to preset parameters (block gas limit,
+  per-op costs for OCTB, WASM, or EVM, FHE op surcharges where applicable).
+- **State-transition hooks** into the active ledger model (balance, UTXO, or
+  hybrid) so VM writes and base transfers commit in one block.
+- **State-root commitments** (Merkle or memento digests) that cover VM storage and
+  encrypted-state handles consistently across validating nodes.
+- **Interop:** blocks may mix base transfers and VM transactions; validators that
+  set `vm: none` never accept VM payloads on that preset.
+
+Explorer and console surfaces (`cli.console`, `cli.explorer`) should expose active
+`VmPreset`, gas usage summaries, and proof aggregation status when STARK batching is
+enabled on the node.
+
+#### Phased engineering milestones
+
+Each phase below is a spec-first, vector-backed increment. Phases may ship as
+dedicated registry features or as grouped lockstep minors; they do not imply an
+envelope `v` bump.
+
+**Phase 1: Octra VM and OCTB execution integration**
+
+- Embed a deterministic **OCTB bytecode runtime** as a Chaincraft Rust
+  protocol / state-machine backend behind **`ExecutionEngine`** with `octb` preset.
+- Gas and metering, VM storage commitments, and state-root hooks aligned with
+  existing `StateMemento` / Merkle rules.
+- **Applied (AML) to OCTB** compiler and SDK integration: host-call ABI for private
+  state, local test harness, reference private token, bridge, and state-machine apps.
+- Wire **`wasm`** and **`evm`** presets (deterministic WASM engine and embeddable
+  EVM via `revm` or equivalent) sharing the same dispatch and metering interface;
+  optional Ethereum JSON-RPC subset for `evm` presets; FHE host calls optional in
+  a later phase.
+
+**Phase 2: HFHE / Circles FHE engine integration**
+
+- Safe Rust **FFI bindings** to the C++/OCaml HFHE / Circles core: key generation,
+  ciphertext serialization, homomorphic evaluation, threshold / Circles decryption.
+- **Deterministic parameter sets** pinned in spec and vectors; rejection of unknown
+  parameter IDs on the receive path.
+- Client-side encryption and decryption wrappers in Python (`chaincraft`) and
+  TypeScript (`@chaincraft/core`) SDKs; Rust remains the verifier and executor of
+  on-chain FHE transitions.
+
+**Phase 3: Rust STARK aggregation layer**
+
+- Integrate a mature Rust STARK stack (evaluate **Plonky3**, **Winterfell**, or
+  **Stwo**) to batch and recursively aggregate:
+  - post-quantum and hybrid signature verification (from the PQ roadmap),
+  - VM execution traces (`wasm`, `octb`, and `evm`),
+  - FHE state-transition proofs where the preset requires them.
+- Compact **block proofs** verifiable by light clients; wire-protocol message types
+  for proof gossip and `cli.console` / explorer inspection hooks.
+
+**Phase 4: Chaincraft core alignment (consensus, networking, PQ crypto, tooling)**
+
+- Connect execution, FHE, and STARK pipeline to Chaincraft Rust **P2P networking**
+  and consensus presets (including configurable **`block_time_ms`**).
+- **Quantum-Resistant Cryptography Roadmap** integration: FIPS 203/204/205 hybrid
+  material on envelopes, transactions, and consensus votes where presets opt in.
+- Telemetry for proof sizes, prover latency, and FHE op counts on operator surfaces.
+
+**Phase 5: Verification, benchmarking, and security gates**
+
+- Cross-language test vectors for OCTB replay, WASM and EVM determinism, FHE
+  round-trips, and STARK verify paths.
+- FFI fuzzing and memory-safety checks on the HFHE / Circles boundary.
+- STARK prover/verifier latency and proof-size benchmarks against preset gas limits.
+- External cryptographic audit gates before production presets advertise `octb`,
+  `evm`, or FHE-enabled `wasm` on public networks.
+
 ### 2.0
 
 2.0 is reserved for a breaking change that cannot ship as a 1.x minor —
