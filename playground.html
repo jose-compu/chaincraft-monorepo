@@ -114,6 +114,19 @@
       border-color: #b85c5c;
       color: #e8a0a0;
     }
+    .pg-code-hint {
+      margin: 0;
+      padding: 0.28rem 0.65rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      line-height: 1.35;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      background: #12161c;
+    }
+    .pg-code-hint[hidden] {
+      display: none !important;
+    }
     @keyframes pg-conn-pulse {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.5; }
@@ -265,6 +278,9 @@
             <div class="pane-chrome">
               <span class="pane-title"><span class="pane-dot" aria-hidden="true"></span> CODE · JavaScript</span>
             </div>
+            <p class="pg-code-hint pg-live-only" id="pg-code-hint" hidden>
+              One-line preset below, or customize the full protocol setup in comments.
+            </p>
             <div class="pane-body pane-body-editor">
               <div class="code-editor-wrap">
                 <pre class="code-highlight" aria-hidden="true"><code id="code-highlight"></code></pre>
@@ -641,6 +657,118 @@
       JSON.parse('{"consensus":"ouroboros","leader":"alice","output":"8fc770d30a2ea18ed205174d86fb36c4856b8d2ee3b2f2547684178f1fae7a52","parent":"0451901b26bee78dad916f545b817b176a6633c8f48c99e81be7b42e5f0325ba","payload":"two","pk":"02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9","proof":"6e98757c8d5792e975bd1688592432d649ea8e1d8a82de53750e3fe95856b16d371a753e174fc5d43df71f15309e99e65c21a5356395978388b47bd6564f7cf9","slot":2}'),
     ];
 
+    function liveMeshReferenceComments() {
+      return [
+        "// const cfg = presetConfig('<preset>');",
+        "// const bt = presetBlockTimeMs();",
+        "// const { startBrowser, Envelope, MemoryLink } = await loadLib();",
+        "// const appType = `app.${cfg.protocol}`;",
+        "// Envelopes wrap each accepted message: Envelope.build(appType, message, { ts: 0 }).toJson()",
+        "// Guest (invite link sets params().peer): dial host, then",
+        "//   startBrowser({ ...cfg, block_time_ms: bt, webrtc: `webrtc:${localId}`, peers: [`webrtc:${remote}`] })",
+        "//   handle.attach(hostAddr, MemoryLink(text => conn.send(text)))",
+        "//   conn.on('data', text => handle.deliver(hostAddr, text))",
+        "// Host: openLocalPeer(session), startBrowser({ ...cfg, block_time_ms: bt, webrtc: hostAddr, peers: [] })",
+        "//   peer.on('connection'): handle.joinPeer(guest), attach MemoryLink, replay stored envelopes on join",
+        "//   handle.deliver / handle.take relay gossip between guests (see demoBrowserPreset in this page)",
+        "// Swap PeerJS for MemoryLink between tabs only via connectBrowserHandles in offline demos.",
+      ].join("\n");
+    }
+
+    function livePresetProtocolComments(name) {
+      const lines = {
+        pow: [
+          "// Consensus: PoW; cfg.difficulty (1 => digest must start with '0'); cfg.block_time_ms default 3000.",
+          "// State: height, tip. Submit mined blocks: { consensus:'pow', height, miner, parent, nonce, payload }.",
+          "// Validation: parent hash chain + PoW threshold via payloadDigest(block).",
+        ],
+        poa: [
+          "// Consensus: PoA rotation over cfg.authorities ['alice','bob']; block_time_ms default 2000.",
+          "// Blocks: { consensus:'poa', height, parent, payload, proposer } with proposer = authorities[(height-1) % n].",
+        ],
+        pos: [
+          "// Consensus: proof-of-stake slots; proposer must match slot schedule (alice, bob, carol).",
+          "// Messages: { consensus:'pos', slot, proposer, payload }.",
+        ],
+        pbft: [
+          "// Consensus: PBFT with cfg.replicas ['r0','r1','r2','r3']; pre-prepare / prepare / commit phases.",
+          "// Messages carry view, sequence, digest, replica; executed log updates after quorum commit.",
+        ],
+        poet: [
+          "// Consensus: PoET tickets; cfg.seed 'poet-round'; shortest wait wins.",
+          "// Tickets: { consensus:'poet', author, payload, proof, wait } (conformance vectors in playground).",
+        ],
+        avalanche: [
+          "// Consensus: Avalanche snowball sampling; init color then round votes.",
+          "// Ops: { consensus:'avalanche', op:'init', color } and { op:'round', votes:[...] }.",
+        ],
+        beacon: [
+          "// Consensus: chained VRF randomness beacon pulses (height-linked output/previous/proof).",
+          "// Pulses: { consensus:'beacon', height, output, pk, previous, proof }.",
+        ],
+        pox: [
+          "// Consensus: proof-of-transfer; cfg.cycle_length, cfg.stackers, fixed seed hex.",
+          "// Bids: { consensus:'pox', kind:'bid', miner, block_height, btc_out } open tenure windows.",
+        ],
+        ouroboros: [
+          "// Consensus: Ouroboros slot leader blocks with vrf proof + pk (conformance vector fields).",
+          "// Blocks: { consensus:'ouroboros', leader, slot, parent, payload, pk, output, proof }.",
+        ],
+        crdt: [
+          "// App state: LWW map CRDT (not a chain). Writes: { app:'crdt', op:'set', key, writer, ts, value }.",
+          "// Merge rule: higher ts per key wins; replicate via app.crdt envelopes across peers.",
+        ],
+        pubsub: [
+          "// App state: pub/sub rooms. subscribe then publish:",
+          "// { app:'pubsub', op:'subscribe', room, author } and { op:'publish', room, author, text, seq }.",
+        ],
+        balance: [
+          "// Ledger: account balances; cfg.genesis { alice:100, bob:50 }.",
+          "// Transfers: { ledger:'balance', sender, recipient, amount, fee, nonce }; nonce checked per sender.",
+        ],
+        utxo: [
+          "// Ledger: UTXO set; cfg.genesis { alice:50 } creates genesis:alice.",
+          "// Spends: { ledger:'utxo', fee, inputs:[ids], outputs:[{ owner, value }] } must balance values.",
+        ],
+        "transfer-poa": [
+          "// Ledger: transfer protocol + PoA consensus; cfg.authorities ['alice'] produces blocks.",
+          "// Genesis: TRANSFER_DEMO_GENESIS (demo keys + alice/bob); cfg.reward 0; block_time_ms 2000.",
+          "// Signed txs: signTransfer(body, hexToBytes(DEMO_TRANSFER_SK_HEX)); produce(time, 'alice') for coinbase blocks.",
+        ],
+        "transfer-pow": [
+          "// Ledger: transfer + PoW consensus; cfg.reward_schedule 'halving' for block rewards.",
+          "// Same signed transfer txs as transfer-poa; produce() mines a PoW block with halving supply schedule.",
+        ],
+      };
+      return (lines[name] || []).join("\n");
+    }
+
+    function livePresetEducationalCode(name) {
+      const mesh = liveMeshReferenceComments().replace(/'<preset>'/g, `'${name}'`);
+      return [
+        "// Live browser mesh: built-in preset or customize the protocol below.",
+        "// Option 1: one line starts host/guest PeerJS wiring, startBrowser(cfg), sync, and toolbar actions.",
+        `await demoBrowserPreset('${name}', log);`,
+        "",
+        "// Option 2: replace Option 1 with explicit setup (rules, rewards, validation, transport):",
+        mesh,
+        livePresetProtocolComments(name),
+        "// Wire messages with handle.submit(msg); sync using handle.deliver(peer, envelopeJson) on each peer link.",
+      ].filter((s) => s !== "").join("\n");
+    }
+
+    const LIVE_PEER_ENVELOPE_CODE = [
+      "// Live PeerJS wire demo (envelope layer only, not a consensus preset).",
+      "// Option 1: host listens; guests join via invite link and exchange app.hello envelopes.",
+      "await demoPeerEnvelope(log);",
+      "",
+      "// Option 2: customize transport while keeping envelope parse/build:",
+      "// const { Envelope } = await loadLib(); const session = newSession(SESSION_KEY);",
+      "// Guest: dialHost(session, params().peer), build Envelope.build('app.hello', body, { ts:0 }), conn.send(json)",
+      "// Host: openLocalPeer(session), on('connection') parse Envelope, dedupe by env.id, reply with app.hello ack",
+      "// Use MemoryLink + startBrowser when you need app.* payloads tied to protocol state (see preset demos).",
+    ].join("\n");
+
     const EXAMPLE_GROUPS = [
       {
         label: "Offline Protocol Demos",
@@ -983,8 +1111,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
             title: "PeerJS envelope exchange (live)",
             desc: "Host tab keeps listening; guests join via invite link and exchange envelopes.",
             live: true,
-            code: `// Host: Run and share the invite link. Guest: open the invite URL in another tab.
-await demoPeerEnvelope(log);`,
+            code: LIVE_PEER_ENVELOPE_CODE,
           },
           {
             id: "live-pow",
@@ -992,7 +1119,7 @@ await demoPeerEnvelope(log);`,
             desc: "Browser PoW chain over PeerJS; mine blocks from host or guest.",
             live: true,
             preset: "pow",
-            code: `await demoBrowserPreset('pow', log);`,
+            code: livePresetEducationalCode("pow"),
           },
           {
             id: "live-transfer-poa",
@@ -1000,7 +1127,7 @@ await demoPeerEnvelope(log);`,
             desc: "Signed transfers, produce blocks, and coinbase on alice (producer).",
             live: true,
             preset: "transfer-poa",
-            code: `await demoBrowserPreset('transfer-poa', log);`,
+            code: livePresetEducationalCode("transfer-poa"),
           },
           {
             id: "live-crdt",
@@ -1008,7 +1135,7 @@ await demoPeerEnvelope(log);`,
             desc: "Replicated CRDT KV over PeerJS with invite-link join.",
             live: true,
             preset: "crdt",
-            code: `await demoBrowserPreset('crdt', log);`,
+            code: livePresetEducationalCode("crdt"),
           },
           {
             id: "live-pubsub",
@@ -1016,7 +1143,7 @@ await demoPeerEnvelope(log);`,
             desc: "Pub/sub room across tabs; publish from host or guest.",
             live: true,
             preset: "pubsub",
-            code: `await demoBrowserPreset('pubsub', log);`,
+            code: livePresetEducationalCode("pubsub"),
           },
           {
             id: "live-poa",
@@ -1024,7 +1151,7 @@ await demoPeerEnvelope(log);`,
             desc: "Standalone PoA consensus object synced over PeerJS.",
             live: true,
             preset: "poa",
-            code: `await demoBrowserPreset('poa', log);`,
+            code: livePresetEducationalCode("poa"),
           },
           {
             id: "live-pos",
@@ -1032,7 +1159,7 @@ await demoPeerEnvelope(log);`,
             desc: "Proof-of-stake slot proposals over live browser peers.",
             live: true,
             preset: "pos",
-            code: `await demoBrowserPreset('pos', log);`,
+            code: livePresetEducationalCode("pos"),
           },
           {
             id: "live-pbft",
@@ -1040,7 +1167,7 @@ await demoPeerEnvelope(log);`,
             desc: "PBFT phases (pre-prepare, prepare, commit) on a live mesh.",
             live: true,
             preset: "pbft",
-            code: `await demoBrowserPreset('pbft', log);`,
+            code: livePresetEducationalCode("pbft"),
           },
           {
             id: "live-poet",
@@ -1048,7 +1175,7 @@ await demoPeerEnvelope(log);`,
             desc: "PoET tickets with shortest-wait wins, synced across tabs.",
             live: true,
             preset: "poet",
-            code: `await demoBrowserPreset('poet', log);`,
+            code: livePresetEducationalCode("poet"),
           },
           {
             id: "live-avalanche",
@@ -1056,7 +1183,7 @@ await demoPeerEnvelope(log);`,
             desc: "Avalanche sampling rounds finalized over PeerJS.",
             live: true,
             preset: "avalanche",
-            code: `await demoBrowserPreset('avalanche', log);`,
+            code: livePresetEducationalCode("avalanche"),
           },
           {
             id: "live-beacon",
@@ -1064,7 +1191,7 @@ await demoPeerEnvelope(log);`,
             desc: "Chained VRF randomness beacon pulses over live peers.",
             live: true,
             preset: "beacon",
-            code: `await demoBrowserPreset('beacon', log);`,
+            code: livePresetEducationalCode("beacon"),
           },
           {
             id: "live-pox",
@@ -1072,7 +1199,7 @@ await demoPeerEnvelope(log);`,
             desc: "Proof-of-transfer bids and tenure over PeerJS.",
             live: true,
             preset: "pox",
-            code: `await demoBrowserPreset('pox', log);`,
+            code: livePresetEducationalCode("pox"),
           },
           {
             id: "live-ouroboros",
@@ -1080,7 +1207,7 @@ await demoPeerEnvelope(log);`,
             desc: "Ouroboros slot leader preset synced in the browser.",
             live: true,
             preset: "ouroboros",
-            code: `await demoBrowserPreset('ouroboros', log);`,
+            code: livePresetEducationalCode("ouroboros"),
           },
           {
             id: "live-transfer-pow",
@@ -1088,7 +1215,7 @@ await demoPeerEnvelope(log);`,
             desc: "Halving block rewards, signed transfers, and PoW produce across browser tabs.",
             live: true,
             preset: "transfer-pow",
-            code: `await demoBrowserPreset('transfer-pow', log);`,
+            code: livePresetEducationalCode("transfer-pow"),
           },
           {
             id: "live-balance",
@@ -1096,7 +1223,7 @@ await demoPeerEnvelope(log);`,
             desc: "Balance ledger transfers replicated over PeerJS.",
             live: true,
             preset: "balance",
-            code: `await demoBrowserPreset('balance', log);`,
+            code: livePresetEducationalCode("balance"),
           },
           {
             id: "live-utxo",
@@ -1104,7 +1231,7 @@ await demoPeerEnvelope(log);`,
             desc: "UTXO spends synced across live browser peers.",
             live: true,
             preset: "utxo",
-            code: `await demoBrowserPreset('utxo', log);`,
+            code: livePresetEducationalCode("utxo"),
           },
         ],
       },
@@ -2311,6 +2438,8 @@ await demoPeerEnvelope(log);`,
       if (!live) resetLiveConnectionStatus();
       if (!exampleShowsBalances(ex)) hideAccountBalancesPanel();
       document.getElementById("example-desc").textContent = ex.desc;
+      const codeHint = document.getElementById("pg-code-hint");
+      if (codeHint) codeHint.hidden = !live;
       updateInviteButtonState();
     }
 
