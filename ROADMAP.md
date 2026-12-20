@@ -618,6 +618,97 @@ Explorer and console surfaces (`cli.console`, `cli.explorer`) should expose acti
 `VmPreset`, gas usage summaries, and proof aggregation status when STARK batching is
 enabled on the node.
 
+#### Decoupled consensus and detached block execution
+
+This track splits **block proposal, lightweight verification, and ordering** (the
+consensus hot path) from **block execution** (a detached execution pipeline). Consensus
+finalizes an ordered transaction list as soon as structural, proposer, and cheap
+precheck rules pass. It does not wait for VM (`wasm`, `evm`, `octb`), HFHE /
+Circles, or full state-transition execution. Working feature id (illustrative):
+`consensus.detached_execution`.
+
+**Core pipeline**
+
+- **Consensus-time work:** validate block structure, proposer / consensus rules,
+  transaction syntax, signatures, nonce ordering, and configured fee / balance /
+  reserve prechecks; enforce max block size and transaction count for DoS bounds.
+- **Finalize immediately:** commit the ordered transaction list and consensus
+  metadata (height, parent hash, consensus votes) without requiring a fresh
+  execution state root in the same block.
+- **Detached execution:** a worker (in-process queue or dedicated executor) replays
+  finalized blocks, runs VM and ledger transitions, emits per-transaction receipts,
+  and advances the execution state on a deterministic schedule.
+
+**Execution failure without block invalidation**
+
+Individual transactions MAY **revert or fail** during detached execution. A failed
+transaction produces a **deterministic failed receipt** (status, gas used, logs as
+applicable) and charges inclusion / execution fees where the preset configures them.
+The failure does **not** invalidate an already-finalized block and does **not** stall
+consensus voting on the next height.
+
+**Why this accelerates the chain (and pairs with VM presets, FHE, and STARKs)**
+
+| Benefit | Mechanism |
+|---|---|
+| Shorter `block_time_ms` | Block production is no longer gated on slow WASM, OCTB, EVM, or HFHE work |
+| Pipelining | Execution of block *H* overlaps proposal and voting on block *H + 1* |
+| Parallelism | Disjoint state accesses within a block may execute concurrently behind a deterministic merge rule |
+| Delayed state-root commitments | Commit execution state root of block *H − k* in block *H* (`execution_lag` / *k* configurable); validators stay aligned on deterministic execution while provers get a stable window |
+| STARK batching | Detached execution hands traces to the **Rust STARK aggregation** layer; lag *k* matches proof generation and recursive verify cadence |
+
+**Preset configuration and compatibility**
+
+| Key | Values | Default |
+|---|---|---|
+| `execution_mode` | `sync` (execute before finalize) \| `detached` / `deferred` (decoupled pipeline) | `sync` for backward compatibility |
+| `execution_lag` | Non-negative integer *k* for delayed state-root header fields | `0` in `sync`; preset-defined in `detached` (e.g. 2 to 32) |
+
+Wire envelope **`v` = 1** stays frozen. Delayed state-root fields in block headers,
+execution receipt envelopes (including failed-tx status), executor lag metrics on
+`cli.console` / `cli.explorer`, and registry entries are **additive** preset features
+with lockstep spec (`SPEC/features/consensus-detached-execution.md` or equivalent),
+`SPEC/features.yaml` updates, and cross-language vectors under
+`conformance/vectors/`.
+
+**Design and safety requirements**
+
+- **Deterministic failure semantics:** a reverted transaction never mutates application
+  state beyond any configured fee deduction; every node emits the same receipt bytes
+  for the same finalized block and execution inputs.
+- **Consensus-time spam bounds:** signature verification, size limits, and optional
+  balance / fee reserves must reject unexecutable spam before it enters the detached
+  executor queue.
+- **Reorg and finality alignment:** execution replays follow the same canonical chain
+  choice as consensus; receipts for orphaned blocks are discarded per spec.
+- **Bounded lag backpressure:** if execution falls behind a configurable safety
+  watermark (e.g. finalized height minus executed height exceeds `max_execution_lag`),
+  nodes MAY pause auto-produce, throttle ingress, or shed load until the executor
+  catches up. Consensus does not silently fork execution state.
+
+**Phased increments (spec-first, vector-backed)**
+
+**Phase A: Specification and `sync` baseline**
+
+- Normative split between consensus validation and execution replay; receipt encoding
+  for success and deterministic failure.
+- Registry `planned` entries; vectors for receipt bytes and lag-*k* header commitments
+  on a minimal transfer-only preset.
+
+**Phase B: Detached executor and delayed state roots**
+
+- `execution_mode: detached` on selected blockchain presets; executor worker API in
+  Rust with Python and TypeScript parity for replay-only nodes and tests.
+- Delayed state-root header fields, `cli.console` lag / throughput metrics, explorer
+  views for executed vs. finalized height.
+
+**Phase C: VM, FHE, and STARK integration**
+
+- Wire detached execution to `ExecutionEngine` presets (`wasm`, `octb`, `evm`) and HFHE
+  transitions without blocking `block_time_ms`.
+- Optional parallel execution scheduler with spec-pinned merge order; STARK trace export
+  aligned with `execution_lag` and Phase 3 STARK milestones above.
+
 #### Phased engineering milestones
 
 Each phase below is a spec-first, vector-backed increment. Phases may ship as
