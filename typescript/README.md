@@ -54,6 +54,26 @@ const peer = new Peer(id, peerOptions());
 The data channel is the caller's. `EnvelopeRelay` is the in-memory stand-in
 used by the conformance vectors.
 
+## Optional live smoke tests
+
+Default `npm test` and CI stay offline. Opt in when you want to hit the public
+PeerJS broker or the hosted playground.
+
+| Env | Command | What it checks |
+|---|---|---|
+| `CHAINCRAFT_PEER_LIVE=1` | `npm run test:smoke:live:peer` | `GET /peerjs/id`, WebSocket `OPEN`, and `OFFER` / `ANSWER` relay on `DEFAULT_PEER_ORIGIN` |
+| `CHAINCRAFT_PLAYGROUND_LIVE=1` | `npm run test:smoke:live:playground` | Headless Chrome (or Playwright Chromium) against `CHAINCRAFT_PLAYGROUND_URL` (default `https://chaincraft.network/playground.html`) |
+
+Run both:
+
+```bash
+npm run test:smoke:live
+```
+
+Playground smoke needs browser binaries once: `npx playwright install chromium`.
+Override the playground URL with `CHAINCRAFT_PLAYGROUND_URL`. Override the
+PeerJS signaling token with `CHAINCRAFT_PEER_TOKEN` (default `chaincraft-live-smoke`).
+
 ## Envelope
 
 `id` is SHA-256 of the canonical payload. Keys are sorted. There is no floating
