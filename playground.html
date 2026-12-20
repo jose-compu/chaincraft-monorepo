@@ -686,7 +686,7 @@
       return [
         "// One-line preset: host/guest mesh and toolbar actions. Uncheck Compact to edit cfg and messages.",
         `await demoBrowserPreset('${name}', log);`,
-      ].join("\n");
+      ].join("\n") + "\n";
     }
 
     function livePresetFullHead(name) {
@@ -794,14 +794,14 @@
         ...(extras[name] || []),
         "// Accepted submits become app.* envelopes and sync across host and guest peers.",
         livePresetFullTail(),
-      ].join("\n");
+      ].join("\n") + "\n";
     }
 
     function livePeerEnvelopeCompact() {
       return [
         "// One-line PeerJS demo. Uncheck Compact to see Envelope.build fields.",
         "await demoPeerEnvelope(log);",
-      ].join("\n");
+      ].join("\n") + "\n";
     }
 
     function livePeerEnvelopeFull() {
@@ -814,7 +814,7 @@
         ");",
         "// Host parses JSON like sampleHello.toJson(), dedupes env.id, and replies on the data channel.",
         "await demoPeerEnvelope(log);",
-      ].join("\n");
+      ].join("\n") + "\n";
     }
 
     const EXAMPLE_GROUPS = [
@@ -2591,7 +2591,10 @@ logAccountBalances(node.state(), 'utxo', log);`,
           PEERJS_URL,
         };
         const code = codeTa.value;
-        const runner = new Function(...Object.keys(scope), `return (async () => { ${code} })()`);
+        const runner = new Function(
+          ...Object.keys(scope),
+          `return (async () => {\n${code}\n})()`,
+        );
         await runner(...Object.values(scope));
       } catch (e) {
         outEl.classList.add("demo-output-error");
