@@ -8,7 +8,7 @@
  * Add an ID here only when the feature is implemented and its vectors pass.
  */
 
-export const VERSION = '1.20.2';
+export const VERSION = '1.21.0';
 export const WIRE_VERSION = 1;
 export const IMPL = `ts-chaincraft/${VERSION}`;
 export const LANGUAGE = 'typescript';
@@ -77,6 +77,7 @@ export const FEATURES: readonly string[] = [
   'protocol.crdt-kv',
   'protocol.dht',
   'chain.transfer',
+  'chain.rewards',
   'node.preset',
   'browser.preset',
   'protocol.chat',

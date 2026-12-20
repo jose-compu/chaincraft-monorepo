@@ -32,6 +32,8 @@ export {
   type RelayItem,
 } from './peer.ts';
 export { BrowserPresetHandle, startBrowser, type BrowserLink } from './browserPreset.ts';
+export { signTransfer } from './chain.ts';
+export { sign, publicKey, publicKeyHex, SCHNORR } from './crypto.ts';
 export {
   BLOCKTIME_DEFAULT_MS,
   BLOCKTIME_POW_MS,

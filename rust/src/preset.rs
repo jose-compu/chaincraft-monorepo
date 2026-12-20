@@ -720,6 +720,7 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
             "consensus",
             "genesis",
             "reward",
+            "reward_schedule",
             "authorities",
             "listen",
             "peers",
@@ -729,6 +730,9 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
         .into_iter()
         .collect();
         reject_unknown(map, &allowed)?;
+        if map.contains_key("reward") && map.contains_key("reward_schedule") {
+            return Err("reward and reward_schedule are mutually exclusive".to_string());
+        }
         let consensus = map
             .get("consensus")
             .and_then(JsonValue::as_str)
@@ -738,6 +742,7 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
             .ok_or_else(|| "genesis required".to_string())?;
         let genesis = json_i64_map(genesis_val)?;
         let reward = map.get("reward").and_then(JsonValue::as_i64).unwrap_or(0);
+        let reward_schedule = map.get("reward_schedule").cloned();
         let mut opts = JsonValue::Object(BTreeMap::new());
         if consensus == "poa" {
             let authorities = map
@@ -760,7 +765,7 @@ pub fn start(config: &JsonValue) -> Result<PresetHandle, String> {
             }
         }
         let driver = make_driver(consensus, &opts)?;
-        let chain = TransferChain::new(genesis, reward, Some(driver))?;
+        let chain = TransferChain::new(genesis, reward, reward_schedule, Some(driver))?;
         let chain = Arc::new(Mutex::new(chain));
         let mesh = mesh_for_transfer(Arc::clone(&chain), listen, &peers, udp)?;
         let listen_addr = mesh.lock().expect("lock").listen_addr().to_owned();
@@ -1085,6 +1090,7 @@ fn build_browser_target(map: &BTreeMap<String, JsonValue>) -> Result<BrowserBuil
             "consensus",
             "genesis",
             "reward",
+            "reward_schedule",
             "authorities",
             "webrtc",
             "peers",
@@ -1092,6 +1098,9 @@ fn build_browser_target(map: &BTreeMap<String, JsonValue>) -> Result<BrowserBuil
         .into_iter()
         .collect();
         reject_unknown(map, &allowed)?;
+        if map.contains_key("reward") && map.contains_key("reward_schedule") {
+            return Err("reward and reward_schedule are mutually exclusive".to_string());
+        }
         let consensus = map
             .get("consensus")
             .and_then(JsonValue::as_str)
@@ -1101,6 +1110,7 @@ fn build_browser_target(map: &BTreeMap<String, JsonValue>) -> Result<BrowserBuil
             .ok_or_else(|| "genesis required".to_string())?;
         let genesis = json_i64_map(genesis_val)?;
         let reward = map.get("reward").and_then(JsonValue::as_i64).unwrap_or(0);
+        let reward_schedule = map.get("reward_schedule").cloned();
         let mut opts = JsonValue::Object(BTreeMap::new());
         if consensus == "poa" {
             let authorities = map
@@ -1123,7 +1133,7 @@ fn build_browser_target(map: &BTreeMap<String, JsonValue>) -> Result<BrowserBuil
             }
         }
         let driver = make_driver(consensus, &opts)?;
-        let chain = TransferChain::new(genesis, reward, Some(driver))?;
+        let chain = TransferChain::new(genesis, reward, reward_schedule, Some(driver))?;
         return Ok((protocol.to_owned(), Some(Arc::new(Mutex::new(chain))), None));
     }
     if protocol == "balance" {
