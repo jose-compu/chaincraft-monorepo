@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Chaincraft 1.20.2 Playground lets you try @chaincraft/core/browser live with no install">
-  <title>Playground | Chaincraft 1.20.2</title>
+  <meta name="description" content="Chaincraft 1.21.0 Playground lets you try @chaincraft/core/browser live with no install">
+  <title>Playground | Chaincraft 1.21.0</title>
   <link rel="stylesheet" href="styles.css?v=14">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
 </head>
@@ -19,7 +19,7 @@
       <a href="index.html#hello">Hello</a>
       <a href="playground.html" aria-current="page">Playground</a>
       <a href="index.html#install">Install</a>
-      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2" target="_blank" rel="noopener">v1.20.2</a>
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0" target="_blank" rel="noopener">v1.21.0</a>
       <a href="https://github.com/jose-compu/chaincraft-monorepo" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
@@ -30,7 +30,7 @@
       <h1>Browser playground</h1>
       <p class="tagline">Open-source framework for peer-to-peer protocols</p>
       <p class="section-lead playground-lead">
-        Loads <code>@chaincraft/core@1.20.2/browser</code> and <code>peerjs</code> from esm.sh.
+        Loads <code>@chaincraft/core@1.21.0/browser</code> and <code>peerjs</code> from esm.sh.
         Pick an example, edit the code on the left, and read console output on the right.
       </p>
     </header>
@@ -54,6 +54,15 @@
               <button type="button" class="btn btn-secondary" id="pg-copy-invite" disabled>Copy invite link</button>
               <button type="button" class="btn btn-secondary" id="pg-open-tab" disabled>Open peer in new tab</button>
               <button type="button" class="btn btn-secondary pg-preset-only" id="pg-preset-action" disabled hidden>Submit message</button>
+              <span class="pg-preset-only pg-transfer-wrap" id="pg-transfer-wrap" hidden>
+                <label class="demo-label" for="pg-transfer-recipient">To</label>
+                <input id="pg-transfer-recipient" class="demo-input" type="text" value="bob" aria-label="Recipient">
+                <label class="demo-label" for="pg-transfer-amount">Amount</label>
+                <input id="pg-transfer-amount" class="demo-input" type="number" value="10" min="1" aria-label="Amount">
+                <label class="demo-label" for="pg-transfer-fee">Fee</label>
+                <input id="pg-transfer-fee" class="demo-input" type="number" value="2" min="0" aria-label="Fee">
+                <button type="button" class="btn btn-secondary" id="pg-transfer-action" disabled>Transfer</button>
+              </span>
               <span class="pg-preset-only pg-blocktime-wrap" id="pg-blocktime-wrap" hidden>
                 <label class="demo-label" for="pg-blocktime-ms">Blocktime</label>
                 <select id="pg-blocktime-ms" class="demo-input" aria-label="Block interval">
@@ -96,14 +105,27 @@
 
   <footer class="site-footer">
     <img src="chaincraft-logo.png" alt="" width="48" height="48">
-    <p>Chaincraft 1.20.2 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
+    <p>Chaincraft 1.21.0 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
   </footer>
 
   <script type="module">
-    const CC_URL = "https://esm.sh/@chaincraft/core@1.20.2/browser";
+    const CC_URL = "https://esm.sh/@chaincraft/core@1.21.0/browser";
     const PEERJS_URL = "https://esm.sh/peerjs@1.5.4";
     const CONNECT_TIMEOUT_MS = 20000;
     const SESSION_KEY = "playground";
+    const DEMO_TRANSFER_SK_HEX =
+      "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721";
+    const DEMO_TRANSFER_PK =
+      "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645";
+    const TRANSFER_DEMO_GENESIS = {
+      [DEMO_TRANSFER_PK]: 500,
+      alice: 100,
+      bob: 50,
+    };
+
+    function isTransferPreset(name) {
+      return name === "transfer-poa" || name === "transfer-pow";
+    }
 
     function applyBlocktimeToSelect(ms) {
       const select = document.getElementById("pg-blocktime-ms");
@@ -280,7 +302,7 @@ const linkB = new MemoryLink();
 MemoryLink.pair(linkA, linkB);
 mesh.attach(alice, linkA);
 mesh.attach(bob, linkB);
-const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.20.2', caps: ['digest-sync', 'gossip'] });
+const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.21.0', caps: ['digest-sync', 'gossip'] });
 for (const frame of mesh.drainLink(bob)) mesh.deliver(alice, frame);
 log(\`hello id: \${id}\`);
 log(\`bob inbox: \${JSON.stringify(mesh.take(bob))}\`);`,
@@ -557,7 +579,7 @@ await demoPeerEnvelope(log);`,
           {
             id: "live-transfer-poa",
             title: "Live preset: transfer / poa",
-            desc: "Authority-produced transfer blocks synced across browser peers.",
+            desc: "Signed transfers, produce blocks, and coinbase on alice (producer).",
             live: true,
             preset: "transfer-poa",
             code: `await demoBrowserPreset('transfer-poa', log);`,
@@ -644,8 +666,8 @@ await demoPeerEnvelope(log);`,
           },
           {
             id: "live-transfer-pow",
-            title: "Live preset: transfer / pow",
-            desc: "Transfer chain with PoW mining across browser tabs.",
+            title: "Live preset: transfer / pow (halving rewards)",
+            desc: "Halving block rewards, signed transfers, and PoW produce across browser tabs.",
             live: true,
             preset: "transfer-pow",
             code: `await demoBrowserPreset('transfer-pow', log);`,
@@ -841,21 +863,51 @@ await demoPeerEnvelope(log);`,
           protocol: "transfer",
           consensus: "poa",
           authorities: ["alice"],
-          genesis: { alice: 100 },
+          genesis: TRANSFER_DEMO_GENESIS,
           reward: 0,
           block_time_ms: 2000,
         },
         "transfer-pow": {
           protocol: "transfer",
           consensus: "pow",
-          genesis: { alice: 100 },
-          reward: 1,
+          genesis: TRANSFER_DEMO_GENESIS,
+          reward: 0,
+          reward_schedule: "halving",
           block_time_ms: 3000,
         },
       };
       const cfg = table[name];
       if (!cfg) throw new Error(`unknown preset: ${name}`);
       return { ...base, ...cfg };
+    }
+
+    function runTransferAction(handle, log) {
+      const { signTransfer, hexToBytes } = lib;
+      const recipient = document.getElementById("pg-transfer-recipient").value.trim() || "bob";
+      const amount = Number(document.getElementById("pg-transfer-amount").value);
+      const fee = Number(document.getElementById("pg-transfer-fee").value);
+      if (!Number.isInteger(amount) || amount < 1) {
+        log("amount must be a positive integer");
+        return false;
+      }
+      if (!Number.isInteger(fee) || fee < 0) {
+        log("fee must be a non-negative integer");
+        return false;
+      }
+      const st = handle.state();
+      const nonce = st.nonces?.[DEMO_TRANSFER_PK] ?? 0;
+      const body = {
+        amount,
+        fee,
+        nonce,
+        recipient,
+        sender: DEMO_TRANSFER_PK,
+      };
+      const tx = signTransfer(body, hexToBytes(DEMO_TRANSFER_SK_HEX));
+      const ok = handle.submit(tx);
+      if (ok) log(`submitted transfer nonce ${nonce} -> ${recipient} (${amount}+fee ${fee})`);
+      else log("transfer rejected (balance, nonce, or signature)");
+      return ok;
     }
 
     function runPresetAction(name, handle, who, log, ctx) {
@@ -1225,6 +1277,7 @@ await demoPeerEnvelope(log);`,
 
       const actionCtx = { poetIdx: 0, beaconIdx: 0, ouroIdx: 0, pbftQueue: null, pbftDigest: null };
 
+      const transferBtn = document.getElementById("pg-transfer-action");
       const setupActions = (handle, who) => {
         trackLocal(handle);
         actionBtn.textContent = presetActionLabel(name);
@@ -1232,9 +1285,26 @@ await demoPeerEnvelope(log);`,
           if (session.closed) return;
           const ok = runPresetAction(name, handle, who, log, actionCtx);
           if (!ok) { log("action rejected by the preset"); return; }
-          log(`state: ${JSON.stringify(handle.state())}`);
+          const st = handle.state();
+          log(`state: ${JSON.stringify(st)}`);
+          if (st.total_supply != null) {
+            log(`supply=${st.total_supply} last_reward=${st.last_reward}`);
+          }
         };
         actionBtn.disabled = false;
+        if (isTransferPreset(name)) {
+          transferBtn.disabled = false;
+          transferBtn.onclick = () => {
+            if (session.closed) return;
+            if (!runTransferAction(handle, log)) return;
+            const st = handle.state();
+            log(`state: ${JSON.stringify(st)}`);
+            log(`supply=${st.total_supply} last_reward=${st.last_reward}`);
+          };
+        } else {
+          transferBtn.disabled = true;
+          transferBtn.onclick = null;
+        }
       };
 
       if (remote) {
@@ -1315,7 +1385,7 @@ await demoPeerEnvelope(log);`,
           if (guests.delete(raddr)) log(`peer left: ${raddr}`);
         });
       });
-      log(JSON.stringify(handle.ready("chaincraft-browser/1.20.2"), null, 2));
+      log(JSON.stringify(handle.ready("chaincraft-browser/1.21.0"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
       log(`host ready webrtc:${id}\nShare the invite link and keep this tab open.`);
       setupActions(handle, "host");
@@ -1413,6 +1483,12 @@ await demoPeerEnvelope(log);`,
       const presetBtn = document.getElementById("pg-preset-action");
       presetBtn.hidden = !(live && ex.preset);
       presetBtn.disabled = true;
+      const transferWrap = document.getElementById("pg-transfer-wrap");
+      if (transferWrap) {
+        transferWrap.hidden = !(live && ex.preset && isTransferPreset(ex.preset));
+      }
+      const transferBtn = document.getElementById("pg-transfer-action");
+      if (transferBtn) transferBtn.disabled = true;
       const btWrap = document.getElementById("pg-blocktime-wrap");
       if (btWrap) btWrap.hidden = !(live && ex.preset);
       document.getElementById("example-desc").textContent = ex.desc;
