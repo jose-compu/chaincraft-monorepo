@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://chaincraft.network/">
-    <img src="brand/assets/chaincraft-logo-full.png" alt="Chaincraft" width="420" />
+    <img src="brand/assets/chaincraft-logo-full.png" alt="Chaincraft" width="220" />
   </a>
 </p>
 
