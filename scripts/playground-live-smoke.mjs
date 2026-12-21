@@ -6,12 +6,17 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const BLOCKTIME = "400";
+/** 500ms blocks for smoke; production UI default remains 10s. */
+const BLOCKTIME_MS = "500";
 const MIN_CONVERGED_HEIGHT = 2;
-const STATUS_TIMEOUT_MS = 25000;
-const CONVERGE_POLL_MS = 400;
-const CONVERGE_MAX_POLLS = 25;
-const AUTO_WARMUP_MS = 4500;
+const MAX_HEIGHT_SPREAD = 2;
+const HOST_PEER_TIMEOUT_MS = 18_000;
+const MESH_TIMEOUT_MS = 14_000;
+const GOSSIP_TIMEOUT_MS = 10_000;
+const PRE_GOSSIP_WARMUP_MS = 1_500;
+const POST_GOSSIP_WARMUP_MS = 800;
+const CONVERGE_POLL_MS = 250;
+const CONVERGE_MAX_POLLS = 12;
 
 async function servePlayground() {
   const server = createServer(async (req, res) => {
@@ -38,7 +43,7 @@ function guestUrl(base, peerId, example, preset) {
   u.searchParams.set("example", example);
   u.searchParams.set("preset", preset);
   u.searchParams.set("peer", peerId);
-  u.searchParams.set("blocktime", BLOCKTIME);
+  u.searchParams.set("blocktime", BLOCKTIME_MS);
   return u.href;
 }
 
@@ -53,9 +58,12 @@ function assertPolishOutput(snap, name, errors) {
   if (snap.text.includes("ignored invalid message")) {
     errors.push(`${name} output contains 'ignored invalid message'`);
   }
-  const syncPullLogs = snap.text.match(/sync pull: resent/g);
-  if (syncPullLogs && syncPullLogs.length > 4) {
-    errors.push(`${name} excessive sync pull logs (${syncPullLogs.length})`);
+  if (snap.text.includes("sync pull: resent")) {
+    errors.push(`${name} legacy pgCtrl sync pull logs present`);
+  }
+  const digestSyncLogs = snap.text.match(/digest-sync: sent/g);
+  if (digestSyncLogs && digestSyncLogs.length > 4) {
+    errors.push(`${name} excessive digest-sync logs (${digestSyncLogs.length})`);
   }
 }
 
@@ -70,11 +78,11 @@ async function runPresetScenario(browser, base, { example, preset, label, requir
   const hostUrl = new URL(base);
   hostUrl.searchParams.set("example", example);
   hostUrl.searchParams.set("preset", preset);
-  hostUrl.searchParams.set("blocktime", BLOCKTIME);
+  hostUrl.searchParams.set("blocktime", BLOCKTIME_MS);
   await host.goto(hostUrl.href);
   await host.click("#pg-run");
   await host.waitForFunction(() => typeof window.__hostPeerId === "string" && window.__hostPeerId.length > 8, null, {
-    timeout: STATUS_TIMEOUT_MS,
+    timeout: HOST_PEER_TIMEOUT_MS,
   });
   const peerId = await host.evaluate(() => window.__hostPeerId);
   const guest1 = await browser.newPage();
@@ -88,37 +96,50 @@ async function runPresetScenario(browser, base, { example, preset, label, requir
   }
 
   const statusNeedle = "2 peers";
-  for (const [p, name] of [[host, "host"], [guest1, "g1"], [guest2, "g2"]]) {
-    try {
-      await p.waitForFunction(
-        (needle) => {
-          const el = document.getElementById("pg-connection-status");
-          return el && !el.hidden && el.textContent.includes(needle);
-        },
-        statusNeedle,
-        { timeout: STATUS_TIMEOUT_MS },
-      );
-    } catch {
-      const txt = await p.evaluate(() => document.getElementById("pg-connection-status")?.textContent || "");
-      errors.push(`${name} missing '${statusNeedle}' status (got '${txt}')`);
-    }
-  }
+  await Promise.all(
+    [
+      [host, "host"],
+      [guest1, "g1"],
+      [guest2, "g2"],
+    ].map(async ([p, name]) => {
+      try {
+        await p.waitForFunction(
+          (needle) => {
+            const el = document.getElementById("pg-connection-status");
+            return el && !el.hidden && el.textContent.includes(needle);
+          },
+          statusNeedle,
+          { timeout: MESH_TIMEOUT_MS },
+        );
+      } catch {
+        const txt = await p.evaluate(() => document.getElementById("pg-connection-status")?.textContent || "");
+        errors.push(`${name} missing '${statusNeedle}' status (got '${txt}')`);
+      }
+    }),
+  );
+
+  await Promise.all([host.waitForTimeout(PRE_GOSSIP_WARMUP_MS), guest1.waitForTimeout(PRE_GOSSIP_WARMUP_MS), guest2.waitForTimeout(PRE_GOSSIP_WARMUP_MS)]);
 
   const gossipNeedle = "(gossip)";
-  for (const [p, name] of [[guest1, "g1"], [guest2, "g2"]]) {
-    try {
-      await p.waitForFunction(
-        (needle) => (document.getElementById("demo-output")?.textContent || "").includes(needle),
-        gossipNeedle,
-        { timeout: STATUS_TIMEOUT_MS },
-      );
-    } catch {
-      const out = await p.evaluate(() => document.getElementById("demo-output")?.textContent || "");
-      errors.push(`${name} missing gossip block log: ${out.slice(-500)}`);
-    }
-  }
+  await Promise.all(
+    [
+      [guest1, "g1"],
+      [guest2, "g2"],
+    ].map(async ([p, name]) => {
+      try {
+        await p.waitForFunction(
+          (needle) => (document.getElementById("demo-output")?.textContent || "").includes(needle),
+          gossipNeedle,
+          { timeout: GOSSIP_TIMEOUT_MS },
+        );
+      } catch {
+        const out = await p.evaluate(() => document.getElementById("demo-output")?.textContent || "");
+        errors.push(`${name} missing gossip block log: ${out.slice(-500)}`);
+      }
+    }),
+  );
 
-  await host.waitForTimeout(AUTO_WARMUP_MS);
+  await host.waitForTimeout(POST_GOSSIP_WARMUP_MS);
 
   const readHeight = async (p) =>
     p.evaluate(() => {
@@ -135,7 +156,7 @@ async function runPresetScenario(browser, base, { example, preset, label, requir
       const h2 = await readHeight(guest2);
       if (hh >= MIN_CONVERGED_HEIGHT && h1 >= MIN_CONVERGED_HEIGHT && h2 >= MIN_CONVERGED_HEIGHT) {
         const spread = Math.max(hh, h1, h2) - Math.min(hh, h1, h2);
-        if (spread <= 2) {
+        if (spread <= MAX_HEIGHT_SPREAD) {
           heights = { hh, h1, h2, spread };
           break;
         }
@@ -147,10 +168,10 @@ async function runPresetScenario(browser, base, { example, preset, label, requir
       const h1 = await readHeight(guest1);
       const h2 = await readHeight(guest2);
       errors.push(
-        `height not converged host=${hh} g1=${h1} g2=${h2} (expected all equal and >= ${MIN_CONVERGED_HEIGHT})`,
+        `height not converged host=${hh} g1=${h1} g2=${h2} (expected spread <= ${MAX_HEIGHT_SPREAD} and height >= ${MIN_CONVERGED_HEIGHT})`,
       );
     } else {
-      console.log(`  converged heights host=${heights.hh} g1=${heights.h1} g2=${heights.h2}`);
+      console.log(`  converged host=${heights.hh} g1=${heights.h1} g2=${heights.h2} spread=${heights.spread}`);
     }
   }
 

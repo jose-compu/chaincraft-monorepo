@@ -1780,15 +1780,11 @@ logAccountBalances(node.state(), 'utxo', log);`,
       return JSON.stringify({ pgCtrl: "discovery", sub, ...fields });
     }
 
-    function pgSyncWire(sub, fields = {}) {
-      return JSON.stringify({ pgCtrl: "sync", sub, ...fields });
-    }
-
     function parsePgCtrl(text) {
       if (typeof text !== "string" || text[0] !== "{") return null;
       try {
         const o = JSON.parse(text);
-        if (o && (o.pgCtrl === "discovery" || o.pgCtrl === "sync")) return o;
+        if (o && o.pgCtrl === "discovery") return o;
       } catch {}
       return null;
     }
@@ -1831,6 +1827,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
     function envelopeAppBody(env, rawJson) {
       if (env == null) return null;
+      if (env.data != null) return env.data;
       if (env.body != null) return env.body;
       if (env.message != null) return env.message;
       if (env.payload != null) return env.payload;
@@ -1838,13 +1835,14 @@ logAccountBalances(node.state(), 'utxo', log);`,
       if (typeof env.toJson === "function") {
         try {
           const o = JSON.parse(env.toJson());
-          return o.message ?? o.body ?? o.value ?? null;
+          return o.data ?? o.message ?? o.body ?? o.value ?? null;
         } catch {}
       }
       if (typeof rawJson === "string") {
         try {
           const o = JSON.parse(rawJson);
-          return o.message ?? o.body ?? o.value ?? null;
+          const inner = o.data ?? o.message ?? o.body ?? o.value ?? null;
+          if (inner != null) return inner;
         } catch {}
       }
       return null;
@@ -2382,7 +2380,64 @@ logAccountBalances(node.state(), 'utxo', log);`,
         peerJs,
         isHost,
         remoteHostId,
+        payloadDigest,
+        syncObject,
       } = opts;
+
+      const CTL_DIGEST_REQUEST = "ctl.digest.request";
+      const CTL_DIGEST = "ctl.digest";
+      const CTL_MESSAGES_REQUEST = "ctl.messages.request";
+      const CTL_MESSAGES = "ctl.messages";
+      const ZERO_DIGEST = "0".repeat(64);
+      const DIGEST_SYNC_BATCH = 32;
+
+      const ctlWire = (type, data) => Envelope.build(type, data, { ts: 0 }).toJson();
+
+      const noteSeenEnvelope = (env) => {
+        if (env?.id && env.type === appType) historyIds.add(env.id);
+      };
+
+      const syncCatalog = () => {
+        const st = handle.state();
+        return {
+          object: syncObject,
+          height: st?.height ?? 0,
+          count: history.length,
+          tail: lastHistoryEnvelopeId(),
+        };
+      };
+
+      const localStateDigest = () => payloadDigest(syncCatalog());
+
+      const lastHistoryEnvelopeId = () => {
+        for (let i = history.length - 1; i >= 0; i -= 1) {
+          try {
+            const env = Envelope.parse(history[i], { nowMs: 0 });
+            if (env.type === appType) return env.id;
+          } catch {}
+        }
+        return ZERO_DIGEST;
+      };
+
+      const messagesAfterSince = (since) => {
+        if (!since || since === ZERO_DIGEST) return history.slice();
+        let after = false;
+        const out = [];
+        for (const text of history) {
+          try {
+            const id = Envelope.parse(text, { nowMs: 0 }).id;
+            if (after) {
+              out.push(text);
+              continue;
+            }
+            if (id === since) after = true;
+          } catch {
+            if (after) out.push(text);
+          }
+        }
+        if (!after) return history.slice();
+        return out;
+      };
 
       const meshLinks = new Map();
       const linkLive = new Map();
@@ -2411,6 +2466,12 @@ logAccountBalances(node.state(), 'utxo', log);`,
         } else {
           setLiveConnectionStatus({ kind: "guest-mesh", remote: remoteHostId, peerCount: openCount });
         }
+      };
+
+      const sendCtlTo = (raddr, type, data) => {
+        const conn = meshLinks.get(raddr);
+        if (!conn || pruneDeadMeshConn(raddr, conn)) return false;
+        return playgroundMeshSend(conn, ctlWire(type, data));
       };
 
       const pumpOutbound = () => {
@@ -2443,7 +2504,6 @@ logAccountBalances(node.state(), 'utxo', log);`,
         if (ok) {
           logSelfFromMessage(message);
           pumpOutbound();
-          requestSyncFromPeers("local");
           refreshAccountBalancesPanel(handle, name);
           const st = handle.state();
           log(`state: ${JSON.stringify(st)}`);
@@ -2466,7 +2526,6 @@ logAccountBalances(node.state(), 'utxo', log);`,
               handle.state(),
             );
             pumpOutbound();
-            requestSyncFromPeers("local");
             refreshAccountBalancesPanel(handle, name);
             const st = handle.state();
             log(`state: ${JSON.stringify(st)}`);
@@ -2483,78 +2542,17 @@ logAccountBalances(node.state(), 'utxo', log);`,
         }
       };
 
-      const localChainHeight = () => {
-        const st = handle.state();
-        return st?.height ?? 0;
-      };
-
-      let lastSyncPullMs = 0;
-      const requestSyncFromPeers = (reason) => {
+      let lastDigestSyncMs = 0;
+      const requestDigestFromPeers = () => {
         const now = Date.now();
-        if (now - lastSyncPullMs < 600) return;
-        lastSyncPullMs = now;
-        const wire = pgSyncWire("pull", {
-          height: localChainHeight(),
-          count: history.length,
-          ids: [...historyIds].slice(-48),
-          reason: reason || "catch-up",
-        });
-        for (const [raddr, conn] of meshLinks) {
-          if (pruneDeadMeshConn(raddr, conn)) continue;
-          if (!playgroundMeshSend(conn, wire)) detachMeshPeer(raddr);
+        if (now - lastDigestSyncMs < 2500) return;
+        lastDigestSyncMs = now;
+        for (const raddr of meshLinks.keys()) {
+          sendCtlTo(raddr, CTL_DIGEST_REQUEST, { object: syncObject });
         }
       };
 
-      const resendMissingTo = (fromAddr, ctrl) => {
-        const conn = meshLinks.get(fromAddr);
-        if (!conn || pruneDeadMeshConn(fromAddr, conn) || history.length === 0) return;
-
-        const localH = localChainHeight();
-        const peerH = Number(ctrl.height);
-        const peerCount = Number(ctrl.count);
-        const peerIds = new Set(Array.isArray(ctrl.ids) ? ctrl.ids : []);
-
-        if (Number.isFinite(peerH) && Number.isFinite(peerCount) && peerH >= localH && peerCount >= history.length) {
-          if (peerIds.size === 0) return;
-          let hasMissing = false;
-          for (const text of history) {
-            try {
-              const env = Envelope.parse(text, { nowMs: 0 });
-              if (!peerIds.has(env.id)) {
-                hasMissing = true;
-                break;
-              }
-            } catch {
-              hasMissing = true;
-              break;
-            }
-          }
-          if (!hasMissing) return;
-        }
-
-        let sent = 0;
-        for (const text of history) {
-          try {
-            const env = Envelope.parse(text, { nowMs: 0 });
-            if (peerIds.has(env.id)) continue;
-          } catch {}
-          if (!playgroundMeshSend(conn, text)) {
-            detachMeshPeer(fromAddr);
-            return;
-          }
-          sent += 1;
-        }
-        if (sent > 0) {
-          log(`sync pull: resent ${sent} stored message(s) to ${addrPeerShort(fromAddr)}`);
-          pumpOutbound();
-        }
-      };
-
-      const ingestCtrl = (ctrl, fromAddr) => {
-        if (ctrl.pgCtrl === "sync" && ctrl.sub === "pull") {
-          resendMissingTo(fromAddr, ctrl);
-          return;
-        }
+      const ingestPgDiscovery = (ctrl) => {
         if (ctrl.sub === "hello" && typeof ctrl.peer === "string") {
           queuePeerConnect(ctrl.peer, "wire discovery");
         } else if (ctrl.sub === "peers" && Array.isArray(ctrl.peers)) {
@@ -2562,38 +2560,99 @@ logAccountBalances(node.state(), 'utxo', log);`,
         }
       };
 
-      const ingestEnvelope = (fromAddr, text) => {
-        const ctrl = parsePgCtrl(text);
-        if (ctrl) {
-          ingestCtrl(ctrl, fromAddr);
+      const respondDigestTo = (fromAddr) => {
+        const frontier = [];
+        const last = lastHistoryEnvelopeId();
+        if (last !== ZERO_DIGEST) frontier.push(last);
+        sendCtlTo(fromAddr, CTL_DIGEST, {
+          object: syncObject,
+          digest: localStateDigest(),
+          frontier,
+        });
+      };
+
+      const respondMessagesTo = (fromAddr, reqData) => {
+        if (reqData?.object !== syncObject) return;
+        const since = typeof reqData.since === "string" ? reqData.since : ZERO_DIGEST;
+        const pending = messagesAfterSince(since).slice(0, DIGEST_SYNC_BATCH);
+        if (pending.length === 0) return;
+        const messages = pending.map((text) => Envelope.parse(text, { nowMs: 0 }).toObject());
+        sendCtlTo(fromAddr, CTL_MESSAGES, { object: syncObject, messages });
+      };
+
+      const ingestCtlEnvelope = (env, fromAddr) => {
+        const data = env.data;
+        if (data === null || typeof data !== "object" || Array.isArray(data)) return;
+        switch (env.type) {
+          case CTL_DIGEST_REQUEST:
+            if (data.object === syncObject) respondDigestTo(fromAddr);
+            break;
+          case CTL_DIGEST:
+            if (data.object !== syncObject) return;
+            if (data.digest === localStateDigest()) return;
+            sendCtlTo(fromAddr, CTL_MESSAGES_REQUEST, {
+              object: syncObject,
+              since: lastHistoryEnvelopeId(),
+            });
+            break;
+          case CTL_MESSAGES_REQUEST:
+            respondMessagesTo(fromAddr, data);
+            break;
+          case CTL_MESSAGES: {
+            if (data.object !== syncObject || !Array.isArray(data.messages)) return;
+            for (const obj of data.messages) {
+              let inner;
+              try {
+                inner = Envelope.parse(obj, { nowMs: 0 });
+              } catch {
+                continue;
+              }
+              ingestAppEnvelope(fromAddr, inner.toJson(), inner);
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      };
+
+      const ingestAppEnvelope = (fromAddr, text, env) => {
+        if (env.type.startsWith("ctl.")) return;
+        const stBefore = JSON.stringify(handle.state());
+        const ok = handle.deliver(fromAddr, text);
+        if (!ok) return;
+        const stSnap = handle.state();
+        const stAfter = JSON.stringify(stSnap);
+        const stateChanged = stBefore !== stAfter;
+        if (env.type === appType) {
+          if (stateChanged) remember(text);
+          else noteSeenEnvelope(env);
+          logLiveEnvelopeActivity(log, name, env, "gossip", fromAddr, text, stSnap);
+          if (stateChanged) {
+            log(`state: ${stAfter}`);
+            refreshAccountBalancesPanel(handle, name);
+          }
+        }
+        pumpOutbound();
+      };
+
+      const ingestWire = (fromAddr, text) => {
+        const pgCtrl = parsePgCtrl(text);
+        if (pgCtrl) {
+          ingestPgDiscovery(pgCtrl);
           return;
         }
         let env;
         try {
           env = Envelope.parse(text, { nowMs: 0 });
         } catch {
-          if (parsePgCtrl(text)) return;
           return;
         }
-        if (historyIds.has(env.id)) {
-          pumpOutbound();
+        if (env.type.startsWith("ctl.")) {
+          ingestCtlEnvelope(env, fromAddr);
           return;
         }
-        const stBefore = JSON.stringify(handle.state());
-        const ok = handle.deliver(fromAddr, text);
-        if (!ok) {
-          return;
-        }
-        remember(text);
-        const stSnap = handle.state();
-        const stAfter = JSON.stringify(stSnap);
-        logLiveEnvelopeActivity(log, name, env, "gossip", fromAddr, text, stSnap);
-        if (stBefore !== stAfter) {
-          log(`state: ${stAfter}`);
-          refreshAccountBalancesPanel(handle, name);
-        }
-        pumpOutbound();
-        requestSyncFromPeers("gossip");
+        ingestAppEnvelope(fromAddr, text, env);
       };
 
       const attachMeshConn = (peerId, conn, viaLabel) => {
@@ -2637,11 +2696,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
             log(`connected to peer ${shortId(peerId)} (${viaLabel})`);
           }
           playgroundMeshSend(conn, pgDiscoveryWire("hello", { peer: localId }));
-          playgroundMeshSend(conn, pgSyncWire("pull", {
-            height: localChainHeight(),
-            count: history.length,
-            ids: [...historyIds].slice(-48),
-          }));
+          sendCtlTo(raddr, CTL_DIGEST_REQUEST, { object: syncObject });
           pushHistory();
           if (history.length > 0) {
             log(`sent ${history.length} stored message(s) to ${addrPeerShort(raddr)} for sync`);
@@ -2656,7 +2711,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
         conn.on("data", (data) => {
           if (session.closed) return;
-          ingestEnvelope(raddr, asText(data));
+          ingestWire(raddr, asText(data));
         });
 
         if (typeof conn._pgDrainPending === "function") conn._pgDrainPending();
@@ -2689,14 +2744,14 @@ logAccountBalances(node.state(), 'utxo', log);`,
       if (session._pgPumpTimer) clearInterval(session._pgPumpTimer);
       session._pgPumpTimer = setInterval(() => {
         pumpOutbound();
-        requestSyncFromPeers("periodic");
+        requestDigestFromPeers();
       }, 2000);
 
       return {
         meshLinks,
         attachMeshConn,
         pumpOutbound,
-        requestSyncFromPeers,
+        requestDigestFromPeers,
         refreshMeshStatus,
         queuePeerConnect,
       };
@@ -2961,10 +3016,11 @@ logAccountBalances(node.state(), 'utxo', log);`,
     }
 
     async function demoBrowserPreset(name, log) {
-      const { startBrowser, Envelope, MemoryLink } = await loadLib();
+      const { startBrowser, Envelope, MemoryLink, payloadDigest } = await loadLib();
       const cfg = presetConfig(name);
       const protocol = cfg.protocol;
       const appType = `app.${protocol}`;
+      const syncObject = `playground.${protocol}`;
       const remote = params().peer;
       const session = newSession(SESSION_KEY);
       const actionBtn = document.getElementById("pg-preset-action");
@@ -3033,6 +3089,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           webrtc: webrtcAddr(id),
           peers: [webrtcAddr(remote)],
         });
+        handle.pauseAutoProduce();
         const mesh = wireLivePresetMesh({
           session,
           handle,
@@ -3049,6 +3106,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
           peerJs: peer,
           isHost: false,
           remoteHostId: remote,
+          payloadDigest,
+          syncObject,
         });
         mesh.attachMeshConn(remote, conn, "host");
         wireBlocktimeControls(handle, session, name);
@@ -3056,7 +3115,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
         log(`joined host ${remote} as ${protocol} peer ${webrtcAddr(id)}`);
         log(`state: ${JSON.stringify(handle.state())}`);
         refreshAccountBalancesPanel(handle, name);
-        log("Auto mode gossips blocks and transfers to all connected peers. Pause stops production on this tab only.");
+        log("Guest tab: auto-produce is off until you resume; blocks arrive via gossip and wire digest-sync.");
         setupActions(handle, `peer-${shortId(id)}`, mesh);
         mesh.refreshMeshStatus();
         return;
@@ -3087,6 +3146,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
         peerJs: peer,
         isHost: true,
         remoteHostId: id,
+        payloadDigest,
+        syncObject,
       });
       wireBlocktimeControls(handle, session, name);
 
