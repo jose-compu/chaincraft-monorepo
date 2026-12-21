@@ -34,14 +34,27 @@ async function servePlayground() {
   return { server, base: `http://127.0.0.1:${port}/playground.html` };
 }
 
-function guestUrl(base, peerId, example, preset, chainSeed) {
+function guestUrl(base, peerId, example, preset, chainSeed, { poaSlot } = {}) {
   const u = new URL(base);
   u.searchParams.set("example", example);
   u.searchParams.set("preset", preset);
   u.searchParams.set("peer", peerId);
   u.searchParams.set("blocktime", BLOCKTIME);
   if (chainSeed) u.searchParams.set("seed", chainSeed);
+  if (poaSlot != null) u.searchParams.set("poa_slot", String(poaSlot));
   return u.href;
+}
+
+async function readTransferChainMetrics(page) {
+  return page.evaluate(() => {
+    const out = document.getElementById("demo-output")?.textContent || "";
+    const supplies = [...out.matchAll(/"total_supply":(\d+)/g)].map((m) => Number(m[1]));
+    const rewards = [...out.matchAll(/"last_reward":(\d+)/g)].map((m) => Number(m[1]));
+    return {
+      totalSupply: supplies.length ? Math.max(...supplies) : 0,
+      lastReward: rewards.length ? Math.max(...rewards) : 0,
+    };
+  });
 }
 
 function assertPolishOutput(snap, name, errors, { maxSyncPull = 4 } = {}) {
@@ -198,6 +211,142 @@ async function runPresetScenario(browser, base, { example, preset, label, requir
   return { label, peerId, chainSeed, errors };
 }
 
+async function runTransferPoaScenario(browser, base) {
+  const errors = [];
+  const host = await browser.newPage();
+  const guest1 = await browser.newPage();
+  const guest2 = await browser.newPage();
+  for (const [p, name] of [[host, "host"], [guest1, "g1"], [guest2, "g2"]]) {
+    p.on("pageerror", (e) => errors.push(`${name} pageerror: ${e.message}`));
+    p.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(`${name} console: ${msg.text()}`);
+    });
+  }
+
+  const hostUrl = new URL(base);
+  hostUrl.searchParams.set("example", "live-transfer-poa");
+  hostUrl.searchParams.set("preset", "transfer-poa");
+  hostUrl.searchParams.set("blocktime", BLOCKTIME);
+  await host.goto(hostUrl.href);
+  await host.click("#pg-run");
+  await host.waitForFunction(() => typeof window.__hostPeerId === "string" && window.__hostPeerId.length > 8, null, {
+    timeout: STATUS_TIMEOUT_MS,
+  });
+  const peerId = await host.evaluate(() => window.__hostPeerId);
+  const chainSeed = await host.evaluate(() => window.__playgroundChainSeed || "");
+  if (!/^[0-9a-f]{64}$/.test(chainSeed)) {
+    errors.push("transfer-poa host missing chain seed");
+  }
+
+  await guest1.goto(guestUrl(base, peerId, "live-transfer-poa", "transfer-poa", chainSeed, { poaSlot: 1 }));
+  await guest2.goto(guestUrl(base, peerId, "live-transfer-poa", "transfer-poa", chainSeed, { poaSlot: 2 }));
+
+  for (const [p, name] of [[host, "host"], [guest1, "g1"], [guest2, "g2"]]) {
+    try {
+      await p.waitForFunction(
+        () => {
+          const el = document.getElementById("pg-connection-status");
+          return el && !el.hidden && el.textContent.includes("2 peers");
+        },
+        null,
+        { timeout: STATUS_TIMEOUT_MS },
+      );
+    } catch {
+      errors.push(`${name} transfer-poa failed to reach 2-peer mesh`);
+    }
+  }
+
+  await host.waitForTimeout(TRANSFER_WARMUP_MS);
+
+  const hostPk = await readCoinbase(host);
+  const g1Pk = await readCoinbase(guest1);
+  const g2Pk = await readCoinbase(guest2);
+  console.log(`  transfer-poa coinbases host=${hostPk.slice(0, 8)} g1=${g1Pk.slice(0, 8)} g2=${g2Pk.slice(0, 8)}`);
+  if (!/^[0-9a-f]{64}$/.test(hostPk) || !/^[0-9a-f]{64}$/.test(g1Pk) || !/^[0-9a-f]{64}$/.test(g2Pk)) {
+    errors.push("transfer-poa coinbase missing or not 64-hex Schnorr");
+  }
+  if (new Set([hostPk, g1Pk, g2Pk]).size < 3) {
+    errors.push("transfer-poa expected three distinct tab coinbase addresses");
+  }
+
+  for (const [p, name] of [
+    [host, "host"],
+    [guest1, "g1"],
+    [guest2, "g2"],
+  ]) {
+    const metrics = await readTransferChainMetrics(p);
+    console.log(`  ${name} supply=${metrics.totalSupply} last_reward=${metrics.lastReward}`);
+    if (metrics.totalSupply <= 1) {
+      errors.push(`${name} transfer-poa total_supply did not grow (got ${metrics.totalSupply})`);
+    }
+    if (metrics.lastReward <= 0) {
+      errors.push(`${name} transfer-poa last_reward still zero`);
+    }
+  }
+
+  const hostBalBefore = await readBalanceMap(host);
+  if ((hostBalBefore[hostPk] || 0) < 1) {
+    errors.push(`transfer-poa host coinbase balance too low before transfer (got ${hostBalBefore[hostPk] || 0})`);
+  }
+
+  await host.fill("#pg-transfer-recipient", g2Pk);
+  await host.click("#pg-transfer-action");
+  await host.waitForTimeout(2500);
+
+  let g2Received = false;
+  for (let i = 0; i < 20; i += 1) {
+    const g2Bal = await readBalanceMap(guest2);
+    if ((g2Bal[g2Pk] || 0) >= 10) {
+      g2Received = true;
+      console.log(`  transfer-poa guest2 balance after transfer: ${g2Bal[g2Pk]}`);
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!g2Received) {
+    errors.push("transfer-poa guest2 did not show transferred balance (expected >= 10)");
+  }
+
+  const copyBtn = await host.$("#pg-copy-console");
+  if (!copyBtn) {
+    errors.push("transfer-poa host missing #pg-copy-console button");
+  } else {
+    const outBefore = await host.evaluate(() => document.getElementById("demo-output")?.textContent || "");
+    await host.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: new URL(base).origin,
+    });
+    await copyBtn.click();
+    await host.waitForFunction(
+      () => document.getElementById("pg-copy-console")?.textContent === "Copied",
+      null,
+      { timeout: 3000 },
+    );
+    const clip = await host.evaluate(() => navigator.clipboard.readText());
+    if (clip.trim() !== outBefore.trim()) {
+      errors.push(
+        `transfer-poa console copy mismatch (clipboard ${clip.length} chars, output ${outBefore.length} chars)`,
+      );
+    }
+  }
+
+  for (const [p, name] of [
+    [host, "host"],
+    [guest1, "g1"],
+    [guest2, "g2"],
+  ]) {
+    const snap = await p.evaluate(() => ({
+      text: document.getElementById("demo-output")?.textContent || "",
+      hasErrorClass: document.getElementById("demo-output")?.classList.contains("demo-output-error") ?? false,
+    }));
+    assertPolishOutput(snap, name, errors, { maxSyncPull: 32 });
+  }
+
+  await host.close();
+  await guest1.close();
+  await guest2.close();
+  return { label: "transfer-poa-3tab", peerId, chainSeed, errors };
+}
+
 async function runTransferPowScenario(browser, base) {
   const errors = [];
   const host = await browser.newPage();
@@ -327,6 +476,7 @@ try {
     }),
   );
   results.push(await runTransferPowScenario(browser, base));
+  results.push(await runTransferPoaScenario(browser, base));
   await browser.close();
 
   let failed = false;

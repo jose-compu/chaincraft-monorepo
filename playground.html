@@ -8,6 +8,11 @@
   <link rel="stylesheet" href="styles.css?v=14">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
   <style>
+    .pg-console-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
     .pg-balances-panel {
       margin-bottom: 1rem;
       border: 1px solid var(--border);
@@ -344,7 +349,10 @@
           <div class="playground-pane playground-pane-console playground-console">
             <div class="pane-chrome pane-chrome-console">
               <span class="pane-title"><span class="pane-dot pane-dot-dim" aria-hidden="true"></span> CONSOLE · Output</span>
-              <button type="button" class="pane-mini-btn" id="pg-console-clear">Clear</button>
+              <span class="pg-console-actions">
+                <button type="button" class="pane-mini-btn" id="pg-copy-console">Copy</button>
+                <button type="button" class="pane-mini-btn" id="pg-console-clear">Clear</button>
+              </span>
             </div>
             <div class="pane-body pane-body-console">
               <pre class="demo-output" id="demo-output" aria-live="polite"></pre>
@@ -367,6 +375,7 @@
     const PLAYGROUND_DEFAULT_BLOCKTIME_MS = 10000;
     const SESSION_KEY = "playground";
     const TAB_IDENTITY_STORAGE_KEY = "playground-tab-sk-v1";
+    const TRANSFER_POA_MESH_SLOTS = 3;
     const CHAIN_SEED_STORAGE_KEY = "playground-chain-seed-v1";
     const CHAIN_IDENTITY_PRESETS = new Set([
       "transfer-poa",
@@ -439,6 +448,30 @@
       };
     }
 
+    function seedTransferPoaMeshIdentity(lib, seedHex, slot) {
+      const { publicKeyHex, SCHNORR, bytesToHex } = lib;
+      const digest = seedDigest(lib, `chaincraft:playground:transfer-poa:mesh:${slot}`, seedHex);
+      return {
+        skHex: bytesToHex(digest),
+        pkHex: publicKeyHex(SCHNORR, digest),
+      };
+    }
+
+    function transferPoaMeshAuthorities(lib, seedHex) {
+      const out = [];
+      for (let i = 0; i < TRANSFER_POA_MESH_SLOTS; i++) {
+        out.push(seedTransferPoaMeshIdentity(lib, seedHex, i).pkHex);
+      }
+      return out;
+    }
+
+    function resolveTransferPoaSlot(isHost, boot) {
+      if (isHost) return 0;
+      const raw = boot.poaSlot;
+      if (raw != null && Number.isInteger(raw) && raw >= 0 && raw < TRANSFER_POA_MESH_SLOTS) return raw;
+      return 1;
+    }
+
     function sharedGenesisFromSeed(lib, seedHex) {
       const anchor = seedAnchorPk(lib, seedHex);
       return { [anchor]: 1 };
@@ -476,8 +509,16 @@
       history.replaceState(null, "", u.href);
     }
 
-    async function ensureTabIdentity() {
+    async function ensureTabIdentity(options = {}) {
       const cc = await loadLib();
+      const { presetName, chainSeed, isHost } = options;
+      if (presetName === "transfer-poa" && chainSeed) {
+        const slot = resolveTransferPoaSlot(isHost, bootParams());
+        const meshId = seedTransferPoaMeshIdentity(cc, chainSeed, slot);
+        window.__playgroundTabCoinbase = meshId.pkHex;
+        window.__playgroundTransferPoaSlot = slot;
+        return meshId;
+      }
       let skHex = sessionStorage.getItem(TAB_IDENTITY_STORAGE_KEY);
       if (!skHex || !/^[0-9a-f]{64}$/i.test(skHex)) {
         const bytes = new Uint8Array(32);
@@ -909,7 +950,8 @@
           "  amount: 5, fee: 1, nonce: 0, recipient: '<peer-coinbase-hex>', sender: myCoinbase,",
           "};",
           "// handle.submit(signTransfer(sampleTransferBody, hexToBytes(tab.skHex)));",
-          "// PoA block producer is cfg.authorities[0] from chainSeed for mesh sync; coinbase credits producer.",
+          "// Live mesh: cfg.authorities are three keys from chainSeed; your coinbase is your slot.",
+          "// Halving block rewards credit the height-scheduled producer (rotate with authorities).",
         ],
         "transfer-pow": [
           "// PoW transfer chain: produce(time, myCoinbase) credits halving rewards to producer.",
@@ -1307,7 +1349,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           {
             id: "live-transfer-poa",
             title: "Live preset: transfer / poa",
-            desc: "Signed transfers and PoA blocks; coinbase credits the chain authority from shared genesis seed.",
+            desc: "Signed transfers, PoA block rotation, and halving rewards to mesh coinbase slots from chain seed.",
             live: true,
             preset: "transfer-poa",
             codeFull: livePresetFullCode("transfer-poa"),
@@ -1470,7 +1512,13 @@ logAccountBalances(node.state(), 'utxo', log);`,
       }
       const seedRaw = u.searchParams.get("seed") || h.get("seed");
       const seed = normalizeSeedHex(seedRaw);
-      return { peer, preset, example, blocktimeMs, seed };
+      const poaSlotRaw = u.searchParams.get("poa_slot") || h.get("poa_slot");
+      let poaSlot = null;
+      if (poaSlotRaw != null && poaSlotRaw !== "") {
+        const n = Number(poaSlotRaw);
+        if (Number.isFinite(n) && Number.isInteger(n)) poaSlot = n;
+      }
+      return { peer, preset, example, blocktimeMs, seed, poaSlot };
     }
 
     function params() {
@@ -1677,10 +1725,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
       const chainSeed = options.chainSeed ?? window.__playgroundChainSeed;
       const tabPk = options.tabPk ?? window.__playgroundTabCoinbase;
       let sharedGenesis;
-      let poaAuthorityPk;
       if (chainSeed && lib?.sha256) {
         sharedGenesis = sharedGenesisFromSeed(lib, chainSeed);
-        poaAuthorityPk = seedPoaAuthority(lib, chainSeed).pkHex;
       }
       const balanceGenesis = sharedGenesis ?? (tabPk ? { [tabPk]: 100 } : { alice: 100, bob: 50 });
       const utxoGenesis = sharedGenesis ?? (tabPk ? { [tabPk]: 50 } : { alice: 50 });
@@ -1708,9 +1754,14 @@ logAccountBalances(node.state(), 'utxo', log);`,
         "transfer-poa": {
           protocol: "transfer",
           consensus: "poa",
-          authorities: poaAuthorityPk ? [poaAuthorityPk] : tabPk ? [tabPk] : ["alice"],
+          authorities:
+            chainSeed && lib
+              ? transferPoaMeshAuthorities(lib, chainSeed)
+              : tabPk
+                ? [tabPk]
+                : ["alice"],
           genesis: transferGenesis,
-          reward: 0,
+          reward_schedule: "halving",
           block_time_ms: 2000,
         },
         "transfer-pow": {
@@ -1728,12 +1779,20 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
     function bindTabProducer(handle, presetName, tabPk, chainSeed) {
       if (typeof handle.produce !== "function" || !tabPk) return;
-      const poaPk = chainSeed && lib ? seedPoaAuthority(lib, chainSeed).pkHex : null;
+      const meshAuthorities =
+        presetName === "transfer-poa" && chainSeed && lib
+          ? transferPoaMeshAuthorities(lib, chainSeed)
+          : null;
       const orig = handle.produce.bind(handle);
       handle.produce = (time, producer) => {
         let prod = producer;
         if (prod === undefined || prod === "alice") {
-          prod = presetName === "transfer-poa" && poaPk ? poaPk : tabPk;
+          prod = tabPk;
+        }
+        if (meshAuthorities?.length) {
+          const st = handle.state();
+          const height = (st?.height ?? 0) + 1;
+          prod = meshAuthorities[(height - 1) % meshAuthorities.length];
         }
         return orig(time, prod);
       };
@@ -3164,8 +3223,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
     async function demoBrowserPreset(name, log) {
       const { startBrowser, Envelope, MemoryLink } = await loadLib();
       const remote = params().peer;
-      const tab = await ensureTabIdentity();
       const chainSeed = ensureChainSeed(!remote);
+      const tab = await ensureTabIdentity({ presetName: name, chainSeed, isHost: !remote });
       if (!remote) persistHostChainSeedInUrl(chainSeed);
       refreshTabAddressUi(tab);
       const cfg = presetConfig(name, { chainSeed, tabPk: tab.pkHex });
@@ -3540,6 +3599,12 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
     document.getElementById("pg-clear").addEventListener("click", clearConsole);
     document.getElementById("pg-console-clear").addEventListener("click", clearConsole);
+
+    document.getElementById("pg-copy-console").addEventListener("click", async () => {
+      const text = outEl.textContent || "";
+      if (!text) return;
+      await copyText(text, document.getElementById("pg-copy-console"), "Copy");
+    });
 
     document.getElementById("pg-copy-invite").addEventListener("click", async () => {
       const ex = currentExample();
