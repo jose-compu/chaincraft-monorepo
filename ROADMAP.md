@@ -419,6 +419,85 @@ Rust, and TypeScript nodes without reimplementation. Working feature id:
   `conformance/vectors/cli-explorer.json` for RPC proxy behaviour and fixed
   UI fixture snapshots where testable without a browser driver.
 
+**Seamless coordinated node and protocol upgrades (height/time-activated hard forks)**
+
+A lockstep minor adds an operator-controlled path to schedule and activate a
+node binary or P2P protocol ruleset change at a future **block height** or
+**UTC timestamp**, in the style of a coordinated hard fork without silent
+forced updates. Mesh gossip and envelope `v` stay **1** until a future envelope
+bump explicitly ships in 2.0; rule changes within `v` = 1 are expressed as
+preset or feature-flag activations pinned by height or time. Working feature
+id: `node.coordinated_upgrade`.
+
+- **Activation trigger.** Each published upgrade plan names exactly one
+  activation point: either `activate_at_height` (consensus chain height on the
+  active blockchain preset) or `activate_at_utc` (wall-clock instant in UTC).
+  Before the point, the node runs the **current** ruleset and advertises
+  **current** capability bits in `ctl.hello` and console `node_info`. At and
+  after the point, an opted-in node switches atomically to the **staged**
+  ruleset (consensus validation, transaction acceptance, optional wire handler
+  extensions registered in spec). Vectors pin boundary behaviour at height
+  *H − 1*, *H*, and *H + 1* (or the timestamp equivalents).
+
+- **Signed upgrade manifests.** Community upgrades ship as canonical, signed
+  manifest documents (plan id = digest of canonical bytes). Each manifest
+  declares `fork_type` (`patch`, `soft_fork`, or `hard_fork`), the target
+  source (`git_branch`, `git_tag`, or `git_commit`) and/or release
+  `artifact_hash`, spec release, staged ruleset feature set, and exactly one
+  activation point (`activate_at_height` or `activate_at_utc`). Optional
+  **M-of-N maintainer signatures** on the manifest digest let a node accept
+  only plans that meet a configured threshold from a pinned maintainer key
+  set. Nodes reject manifests with unknown fork types, bad signatures, or
+  activation points already passed.
+
+- **Per-node upgrade acceptance policy.** Config key (e.g. `upgrade_policy`)
+  selects how manifests interact with admin consent; default is `manual`.
+  - `manual`: explicit admin approval for every upgrade (patch, soft fork, or hard fork).
+  - `auto-patches`: auto-accept `fork_type: patch` only (non-consensus bug and security fixes); soft and hard forks still need approval.
+  - `auto-soft-forks`: auto-accept backward-compatible `soft_fork` manifests from a configured trusted branch, tag, or maintainer quorum; `hard_fork` requires explicit approval.
+  - `auto-all`: auto-accept soft and hard forks from a configured upstream branch, tag, or signed release channel when manifest signatures satisfy policy.
+  - `veto-window`: pre-stage signed upgrades and activate at the scheduled height or UTC unless the admin vetoes or pins the old ruleset before activation.
+  Trusted sources, quorum keys, and release channels are local config. No
+  policy silently overwrites a running binary without a verified manifest and
+  successful staging. Nodes that decline or veto stay on the prior ruleset;
+  interop with adopters is defined in spec.
+
+- **Delivery and staging ahead of activation.** From an accepted manifest, the
+  node fetch or build path resolves the artefact (git checkout, signed release
+  bundle: Python wheel, crate, npm package, `chaincraft-node` binary). It
+  verifies checksums against `artifact_hash`, optional code-signatures, and
+  preset compatibility, then **pre-stages** the new binary or protocol handler
+  without switching live behaviour until activation.
+
+- **Peer readiness and version signaling.** From acceptance through
+  activation, each node advertises upgrade state in `ctl.hello` (or successor)
+  and `cli.console` / `cli.explorer`: manifest plan id, `fork_type`, spec
+  release, activation height or UTC, staged **ready** flag, active ruleset
+  version, and intended fork choice. Operators can poll peers and aggregate
+  adoption before the trigger. Gossip may relay compact readiness summaries
+  for dashboards without altering envelope `v`.
+
+- **Clean activation and rollback safety.** At the trigger, the node applies
+  the staged ruleset in one deterministic step (no half-old/half-new block
+  validation). If staging failed or the artefact is missing at activation, the
+  node refuses to adopt new rules and logs a hard error; it does not fall back
+  silently to a different ruleset than configured. **Rollback:** before
+  activation, the operator may revoke approval and delete staged artefacts to
+  remain on the current ruleset; after activation, rollback to pre-fork rules
+  requires an explicit down-grade plan (out of scope for automatic revert) and
+  is documented as operator responsibility. Optional pre-activation dry-run
+  mode replays recent blocks against the staged handler on a read-only path.
+
+- **Parity and conformance.** Normative plan schema and state machine in
+  `SPEC/features/node-coordinated-upgrade.md`; registry entry
+  `node.coordinated_upgrade` in `SPEC/features.yaml`; golden vectors under
+  `conformance/vectors/node-coordinated-upgrade.json` (manifest verification,
+  each `upgrade_policy` mode, staging, boundary activation, veto-window,
+  declined-peer behaviour). Python, Rust, and TypeScript
+  MUST match observable transitions; browser mesh clients document that
+  coordinated binary upgrades apply to Node-hosted nodes, not in-tab WASM
+  runtimes.
+
 ### Quantum-Resistant Cryptography Roadmap
 
 This track adds **NIST-standard post-quantum cryptography (PQC)** across Python,
