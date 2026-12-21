@@ -56,10 +56,7 @@ fn main() {
             }
             Some("submit") => {
                 let tx_raw = cmd.get("tx").or_else(|| cmd.get("message"));
-                let Ok(tx) = tx_raw
-                    .map(|v| to_json_value(v))
-                    .unwrap_or(Ok(JsonValue::Null))
-                else {
+                let Ok(tx) = tx_raw.map(to_json_value).unwrap_or(Ok(JsonValue::Null)) else {
                     emit(json!({"event":"error","message":"invalid tx"}));
                     continue;
                 };
