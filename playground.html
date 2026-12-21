@@ -1405,6 +1405,14 @@ logAccountBalances(node.state(), 'utxo', log);`,
           el.classList.add("is-connected");
           text = `Connected to host ${shortId(state.remote)}`;
           break;
+        case "guest-mesh": {
+          el.classList.add("is-connected");
+          const pn = Math.max(0, state.peerCount | 0);
+          if (pn === 0) text = `Connected to host ${shortId(state.remote)}`;
+          else if (pn === 1) text = "Connected (1 peer)";
+          else text = `Connected (${pn} peers)`;
+          break;
+        }
         case "guest-disconnected":
           el.classList.add("is-disconnected");
           text = "Disconnected from host";
@@ -1560,7 +1568,6 @@ logAccountBalances(node.state(), 'utxo', log);`,
           protocol: "transfer",
           consensus: "pow",
           genesis: TRANSFER_DEMO_GENESIS,
-          reward: 0,
           reward_schedule: "halving",
           block_time_ms: 3000,
         },
@@ -1766,6 +1773,110 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
     function shortId(id) { return String(id).slice(0, 8); }
 
+    function webrtcAddr(peerId) { return `webrtc:${peerId}`; }
+
+    function addrPeerShort(addr) {
+      const s = String(addr);
+      if (s.startsWith("webrtc:")) return shortId(s.slice(7));
+      return shortId(s);
+    }
+
+    function envelopeWireText(item) {
+      if (typeof item === "string") return item;
+      if (item && typeof item.toJson === "function") return item.toJson();
+      return JSON.stringify(item);
+    }
+
+    function pgDiscoveryWire(sub, fields) {
+      return JSON.stringify({ pgCtrl: "discovery", sub, ...fields });
+    }
+
+    function pgSyncWire(sub, fields = {}) {
+      return JSON.stringify({ pgCtrl: "sync", sub, ...fields });
+    }
+
+    function parsePgCtrl(text) {
+      if (typeof text !== "string" || text[0] !== "{") return null;
+      try {
+        const o = JSON.parse(text);
+        if (o && (o.pgCtrl === "discovery" || o.pgCtrl === "sync")) return o;
+      } catch {}
+      return null;
+    }
+
+    function flushConnDataBuffer(conn, bus, pending) {
+      while (pending.length > 0) {
+        const t = pending.shift();
+        bus._emit("data", t);
+      }
+    }
+
+    function envelopeAppBody(env, rawJson) {
+      if (env == null) return null;
+      if (env.body != null) return env.body;
+      if (env.message != null) return env.message;
+      if (env.payload != null) return env.payload;
+      if (env.value != null) return env.value;
+      if (typeof env.toJson === "function") {
+        try {
+          const o = JSON.parse(env.toJson());
+          return o.message ?? o.body ?? o.value ?? null;
+        } catch {}
+      }
+      if (typeof rawJson === "string") {
+        try {
+          const o = JSON.parse(rawJson);
+          return o.message ?? o.body ?? o.value ?? null;
+        } catch {}
+      }
+      return null;
+    }
+
+    function logLiveEnvelopeActivity(log, presetName, env, source, fromAddr, rawJson) {
+      const peer = fromAddr ? addrPeerShort(fromAddr) : "";
+      const body = envelopeAppBody(env, rawJson);
+      if (presetName === "pow" || (presetName === "transfer-pow" && body?.header)) {
+        const b = body?.header ? body.header : body;
+        const h = b?.height ?? body?.height;
+        if (source === "self") {
+          log(`mined block at height ${h ?? "?"} (self)`);
+        } else {
+          log(`received block at height ${h ?? "?"} from ${peer} (gossip)`);
+        }
+        return;
+      }
+      if (presetName === "transfer-poa" || presetName === "transfer-pow") {
+        if (body?.header) {
+          const h = body.header.height;
+          if (source === "self") log(`produced block at height ${h ?? "?"} (self)`);
+          else log(`received block at height ${h ?? "?"} from ${peer} (gossip)`);
+          return;
+        }
+        if (body?.sender != null && body?.recipient != null) {
+          const line = `tx ${body.sender} -> ${body.recipient} amount=${body.amount} nonce=${body.nonce ?? "?"}`;
+          if (source === "self") log(`sent ${line} (self)`);
+          else log(`received ${line} from ${peer} (gossip)`);
+          return;
+        }
+      }
+      if (presetName === "balance" && body?.ledger === "balance") {
+        const line = `tx ${body.sender} -> ${body.recipient} amount=${body.amount}`;
+        if (source === "self") log(`sent ${line} (self)`);
+        else log(`received ${line} from ${peer} (gossip)`);
+        return;
+      }
+      if (presetName === "utxo" && body?.ledger === "utxo") {
+        if (source === "self") log(`sent utxo spend (self) id=${env.id.slice(0, 12)}`);
+        else log(`received utxo spend from ${peer} (gossip) id=${env.id.slice(0, 12)}`);
+        return;
+      }
+      if (source === "self") {
+        log(`sent ${env.type} ${env.id.slice(0, 12)} (self)`);
+      } else {
+        log(`received ${env.type} ${env.id.slice(0, 12)} from ${peer} (gossip)`);
+      }
+    }
+
     function nonce() {
       const a = new Uint8Array(8);
       crypto.getRandomValues(a);
@@ -1905,7 +2016,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           }
         } else if (msg.kind === "data" && typeof msg.from === "string" && msg.text != null) {
           const conn = byGuest.get(msg.from);
-          if (conn && conn.open) conn._onData(msg.text);
+          if (conn) conn._onData(msg.text);
         } else if (msg.kind === "leave" && typeof msg.from === "string") {
           const conn = byGuest.get(msg.from);
           if (conn) {
@@ -1933,6 +2044,9 @@ logAccountBalances(node.state(), 'utxo', log);`,
             channel.postMessage({ kind: "data", from: localId, to: remoteId, text });
           },
           on: bus.on.bind(bus),
+          _pgDrainPending() {
+            flushConnDataBuffer(conn, bus, pendingInbound);
+          },
           close() {
             if (conn._closed) return;
             conn._closed = true;
@@ -1955,6 +2069,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
         const welcomeTimer = setTimeout(() => {
           fail(new Error("BroadcastChannel welcome timed out"));
         }, CONNECT_TIMEOUT_MS);
+        const pendingInbound = [];
 
         channel.onmessage = (ev) => {
           const msg = ev.data;
@@ -1970,6 +2085,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
             });
           } else if (msg.kind === "data" && msg.to === localId && msg.from === remoteId && msg.text != null) {
             if (open) bus._emit("data", msg.text);
+            else pendingInbound.push(msg.text);
           }
         };
 
@@ -1979,6 +2095,444 @@ logAccountBalances(node.state(), 'utxo', log);`,
           fail(err);
         }
       });
+    }
+
+    function pairwiseBcChannelName(localId, remoteId) {
+      return `${PG_BC_PREFIX}pair-${[localId, remoteId].sort().join(":")}`;
+    }
+
+    function dialPairViaBroadcast(session, localId, remoteId) {
+      if (typeof BroadcastChannel === "undefined") {
+        return Promise.reject(new Error("BroadcastChannel is not available"));
+      }
+      return new Promise((resolve, reject) => {
+        const channel = new BroadcastChannel(pairwiseBcChannelName(localId, remoteId));
+        if (!session._pgPairChannels) session._pgPairChannels = [];
+        session._pgPairChannels.push(channel);
+        const bus = makeConnEmitter();
+        let open = false;
+        let settled = false;
+        const conn = {
+          peer: remoteId,
+          get open() { return open; },
+          send(text) {
+            channel.postMessage({ kind: "data", from: localId, to: remoteId, text });
+          },
+          on: bus.on.bind(bus),
+          close() {
+            if (conn._closed) return;
+            conn._closed = true;
+            try { channel.postMessage({ kind: "leave", from: localId, to: remoteId }); } catch {}
+            try { channel.close(); } catch {}
+            open = false;
+            bus._emit("close");
+          },
+          _closed: false,
+          _pgDrainPending() {
+            flushConnDataBuffer(conn, bus, pendingInbound);
+          },
+        };
+
+        const pendingInbound = [];
+
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          try { channel.close(); } catch {}
+          reject(new Error("BroadcastChannel pairwise welcome timed out"));
+        }, CONNECT_TIMEOUT_MS);
+
+        const markOpen = () => {
+          if (settled || conn._closed) return;
+          settled = true;
+          clearTimeout(timer);
+          open = true;
+          queueMicrotask(() => {
+            bus._emit("open");
+            resolve(conn);
+          });
+        };
+
+        channel.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg || typeof msg !== "object") return;
+          if (msg.kind === "join" && msg.from === remoteId) {
+            channel.postMessage({ kind: "welcome", to: remoteId, from: localId });
+            markOpen();
+          } else if (msg.kind === "welcome" && msg.to === localId && msg.from === remoteId) {
+            markOpen();
+          } else if (msg.kind === "data" && msg.to === localId && msg.from === remoteId && msg.text != null) {
+            if (open) bus._emit("data", msg.text);
+            else pendingInbound.push(msg.text);
+          } else if (msg.kind === "leave" && msg.from === remoteId) {
+            if (!conn._closed) conn.close();
+          }
+        };
+
+        try {
+          channel.postMessage({ kind: "join", from: localId, to: remoteId });
+        } catch (err) {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            reject(err instanceof Error ? err : new Error(String(err)));
+          }
+        }
+      });
+    }
+
+    async function dialMeshPeer(session, peer, localId, remoteId, log) {
+      let finished = false;
+      let webrtcConn = null;
+      let bcInflight = false;
+      let overallTimer = null;
+      let bcGraceTimer = null;
+      let activeBc = null;
+
+      const dropLosers = (winner) => {
+        clearTimeout(overallTimer);
+        clearTimeout(bcGraceTimer);
+        if (webrtcConn && webrtcConn !== winner) {
+          try { webrtcConn.close(); } catch {}
+        }
+        if (activeBc && activeBc !== winner) {
+          try { activeBc.close(); } catch {}
+          activeBc = null;
+        }
+      };
+
+      return await new Promise((resolve, reject) => {
+        const win = (conn) => {
+          if (finished) return;
+          finished = true;
+          dropLosers(conn);
+          resolve(conn);
+        };
+
+        const startBc = () => {
+          if (finished || bcInflight) return;
+          bcInflight = true;
+          dialPairViaBroadcast(session, localId, remoteId)
+            .then((bcConn) => {
+              if (finished) {
+                try { bcConn.close(); } catch {}
+                return;
+              }
+              if (webrtcConn && webrtcConn.open) {
+                try { bcConn.close(); } catch {}
+                return;
+              }
+              activeBc = bcConn;
+              if (log) log(`connected to peer ${shortId(remoteId)} via same-browser mesh channel`);
+              win(bcConn);
+            })
+            .catch(() => {});
+        };
+
+        overallTimer = setTimeout(() => {
+          if (finished) return;
+          finished = true;
+          dropLosers(null);
+          reject(new Error(`mesh dial to ${remoteId} timed out`));
+        }, CONNECT_TIMEOUT_MS);
+
+        webrtcConn = peer.connect(remoteId, { reliable: true });
+        if (!webrtcConn) {
+          startBc();
+          return;
+        }
+        attachWebRtcIceLogging(webrtcConn, log);
+        webrtcConn.on("open", () => win(webrtcConn));
+        webrtcConn.on("error", () => {
+          clearTimeout(bcGraceTimer);
+          startBc();
+        });
+        webrtcConn.on("close", () => {
+          if (!finished && !webrtcConn.open) {
+            clearTimeout(bcGraceTimer);
+            startBc();
+          }
+        });
+        bcGraceTimer = setTimeout(() => {
+          if (finished || webrtcConn.open) return;
+          startBc();
+        }, PG_BC_GRACE_MS);
+      });
+    }
+
+    function openPlaygroundGlobalDiscovery(session, rootHostId, localId, hooks) {
+      if (typeof BroadcastChannel === "undefined") return () => {};
+      const channel = new BroadcastChannel(`${PG_BC_PREFIX}disc-${rootHostId}`);
+      session._pgDiscChannel = channel;
+      const known = new Set([localId]);
+
+      const announce = () => {
+        const peers = [...known];
+        try {
+          channel.postMessage({ type: "discovery:peers", sender: localId, peers });
+        } catch {}
+        if (hooks.sendWireDisc) hooks.sendWireDisc(peers);
+      };
+
+      const notePeer = (peerId) => {
+        if (!peerId || peerId === localId || known.has(peerId)) return false;
+        known.add(peerId);
+        return true;
+      };
+
+      channel.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg || typeof msg !== "object" || session.closed) return;
+        if (msg.type === "discovery:hello" && typeof msg.peer === "string") {
+          if (notePeer(msg.peer) && hooks.onPeer) hooks.onPeer(msg.peer, "global discovery");
+          announce();
+        } else if (msg.type === "discovery:peers" && Array.isArray(msg.peers)) {
+          let changed = false;
+          for (const p of msg.peers) {
+            if (notePeer(p) && hooks.onPeer) {
+              changed = true;
+              hooks.onPeer(p, "global discovery");
+            }
+          }
+          if (changed) announce();
+        }
+      };
+
+      try {
+        channel.postMessage({ type: "discovery:hello", peer: localId });
+      } catch {}
+      announce();
+
+      return (peerId) => {
+        if (notePeer(peerId)) announce();
+      };
+    }
+
+    function wireLivePresetMesh(opts) {
+      const {
+        session,
+        handle,
+        name,
+        log,
+        Envelope,
+        MemoryLink,
+        appType,
+        remember,
+        historyIds,
+        history,
+        localId,
+        rootHostId,
+        peerJs,
+        isHost,
+        remoteHostId,
+      } = opts;
+
+      const meshLinks = new Map();
+      const connecting = new Set();
+      let announceDiscovery = () => {};
+
+      const refreshMeshStatus = () => {
+        const openCount = [...meshLinks.values()].filter((c) => c.open).length;
+        if (isHost) {
+          setLiveConnectionStatus({ kind: "host-ready", guestCount: openCount });
+        } else {
+          setLiveConnectionStatus({ kind: "guest-mesh", remote: remoteHostId, peerCount: openCount });
+        }
+      };
+
+      const pumpOutbound = () => {
+        if (session.closed) return;
+        for (const [raddr, conn] of meshLinks) {
+          if (!conn.open) continue;
+          const items = handle.take(raddr);
+          for (const it of items) {
+            const text = envelopeWireText(it);
+            remember(text);
+            conn.send(text);
+          }
+        }
+      };
+
+      const logSelfFromMessage = (message) => {
+        try {
+          const env = Envelope.build(appType, message, { ts: 0 });
+          logLiveEnvelopeActivity(log, name, { ...env, body: message, type: appType }, "self", null);
+        } catch {}
+      };
+
+      const origSubmit = handle.submit.bind(handle);
+      handle.submit = (message) => {
+        const ok = origSubmit(message);
+        if (ok) {
+          logSelfFromMessage(message);
+          pumpOutbound();
+          refreshAccountBalancesPanel(handle, name);
+          const st = handle.state();
+          log(`state: ${JSON.stringify(st)}`);
+        }
+        return ok;
+      };
+
+      if (typeof handle.produce === "function") {
+        const origProduce = handle.produce.bind(handle);
+        handle.produce = (time, producer) => {
+          const block = origProduce(time, producer);
+          if (block !== undefined) {
+            logLiveEnvelopeActivity(
+              log,
+              name,
+              { type: appType, id: "", body: block },
+              "self",
+              null,
+            );
+            pumpOutbound();
+            refreshAccountBalancesPanel(handle, name);
+            const st = handle.state();
+            log(`state: ${JSON.stringify(st)}`);
+          }
+          return block;
+        };
+      }
+
+      const broadcastWireDiscovery = (peers) => {
+        const wire = pgDiscoveryWire("peers", { peers, sender: localId });
+        for (const [, conn] of meshLinks) {
+          if (conn.open) conn.send(wire);
+        }
+      };
+
+      const resendHistoryTo = (fromAddr) => {
+        const conn = meshLinks.get(fromAddr);
+        if (!conn?.open || history.length === 0) return;
+        for (const text of history) conn.send(text);
+        log(`sync pull: resent ${history.length} stored message(s) to ${addrPeerShort(fromAddr)}`);
+      };
+
+      const ingestCtrl = (ctrl, fromAddr) => {
+        if (ctrl.pgCtrl === "sync" && ctrl.sub === "pull") {
+          resendHistoryTo(fromAddr);
+          return;
+        }
+        if (ctrl.sub === "hello" && typeof ctrl.peer === "string") {
+          queuePeerConnect(ctrl.peer, "wire discovery");
+        } else if (ctrl.sub === "peers" && Array.isArray(ctrl.peers)) {
+          for (const p of ctrl.peers) queuePeerConnect(p, "wire discovery");
+        }
+      };
+
+      const ingestEnvelope = (fromAddr, text) => {
+        const ctrl = parsePgCtrl(text);
+        if (ctrl) {
+          ingestCtrl(ctrl, fromAddr);
+          return;
+        }
+        let env;
+        try {
+          env = Envelope.parse(text, { nowMs: 0 });
+        } catch {
+          log(`ignored invalid message from ${addrPeerShort(fromAddr)}`);
+          return;
+        }
+        const alreadySeen = historyIds.has(env.id);
+        const stBefore = JSON.stringify(handle.state());
+        const ok = handle.deliver(fromAddr, text);
+        if (!ok) {
+          if (!alreadySeen) log(`ignored invalid message from ${addrPeerShort(fromAddr)}`);
+          return;
+        }
+        if (alreadySeen) {
+          pumpOutbound();
+          return;
+        }
+        remember(text);
+        const stAfter = JSON.stringify(handle.state());
+        logLiveEnvelopeActivity(log, name, env, "gossip", fromAddr, text);
+        if (stBefore !== stAfter) {
+          log(`state: ${stAfter}`);
+          refreshAccountBalancesPanel(handle, name);
+        }
+        pumpOutbound();
+      };
+
+      const attachMeshConn = (peerId, conn, viaLabel) => {
+        const raddr = webrtcAddr(peerId);
+        if (meshLinks.has(raddr)) {
+          try { conn.close(); } catch {}
+          return;
+        }
+        handle.joinPeer(raddr);
+        handle.attach(raddr, new MemoryLink((text) => {
+          remember(text);
+          conn.send(text);
+        }));
+        meshLinks.set(raddr, conn);
+        announceDiscovery(peerId);
+
+        const pushHistory = () => {
+          if (!conn.open || history.length === 0) return;
+          for (const text of history) conn.send(text);
+        };
+
+        const onConnOpen = () => {
+          refreshMeshStatus();
+          if (viaLabel && log) log(`connected to peer ${shortId(peerId)} (${viaLabel})`);
+          try { conn.send(pgDiscoveryWire("hello", { peer: localId })); } catch {}
+          try { conn.send(pgSyncWire("pull")); } catch {}
+          pushHistory();
+          if (history.length > 0) {
+            log(`sent ${history.length} stored message(s) to ${addrPeerShort(raddr)} for sync`);
+          }
+          setTimeout(pushHistory, 250);
+          setTimeout(pushHistory, 1200);
+          pumpOutbound();
+          broadcastWireDiscovery([...meshLinks.keys()].map((a) => a.slice(7)).concat([localId]));
+        };
+
+        conn.on("open", onConnOpen);
+
+        conn.on("data", (data) => {
+          if (session.closed) return;
+          ingestEnvelope(raddr, asText(data));
+        });
+
+        if (typeof conn._pgDrainPending === "function") conn._pgDrainPending();
+
+        conn.on("close", () => {
+          if (meshLinks.delete(raddr)) {
+            refreshMeshStatus();
+            log(`peer left: ${raddr}`);
+          }
+        });
+
+        if (conn.open) onConnOpen();
+      };
+
+      const queuePeerConnect = (peerId, reason) => {
+        if (!peerId || peerId === localId || peerId === rootHostId) return;
+        if (meshLinks.has(webrtcAddr(peerId)) || connecting.has(peerId)) return;
+        if (reason && log) log(`discovered peer ${shortId(peerId)} via ${reason}`);
+        connecting.add(peerId);
+        dialMeshPeer(session, peerJs, localId, peerId, log)
+          .then((conn) => attachMeshConn(peerId, conn, "mesh"))
+          .catch(() => {})
+          .finally(() => { connecting.delete(peerId); });
+      };
+
+      announceDiscovery = openPlaygroundGlobalDiscovery(session, rootHostId, localId, {
+        onPeer: (peerId, reason) => queuePeerConnect(peerId, reason),
+        sendWireDisc: broadcastWireDiscovery,
+      });
+
+      if (session._pgPumpTimer) clearInterval(session._pgPumpTimer);
+      session._pgPumpTimer = setInterval(() => pumpOutbound(), 400);
+
+      return {
+        meshLinks,
+        attachMeshConn,
+        pumpOutbound,
+        refreshMeshStatus,
+        queuePeerConnect,
+      };
     }
 
     const sessions = new Map();
@@ -2008,6 +2562,20 @@ logAccountBalances(node.state(), 'utxo', log);`,
           if (this._pgBroadcastGuest) {
             try { this._pgBroadcastGuest.close(); } catch {}
             this._pgBroadcastGuest = null;
+          }
+          if (this._pgDiscChannel) {
+            try { this._pgDiscChannel.close(); } catch {}
+            this._pgDiscChannel = null;
+          }
+          if (this._pgPairChannels) {
+            for (const ch of this._pgPairChannels) {
+              try { ch.close(); } catch {}
+            }
+            this._pgPairChannels = null;
+          }
+          if (this._pgPumpTimer) {
+            clearInterval(this._pgPumpTimer);
+            this._pgPumpTimer = null;
           }
           for (const p of this.peers) { try { p.destroy(); } catch {} }
         },
@@ -2247,33 +2815,16 @@ logAccountBalances(node.state(), 'utxo', log);`,
         } catch {}
       };
 
-      const trackLocal = (handle) => {
-        const origSubmit = handle.submit.bind(handle);
-        handle.submit = (message) => {
-          const ok = origSubmit(message);
-          if (ok) remember(Envelope.build(appType, message, { ts: 0 }).toJson());
-          return ok;
-        };
-        if (protocol === "transfer") {
-          const origProduce = handle.produce.bind(handle);
-          handle.produce = (time, producer) => {
-            const block = origProduce(time, producer);
-            if (block !== undefined) remember(Envelope.build("app.transfer", block, { ts: 0 }).toJson());
-            return block;
-          };
-        }
-      };
-
       const actionCtx = { poetIdx: 0, beaconIdx: 0, ouroIdx: 0, pbftQueue: null, pbftDigest: null };
 
       const transferBtn = document.getElementById("pg-transfer-action");
-      const setupActions = (handle, who) => {
-        trackLocal(handle);
+      const setupActions = (handle, who, mesh) => {
         actionBtn.textContent = presetActionLabel(name);
         actionBtn.onclick = () => {
           if (session.closed) return;
           const ok = runPresetAction(name, handle, who, log, actionCtx);
           if (!ok) { log("action rejected by the preset"); return; }
+          mesh.pumpOutbound();
           const st = handle.state();
           log(`state: ${JSON.stringify(st)}`);
           refreshAccountBalancesPanel(handle, name);
@@ -2287,6 +2838,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           transferBtn.onclick = () => {
             if (session.closed) return;
             if (!runTransferAction(handle, log)) return;
+            mesh.pumpOutbound();
             const st = handle.state();
             log(`state: ${JSON.stringify(st)}`);
             refreshAccountBalancesPanel(handle, name);
@@ -2306,96 +2858,90 @@ logAccountBalances(node.state(), 'utxo', log);`,
           unreachable(log, remote, err);
           return;
         }
-        const { conn, id } = dialed;
-        const hostAddr = `webrtc:${remote}`;
+        const { conn, id, peer } = dialed;
         installGuestInitialSyncLog(conn, log);
-        const handle = startBrowser({ ...cfg, block_time_ms: presetBlockTimeMs(), webrtc: `webrtc:${id}`, peers: [hostAddr] });
-        wireBlocktimeControls(handle, session, name);
-        handle.attach(hostAddr, new MemoryLink((text) => { remember(text); conn.send(text); }));
-        conn.on("data", (data) => {
-          const text = asText(data);
-          const before = JSON.stringify(handle.state());
-          const ok = handle.deliver(hostAddr, text);
-          remember(text);
-          const after = JSON.stringify(handle.state());
-          if (!ok) log("ignored invalid message from host");
-          else if (before !== after) {
-            log(`state update: ${after}`);
-            refreshAccountBalancesPanel(handle, name);
-          } else log(`received message from host (state unchanged): ${after}`);
+        const handle = startBrowser({
+          ...cfg,
+          block_time_ms: presetBlockTimeMs(),
+          webrtc: webrtcAddr(id),
+          peers: [webrtcAddr(remote)],
         });
-        conn.on("close", () => log("host closed the connection. The host tab may have been closed."));
-        log(`joined host ${remote} as ${protocol} peer webrtc:${id}`);
+        const mesh = wireLivePresetMesh({
+          session,
+          handle,
+          name,
+          log,
+          Envelope,
+          MemoryLink,
+          appType,
+          remember,
+          historyIds,
+          history,
+          localId: id,
+          rootHostId: remote,
+          peerJs: peer,
+          isHost: false,
+          remoteHostId: remote,
+        });
+        mesh.attachMeshConn(remote, conn, "host");
+        wireBlocktimeControls(handle, session, name);
+        wireGuestConnectionLifecycle(conn, remote);
+        log(`joined host ${remote} as ${protocol} peer ${webrtcAddr(id)}`);
         log(`state: ${JSON.stringify(handle.state())}`);
         refreshAccountBalancesPanel(handle, name);
-        log("The host syncs its stored messages on join. Use the action button to add a block or message.");
-        setupActions(handle, `peer-${shortId(id)}`);
+        log("Auto mode gossips blocks and transfers to all connected peers. Pause stops production on this tab only.");
+        setupActions(handle, `peer-${shortId(id)}`, mesh);
+        mesh.refreshMeshStatus();
         return;
       }
 
       setLiveConnectionStatus({ kind: "host-register" });
       const { peer, id } = await openLocalPeer(session);
       setHostPeerId(id);
-      const hostAddr = `webrtc:${id}`;
-      const handle = startBrowser({ ...cfg, block_time_ms: presetBlockTimeMs(), webrtc: hostAddr, peers: [] });
+      const handle = startBrowser({
+        ...cfg,
+        block_time_ms: presetBlockTimeMs(),
+        webrtc: webrtcAddr(id),
+        peers: [],
+      });
+      const mesh = wireLivePresetMesh({
+        session,
+        handle,
+        name,
+        log,
+        Envelope,
+        MemoryLink,
+        appType,
+        remember,
+        historyIds,
+        history,
+        localId: id,
+        rootHostId: id,
+        peerJs: peer,
+        isHost: true,
+        remoteHostId: id,
+      });
       wireBlocktimeControls(handle, session, name);
-      const guests = new Map();
-      const refreshHostGuests = () => {
-        setLiveConnectionStatus({ kind: "host-ready", guestCount: guests.size });
-      };
-      refreshHostGuests();
-
-      const relayFrom = (fromAddr, text, envId) => {
-        for (const [raddr, c] of guests) {
-          if (raddr === fromAddr || !c.open) continue;
-          const items = handle.take(raddr);
-          if (items.some((it) => it.id === envId)) {
-            c.send(text);
-            log(`relayed ${envId.slice(0, 12)} from ${fromAddr} to ${raddr}`);
-          }
-        }
-      };
 
       const attachPresetHostGuest = (conn) => {
-        const raddr = `webrtc:${conn.peer}`;
-        conn.on("open", () => {
-          handle.joinPeer(raddr);
-          handle.attach(raddr, new MemoryLink((text) => { remember(text); conn.send(text); }));
-          handle.take(raddr);
-          guests.set(raddr, conn);
-          refreshHostGuests();
-          log(`peer joined: ${raddr}`);
-          for (const text of history) conn.send(text);
-          log(`sent ${history.length} stored message(s) to ${raddr} for sync`);
-        });
-        conn.on("data", (data) => {
-          const text = asText(data);
-          let env;
-          try { env = Envelope.parse(text, { nowMs: 0 }); } catch { log(`ignored invalid message from ${raddr}`); return; }
-          const known = historyIds.has(env.id);
-          handle.deliver(raddr, text);
-          handle.take(hostAddr);
-          if (known) return;
-          remember(text);
-          log(`received ${env.type} ${env.id.slice(0, 12)} from ${raddr}`);
-          relayFrom(raddr, text, env.id);
-          log(`state: ${JSON.stringify(handle.state())}`);
-          refreshAccountBalancesPanel(handle, name);
-        });
-        conn.on("close", () => {
-          if (guests.delete(raddr)) {
-            refreshHostGuests();
-            log(`peer left: ${raddr}`);
+        const guestId = conn.peer;
+        const onOpen = () => {
+          if (!mesh.meshLinks.has(webrtcAddr(guestId))) {
+            mesh.attachMeshConn(guestId, conn, "host link");
+            log(`peer joined: ${webrtcAddr(guestId)}`);
           }
-        });
+        };
+        conn.on("open", onOpen);
+        if (conn.open) onOpen();
       };
       peer.on("connection", attachPresetHostGuest);
       openPlaygroundHostBroadcast(session, id, attachPresetHostGuest);
       log(JSON.stringify(handle.ready("chaincraft-browser/1.21.0"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
       refreshAccountBalancesPanel(handle, name);
-      log(`host ready webrtc:${id}\nShare the invite link and keep this tab open.`);
-      setupActions(handle, "host");
+      log(`host ready ${webrtcAddr(id)}\nShare the invite link and keep this tab open.`);
+      setupActions(handle, "host", mesh);
+      mesh.refreshMeshStatus();
     }
 
     function escHtml(s) {
