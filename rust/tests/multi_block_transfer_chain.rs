@@ -8,12 +8,9 @@ use chaincraft::chain_driver::make_driver;
 use chaincraft::consensus_pow::{block_id as pow_block_id, meets_work};
 use chaincraft::crypto::{public_key_hex, Algorithm};
 
-const SECKEY_ALICE: &str =
-    "0000000000000000000000000000000000000000000000000000000000000003";
-const SECKEY_BOB: &str =
-    "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721";
-const SECKEY_MINER: &str =
-    "0000000000000000000000000000000000000000000000000000000000000004";
+const SECKEY_ALICE: &str = "0000000000000000000000000000000000000000000000000000000000000003";
+const SECKEY_BOB: &str = "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721";
+const SECKEY_MINER: &str = "0000000000000000000000000000000000000000000000000000000000000004";
 const AUX: [u8; 32] = [0u8; 32];
 const FAUCET_ALICE: i64 = 1000;
 const FAUCET_BOB: i64 = 200;
@@ -70,12 +67,7 @@ fn sign_tx(
         ("recipient".into(), JsonValue::String(recipient.into())),
         ("sender".into(), JsonValue::String(sender_pk.into())),
     ]);
-    sign_transfer(
-        &body,
-        &hex::decode(sk_hex).unwrap(),
-        Some(&AUX),
-    )
-    .expect("sign")
+    sign_transfer(&body, &hex::decode(sk_hex).unwrap(), Some(&AUX)).expect("sign")
 }
 
 fn bal(state: &JsonValue, account: &str) -> i64 {
@@ -141,7 +133,10 @@ fn multi_block_transfer_chain_pow_rewards_transfers_replay() {
 
     let mut chain = new_chain();
     let st0 = chain.state();
-    assert_eq!(st0.as_object().unwrap().get("height").unwrap().as_i64(), Some(0));
+    assert_eq!(
+        st0.as_object().unwrap().get("height").unwrap().as_i64(),
+        Some(0)
+    );
     assert_faucet(&st0);
     assert_eq!(supply(&st0), faucet_supply());
 
@@ -157,7 +152,10 @@ fn multi_block_transfer_chain_pow_rewards_transfers_replay() {
         blocks.push(block);
     }
     let st = chain.state();
-    assert_eq!(st.as_object().unwrap().get("height").unwrap().as_i64(), Some(6));
+    assert_eq!(
+        st.as_object().unwrap().get("height").unwrap().as_i64(),
+        Some(6)
+    );
     assert_faucet(&st);
     assert_eq!(supply(&st), faucet_supply() + COINBASE * 6);
     assert_eq!(bal(&st, "miner_a"), COINBASE * 2);
@@ -221,13 +219,11 @@ fn multi_block_transfer_chain_pow_rewards_transfers_replay() {
         .unwrap();
     assert_eq!(txs9.len(), 1);
     assert_eq!(bal(&chain.state(), "carol"), 25);
-    let tx_ab_id = transaction_id(
-        &JsonValue::Object({
-            let mut m = tx_ab.as_object().unwrap().clone();
-            m.remove("signature");
-            m
-        }),
-    )
+    let tx_ab_id = transaction_id(&JsonValue::Object({
+        let mut m = tx_ab.as_object().unwrap().clone();
+        m.remove("signature");
+        m
+    }))
     .unwrap();
     let mut inc = txs9[0].as_object().unwrap().clone();
     inc.remove("signature");
