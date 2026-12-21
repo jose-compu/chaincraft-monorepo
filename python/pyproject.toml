@@ -38,6 +38,7 @@ Documentation = "https://github.com/jose-compu/chaincraft-monorepo#readme"
 
 [project.scripts]
 chaincraft-py-node = "chaincraft.node:main"
+chaincraft-py-preset-node = "chaincraft.preset_node:main"
 chaincraft-py-bt-node = "chaincraft.bt_node:main"
 
 [project.optional-dependencies]
