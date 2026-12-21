@@ -270,10 +270,11 @@
               <span class="pg-preset-only pg-blocktime-wrap" id="pg-blocktime-wrap" hidden>
                 <label class="demo-label" for="pg-blocktime-ms">Blocktime</label>
                 <select id="pg-blocktime-ms" class="demo-input" aria-label="Block interval">
-                  <option value="1000">1s</option>
-                  <option value="2000" selected>2s</option>
                   <option value="3000">3s</option>
                   <option value="5000">5s</option>
+                  <option value="10000" selected>10s</option>
+                  <option value="15000">15s</option>
+                  <option value="30000">30s</option>
                 </select>
                 <button type="button" class="btn btn-secondary" id="pg-blocktime-toggle" disabled aria-pressed="false">Pause</button>
               </span>
@@ -336,6 +337,7 @@
     const CC_URL = "https://esm.sh/@chaincraft/core@1.21.0/browser";
     const PEERJS_URL = "https://esm.sh/peerjs@1.5.4";
     const CONNECT_TIMEOUT_MS = 20000;
+    const PLAYGROUND_DEFAULT_BLOCKTIME_MS = 10000;
     const SESSION_KEY = "playground";
     const DEMO_TRANSFER_SK_HEX =
       "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721";
@@ -586,12 +588,7 @@
 
     function syncBlocktimeForPreset(presetName) {
       if (!presetName) return;
-      try {
-        const cfg = presetConfig(presetName);
-        applyBlocktimeToSelect(cfg.block_time_ms ?? 2000);
-      } catch {
-        applyBlocktimeToSelect(2000);
-      }
+      applyBlocktimeToSelect(PLAYGROUND_DEFAULT_BLOCKTIME_MS);
     }
 
     function presetBlockTimeMs() {
@@ -600,15 +597,7 @@
         const n = Number(el.value);
         if (Number.isFinite(n) && n > 0) return n;
       }
-      const ex = currentExample?.();
-      if (ex?.preset) {
-        try {
-          return presetConfig(ex.preset).block_time_ms ?? 2000;
-        } catch {
-          return 2000;
-        }
-      }
-      return 2000;
+      return PLAYGROUND_DEFAULT_BLOCKTIME_MS;
     }
 
     function resetBlocktimeToggle() {
@@ -1816,9 +1805,26 @@ logAccountBalances(node.state(), 'utxo', log);`,
       try {
         channel.postMessage(payload);
         return true;
-      } catch (err) {
-        const msg = String(err?.message || err);
-        if (msg.includes("Channel is closed") || msg.includes("closed")) return false;
+      } catch {
+        return false;
+      }
+    }
+
+    function playgroundMeshSend(conn, text) {
+      if (!conn || conn._closed) return false;
+      try {
+        if (conn.open === false) {
+          conn._closed = true;
+          return false;
+        }
+        const ret = conn.send(text);
+        if (ret === false) {
+          conn._closed = true;
+          return false;
+        }
+        return true;
+      } catch {
+        conn._closed = true;
         return false;
       }
     }
@@ -1992,8 +1998,13 @@ logAccountBalances(node.state(), 'utxo', log);`,
         peer: guestId,
         get open() { return open; },
         send(text) {
-          if (dead) return;
-          playgroundBcPost(channel, { kind: "data", from: hostId, to: guestId, text });
+          if (dead) return false;
+          const ok = playgroundBcPost(channel, { kind: "data", from: hostId, to: guestId, text });
+          if (!ok) {
+            dead = true;
+            open = false;
+          }
+          return ok;
         },
         on: bus.on.bind(bus),
         close() {
@@ -2069,8 +2080,14 @@ logAccountBalances(node.state(), 'utxo', log);`,
           peer: remoteId,
           get open() { return open; },
           send(text) {
-            if (conn._closed) return;
-            playgroundBcPost(channel, { kind: "data", from: localId, to: remoteId, text });
+            if (conn._closed) return false;
+            const ok = playgroundBcPost(channel, { kind: "data", from: localId, to: remoteId, text });
+            if (!ok) {
+              conn._closed = true;
+              open = false;
+              bus._emit("close");
+            }
+            return ok;
           },
           on: bus.on.bind(bus),
           _pgDrainPending() {
@@ -2079,12 +2096,16 @@ logAccountBalances(node.state(), 'utxo', log);`,
           close() {
             if (conn._closed) return;
             conn._closed = true;
-            playgroundBcPost(channel, { kind: "leave", from: localId });
-            try { channel.close(); } catch {}
             open = false;
+            playgroundBcPost(channel, { kind: "leave", from: localId });
+            if (session._pgBroadcastGuest === channel) {
+              session._pgBroadcastGuest = null;
+            }
+            try { channel.close(); } catch {}
             bus._emit("close");
           },
           _closed: false,
+          _pgBcChannel: channel,
         };
 
         const fail = (err) => {
@@ -2143,13 +2164,20 @@ logAccountBalances(node.state(), 'utxo', log);`,
           peer: remoteId,
           get open() { return open; },
           send(text) {
-            if (conn._closed) return;
-            playgroundBcPost(channel, { kind: "data", from: localId, to: remoteId, text });
+            if (conn._closed) return false;
+            const ok = playgroundBcPost(channel, { kind: "data", from: localId, to: remoteId, text });
+            if (!ok) {
+              conn._closed = true;
+              open = false;
+              bus._emit("close");
+            }
+            return ok;
           },
           on: bus.on.bind(bus),
           close() {
             if (conn._closed) return;
             conn._closed = true;
+            open = false;
             playgroundBcPost(channel, { kind: "leave", from: localId, to: remoteId });
             try { channel.close(); } catch {}
             open = false;
@@ -2292,10 +2320,17 @@ logAccountBalances(node.state(), 'utxo', log);`,
       session._pgDiscChannel = channel;
       const known = new Set([localId]);
 
+      let announceQueued = false;
       const announce = () => {
-        const peers = [...known];
-        playgroundBcPost(channel, { type: "discovery:peers", sender: localId, peers });
-        if (hooks.sendWireDisc) hooks.sendWireDisc(peers);
+        if (announceQueued || session.closed) return;
+        announceQueued = true;
+        queueMicrotask(() => {
+          announceQueued = false;
+          if (session.closed) return;
+          const peers = [...known];
+          playgroundBcPost(channel, { type: "discovery:peers", sender: localId, peers });
+          if (hooks.sendWireDisc) hooks.sendWireDisc(peers);
+        });
       };
 
       const notePeer = (peerId) => {
@@ -2350,8 +2385,23 @@ logAccountBalances(node.state(), 'utxo', log);`,
       } = opts;
 
       const meshLinks = new Map();
+      const linkLive = new Map();
       const connecting = new Set();
       let announceDiscovery = () => {};
+
+      const detachMeshPeer = (raddr) => {
+        linkLive.set(raddr, false);
+        meshLinks.delete(raddr);
+      };
+
+      const pruneDeadMeshConn = (raddr, conn) => {
+        if (!conn || conn._closed || !conn.open) {
+          detachMeshPeer(raddr);
+          refreshMeshStatus();
+          return true;
+        }
+        return false;
+      };
 
       const refreshMeshStatus = () => {
         const openCount = [...meshLinks.values()].filter((c) => c.open).length;
@@ -2365,12 +2415,16 @@ logAccountBalances(node.state(), 'utxo', log);`,
       const pumpOutbound = () => {
         if (session.closed) return;
         for (const [raddr, conn] of meshLinks) {
-          if (!conn.open) continue;
+          if (pruneDeadMeshConn(raddr, conn)) continue;
           const items = handle.take(raddr);
           for (const it of items) {
             const text = envelopeWireText(it);
             remember(text);
-            conn.send(text);
+            if (!playgroundMeshSend(conn, text)) {
+              detachMeshPeer(raddr);
+              refreshMeshStatus();
+              break;
+            }
           }
         }
       };
@@ -2388,6 +2442,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
         if (ok) {
           logSelfFromMessage(message);
           pumpOutbound();
+          requestSyncFromPeers("local");
           refreshAccountBalancesPanel(handle, name);
           const st = handle.state();
           log(`state: ${JSON.stringify(st)}`);
@@ -2410,6 +2465,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
               handle.state(),
             );
             pumpOutbound();
+            requestSyncFromPeers("local");
             refreshAccountBalancesPanel(handle, name);
             const st = handle.state();
             log(`state: ${JSON.stringify(st)}`);
@@ -2420,16 +2476,40 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
       const broadcastWireDiscovery = (peers) => {
         const wire = pgDiscoveryWire("peers", { peers, sender: localId });
-        for (const [, conn] of meshLinks) {
-          if (conn.open) conn.send(wire);
+        for (const [raddr, conn] of meshLinks) {
+          if (pruneDeadMeshConn(raddr, conn)) continue;
+          if (!playgroundMeshSend(conn, wire)) detachMeshPeer(raddr);
+        }
+      };
+
+      const localChainHeight = () => {
+        const st = handle.state();
+        return st?.height ?? 0;
+      };
+
+      let lastSyncPullMs = 0;
+      const requestSyncFromPeers = (reason) => {
+        const now = Date.now();
+        if (now - lastSyncPullMs < 600) return;
+        lastSyncPullMs = now;
+        const wire = pgSyncWire("pull", { height: localChainHeight(), reason: reason || "catch-up" });
+        for (const [raddr, conn] of meshLinks) {
+          if (pruneDeadMeshConn(raddr, conn)) continue;
+          if (!playgroundMeshSend(conn, wire)) detachMeshPeer(raddr);
         }
       };
 
       const resendHistoryTo = (fromAddr) => {
         const conn = meshLinks.get(fromAddr);
-        if (!conn?.open || history.length === 0) return;
-        for (const text of history) conn.send(text);
+        if (!conn || pruneDeadMeshConn(fromAddr, conn) || history.length === 0) return;
+        for (const text of history) {
+          if (!playgroundMeshSend(conn, text)) {
+            detachMeshPeer(fromAddr);
+            return;
+          }
+        }
         log(`sync pull: resent ${history.length} stored message(s) to ${addrPeerShort(fromAddr)}`);
+        pumpOutbound();
       };
 
       const ingestCtrl = (ctrl, fromAddr) => {
@@ -2466,6 +2546,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
         }
         if (alreadySeen) {
           pumpOutbound();
+          requestSyncFromPeers("dedupe");
           return;
         }
         remember(text);
@@ -2477,6 +2558,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           refreshAccountBalancesPanel(handle, name);
         }
         pumpOutbound();
+        requestSyncFromPeers("gossip");
       };
 
       const attachMeshConn = (peerId, conn, viaLabel) => {
@@ -2486,23 +2568,35 @@ logAccountBalances(node.state(), 'utxo', log);`,
           return;
         }
         handle.joinPeer(raddr);
+        linkLive.set(raddr, true);
         handle.attach(raddr, new MemoryLink((text) => {
+          if (!linkLive.get(raddr) || session.closed) return;
+          const liveConn = meshLinks.get(raddr);
+          if (!liveConn || pruneDeadMeshConn(raddr, liveConn)) return;
           remember(text);
-          conn.send(text);
+          if (!playgroundMeshSend(liveConn, text)) {
+            detachMeshPeer(raddr);
+            refreshMeshStatus();
+          }
         }));
         meshLinks.set(raddr, conn);
         announceDiscovery(peerId);
 
         const pushHistory = () => {
-          if (!conn.open || history.length === 0) return;
-          for (const text of history) conn.send(text);
+          if (pruneDeadMeshConn(raddr, conn) || history.length === 0) return;
+          for (const text of history) {
+            if (!playgroundMeshSend(conn, text)) {
+              detachMeshPeer(raddr);
+              return;
+            }
+          }
         };
 
         const onConnOpen = () => {
           refreshMeshStatus();
           if (viaLabel && log) log(`connected to peer ${shortId(peerId)} (${viaLabel})`);
-          try { conn.send(pgDiscoveryWire("hello", { peer: localId })); } catch {}
-          try { conn.send(pgSyncWire("pull")); } catch {}
+          playgroundMeshSend(conn, pgDiscoveryWire("hello", { peer: localId }));
+          playgroundMeshSend(conn, pgSyncWire("pull"));
           pushHistory();
           if (history.length > 0) {
             log(`sent ${history.length} stored message(s) to ${addrPeerShort(raddr)} for sync`);
@@ -2523,10 +2617,9 @@ logAccountBalances(node.state(), 'utxo', log);`,
         if (typeof conn._pgDrainPending === "function") conn._pgDrainPending();
 
         conn.on("close", () => {
-          if (meshLinks.delete(raddr)) {
-            refreshMeshStatus();
-            log(`peer left: ${raddr}`);
-          }
+          detachMeshPeer(raddr);
+          refreshMeshStatus();
+          log(`peer left: ${raddr}`);
         });
 
         if (conn.open) onConnOpen();
@@ -2549,12 +2642,16 @@ logAccountBalances(node.state(), 'utxo', log);`,
       });
 
       if (session._pgPumpTimer) clearInterval(session._pgPumpTimer);
-      session._pgPumpTimer = setInterval(() => pumpOutbound(), 400);
+      session._pgPumpTimer = setInterval(() => {
+        pumpOutbound();
+        requestSyncFromPeers("periodic");
+      }, 2000);
 
       return {
         meshLinks,
         attachMeshConn,
         pumpOutbound,
+        requestSyncFromPeers,
         refreshMeshStatus,
         queuePeerConnect,
       };
@@ -2584,7 +2681,10 @@ logAccountBalances(node.state(), 'utxo', log);`,
             try { this._pgBroadcastHost.close(); } catch {}
             this._pgBroadcastHost = null;
           }
-          if (this._pgBroadcastGuest) {
+          if (this._pgBcWinnerConn) {
+            try { this._pgBcWinnerConn.close(); } catch {}
+            this._pgBcWinnerConn = null;
+          } else if (this._pgBroadcastGuest) {
             try { this._pgBroadcastGuest.close(); } catch {}
             this._pgBroadcastGuest = null;
           }
@@ -2647,10 +2747,6 @@ logAccountBalances(node.state(), 'utxo', log);`,
           try { activeBcConn.close(); } catch {}
           activeBcConn = null;
         }
-        if (session._pgBroadcastGuest && winner !== activeBcConn) {
-          try { session._pgBroadcastGuest.close(); } catch {}
-          session._pgBroadcastGuest = null;
-        }
       };
 
       return await new Promise((resolve, reject) => {
@@ -2658,6 +2754,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           if (finished) return;
           finished = true;
           dropLosers(conn);
+          if (conn === activeBcConn) session._pgBcWinnerConn = conn;
           if (viaLog && log) log(viaLog);
           setLiveConnectionStatus({ kind: "guest-connected", remote: remoteId });
           wireGuestConnectionLifecycle(conn, remoteId);
