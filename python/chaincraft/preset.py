@@ -14,7 +14,10 @@ from .preset_core import build_target, default_block_time_ms
 __all__ = ["start", "default_block_time_ms"]
 
 
-def start(config: Mapping[str, Any]) -> Dict[str, Any]:
+def start(
+    config: Mapping[str, Any],
+    on_event: Optional[Any] = None,
+) -> Dict[str, Any]:
     if "listen" in config:
         listen = config.get("listen", "127.0.0.1:0")
     else:
@@ -23,9 +26,9 @@ def start(config: Mapping[str, Any]) -> Dict[str, Any]:
     udp = config.get("udp", False)
     protocol, chain, obj = build_target(config, mesh=True)
     if chain is not None:
-        mesh = _mesh_for(chain, protocol, listen, peers, udp)
+        mesh = _mesh_for(chain, protocol, listen, peers, udp, on_event=on_event)
         return _transfer_handle(mesh, chain, config)
-    mesh = _mesh_for(obj, protocol, listen, peers, udp)
+    mesh = _mesh_for(obj, protocol, listen, peers, udp, on_event=on_event)
     return _object_handle(mesh, obj, protocol, config)
 
 
@@ -35,6 +38,7 @@ def _mesh_for(
     listen: str,
     peers: Any,
     udp: bool,
+    on_event: Optional[Any] = None,
 ) -> Mesh:
     lock = threading.Lock()
 
@@ -50,7 +54,7 @@ def _mesh_for(
             elif hasattr(obj, "is_valid") and obj.is_valid(data):
                 obj.add_message(data)
 
-    mesh = Mesh(on_app=on_app)
+    mesh = Mesh(on_app=on_app, on_event=on_event or (lambda _e: None))
     host, port = parse_listen(listen if isinstance(listen, str) else None)
     mesh.start(host, port)
     if udp:
