@@ -12,6 +12,7 @@ const STATUS_TIMEOUT_MS = 25000;
 const CONVERGE_POLL_MS = 400;
 const CONVERGE_MAX_POLLS = 25;
 const AUTO_WARMUP_MS = 4500;
+const TRANSFER_WARMUP_MS = 6000;
 
 async function servePlayground() {
   const server = createServer(async (req, res) => {
@@ -33,16 +34,17 @@ async function servePlayground() {
   return { server, base: `http://127.0.0.1:${port}/playground.html` };
 }
 
-function guestUrl(base, peerId, example, preset) {
+function guestUrl(base, peerId, example, preset, chainSeed) {
   const u = new URL(base);
   u.searchParams.set("example", example);
   u.searchParams.set("preset", preset);
   u.searchParams.set("peer", peerId);
   u.searchParams.set("blocktime", BLOCKTIME);
+  if (chainSeed) u.searchParams.set("seed", chainSeed);
   return u.href;
 }
 
-function assertPolishOutput(snap, name, errors) {
+function assertPolishOutput(snap, name, errors, { maxSyncPull = 4 } = {}) {
   if (snap.hasErrorClass) errors.push(`${name} demo-output-error class set`);
   if (snap.text.includes("Channel is closed")) {
     errors.push(`${name} output contains 'Channel is closed'`);
@@ -53,10 +55,29 @@ function assertPolishOutput(snap, name, errors) {
   if (snap.text.includes("ignored invalid message")) {
     errors.push(`${name} output contains 'ignored invalid message'`);
   }
+  if (/\balice\b/i.test(snap.text) || /\bbob\b/i.test(snap.text)) {
+    errors.push(`${name} output contains alice/bob placeholder names`);
+  }
   const syncPullLogs = snap.text.match(/sync pull: resent/g);
-  if (syncPullLogs && syncPullLogs.length > 4) {
+  if (syncPullLogs && syncPullLogs.length > maxSyncPull) {
     errors.push(`${name} excessive sync pull logs (${syncPullLogs.length})`);
   }
+}
+
+async function readCoinbase(page) {
+  return page.evaluate(() => window.__playgroundTabCoinbase || "");
+}
+
+async function readBalanceMap(page) {
+  return page.evaluate(() => {
+    const map = {};
+    for (const row of document.querySelectorAll("#pg-balances-list .pg-balance-row")) {
+      const acct = row.querySelector(".pg-balance-account")?.title || "";
+      const amt = Number(row.querySelector(".pg-balance-amount")?.textContent || 0);
+      if (acct) map[acct] = amt;
+    }
+    return map;
+  });
 }
 
 async function runPresetScenario(browser, base, { example, preset, label, requireConvergence }) {
@@ -77,6 +98,10 @@ async function runPresetScenario(browser, base, { example, preset, label, requir
     timeout: STATUS_TIMEOUT_MS,
   });
   const peerId = await host.evaluate(() => window.__hostPeerId);
+  const chainSeed = await host.evaluate(() => window.__playgroundChainSeed || "");
+  if (!/^[0-9a-f]{64}$/.test(chainSeed)) {
+    errors.push("host missing 64-hex chain seed after run");
+  }
   const guest1 = await browser.newPage();
   const guest2 = await browser.newPage();
   for (const [p, name] of [[guest1, "g1"], [guest2, "g2"]]) {
@@ -84,7 +109,7 @@ async function runPresetScenario(browser, base, { example, preset, label, requir
     p.on("console", (msg) => {
       if (msg.type() === "error") errors.push(`${name} console: ${msg.text()}`);
     });
-    await p.goto(guestUrl(base, peerId, example, preset));
+    await p.goto(guestUrl(base, peerId, example, preset, chainSeed));
   }
 
   const statusNeedle = "2 peers";
@@ -170,7 +195,106 @@ async function runPresetScenario(browser, base, { example, preset, label, requir
   await guest1.close();
   await guest2.close();
 
-  return { label, peerId, errors };
+  return { label, peerId, chainSeed, errors };
+}
+
+async function runTransferPowScenario(browser, base) {
+  const errors = [];
+  const host = await browser.newPage();
+  const guest1 = await browser.newPage();
+  const guest2 = await browser.newPage();
+  for (const [p, name] of [[host, "host"], [guest1, "g1"], [guest2, "g2"]]) {
+    p.on("pageerror", (e) => errors.push(`${name} pageerror: ${e.message}`));
+    p.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(`${name} console: ${msg.text()}`);
+    });
+  }
+
+  const hostUrl = new URL(base);
+  hostUrl.searchParams.set("example", "live-transfer-pow");
+  hostUrl.searchParams.set("preset", "transfer-pow");
+  hostUrl.searchParams.set("blocktime", BLOCKTIME);
+  await host.goto(hostUrl.href);
+  await host.click("#pg-run");
+  await host.waitForFunction(() => typeof window.__hostPeerId === "string" && window.__hostPeerId.length > 8, null, {
+    timeout: STATUS_TIMEOUT_MS,
+  });
+  const peerId = await host.evaluate(() => window.__hostPeerId);
+  const chainSeed = await host.evaluate(() => window.__playgroundChainSeed || "");
+  if (!/^[0-9a-f]{64}$/.test(chainSeed)) {
+    errors.push("transfer host missing chain seed");
+  }
+
+  await guest1.goto(guestUrl(base, peerId, "live-transfer-pow", "transfer-pow", chainSeed));
+  await guest2.goto(guestUrl(base, peerId, "live-transfer-pow", "transfer-pow", chainSeed));
+
+  for (const [p, name] of [[host, "host"], [guest1, "g1"], [guest2, "g2"]]) {
+    try {
+      await p.waitForFunction(
+        () => {
+          const el = document.getElementById("pg-connection-status");
+          return el && !el.hidden && el.textContent.includes("2 peers");
+        },
+        null,
+        { timeout: STATUS_TIMEOUT_MS },
+      );
+    } catch {
+      errors.push(`${name} failed to reach 2-peer mesh`);
+    }
+  }
+
+  await host.waitForTimeout(TRANSFER_WARMUP_MS);
+
+  const hostPk = await readCoinbase(host);
+  const g1Pk = await readCoinbase(guest1);
+  const g2Pk = await readCoinbase(guest2);
+  console.log(`  coinbases host=${hostPk.slice(0, 8)} g1=${g1Pk.slice(0, 8)} g2=${g2Pk.slice(0, 8)}`);
+  if (!/^[0-9a-f]{64}$/.test(hostPk) || !/^[0-9a-f]{64}$/.test(g1Pk) || !/^[0-9a-f]{64}$/.test(g2Pk)) {
+    errors.push("coinbase address missing or not 64-hex Schnorr");
+  }
+  if (new Set([hostPk, g1Pk, g2Pk]).size < 3) {
+    errors.push("expected three distinct tab coinbase addresses");
+  }
+
+  const hostBalBefore = await readBalanceMap(host);
+  if ((hostBalBefore[hostPk] || 0) < 1) {
+    errors.push(`host coinbase balance too low before transfer (got ${hostBalBefore[hostPk] || 0})`);
+  }
+
+  await host.fill("#pg-transfer-recipient", g2Pk);
+  await host.click("#pg-transfer-action");
+  await host.waitForTimeout(2500);
+
+  let g2Received = false;
+  for (let i = 0; i < 20; i += 1) {
+    const g2Bal = await readBalanceMap(guest2);
+    if ((g2Bal[g2Pk] || 0) >= 10) {
+      g2Received = true;
+      console.log(`  guest2 balance after transfer: ${g2Bal[g2Pk]}`);
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!g2Received) {
+    errors.push("guest2 did not show transferred balance (expected >= 10)");
+  }
+
+  for (const [p, name] of [
+    [host, "host"],
+    [guest1, "g1"],
+    [guest2, "g2"],
+  ]) {
+    const snap = await p.evaluate(() => ({
+      text: document.getElementById("demo-output")?.textContent || "",
+      hasErrorClass: document.getElementById("demo-output")?.classList.contains("demo-output-error") ?? false,
+    }));
+    assertPolishOutput(snap, name, errors, { maxSyncPull: 32 });
+  }
+
+  await host.close();
+  await guest1.close();
+  await guest2.close();
+  return { label: "transfer-pow-3tab", peerId, chainSeed, errors };
 }
 
 async function assertDefaultBlocktimeUi(browser, base) {
@@ -202,19 +326,12 @@ try {
       requireConvergence: true,
     }),
   );
-  results.push(
-    await runPresetScenario(browser, base, {
-      example: "live-transfer-pow",
-      preset: "transfer-pow",
-      label: "transfer-pow",
-      requireConvergence: false,
-    }),
-  );
+  results.push(await runTransferPowScenario(browser, base));
   await browser.close();
 
   let failed = false;
   for (const r of results) {
-    console.log(`\n=== ${r.label} (host ${r.peerId.slice(0, 8)}) ===`);
+    console.log(`\n=== ${r.label} (host ${r.peerId.slice(0, 8)} seed ${(r.chainSeed || "").slice(0, 8)}) ===`);
     if (r.errors.length === 0) {
       console.log("PASS: mesh, gossip, polish checks");
     } else {

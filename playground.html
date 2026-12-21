@@ -79,6 +79,28 @@
     .pg-balance-account:hover {
       border-bottom-color: var(--text-muted);
     }
+    .pg-balance-account.is-clickable {
+      cursor: pointer;
+      border-bottom-color: var(--text-muted);
+    }
+    .pg-tab-address-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.5rem;
+      margin: 0.35rem 0 0;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+    .pg-tab-address-wrap[hidden] {
+      display: none !important;
+    }
+    .pg-tab-address-wrap code {
+      font-size: 0.7rem;
+      word-break: break-all;
+      max-width: min(100%, 28rem);
+      color: var(--accent);
+    }
     .pg-balance-amount {
       color: var(--grass);
       font-weight: 500;
@@ -248,6 +270,11 @@
             <select id="example-select" class="demo-input demo-input-single" aria-describedby="example-desc"></select>
             <p id="example-desc" class="demo-desc playground-example-desc"></p>
             <p id="pg-connection-status" class="pg-connection-status pg-live-only" hidden role="status" aria-live="polite"></p>
+            <p id="pg-tab-address-wrap" class="pg-tab-address-wrap pg-live-only" hidden>
+              <span class="demo-label" id="pg-tab-address-label">Your coinbase</span>
+              <code id="pg-tab-address" title=""></code>
+              <button type="button" class="btn btn-secondary pane-mini-btn" id="pg-copy-tab-address">Copy</button>
+            </p>
           </div>
           <div class="playground-actions">
             <div class="playground-actions-primary">
@@ -260,7 +287,7 @@
               <button type="button" class="btn btn-secondary pg-preset-only" id="pg-preset-action" disabled hidden>Submit message</button>
               <span class="pg-preset-only pg-transfer-wrap" id="pg-transfer-wrap" hidden>
                 <label class="demo-label" for="pg-transfer-recipient">To</label>
-                <input id="pg-transfer-recipient" class="demo-input" type="text" value="bob" aria-label="Recipient">
+                <input id="pg-transfer-recipient" class="demo-input" type="text" value="" placeholder="Paste recipient coinbase (64-hex Schnorr)" aria-label="Recipient">
                 <label class="demo-label" for="pg-transfer-amount">Amount</label>
                 <input id="pg-transfer-amount" class="demo-input" type="number" value="10" min="1" aria-label="Amount">
                 <label class="demo-label" for="pg-transfer-fee">Fee</label>
@@ -339,27 +366,20 @@
     const CONNECT_TIMEOUT_MS = 20000;
     const PLAYGROUND_DEFAULT_BLOCKTIME_MS = 10000;
     const SESSION_KEY = "playground";
-    const DEMO_TRANSFER_SK_HEX =
-      "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721";
-    const DEMO_TRANSFER_PK =
-      "2c8c31fc9f990c6b55e3865a184a4ce50e09481f2eaeb3e60ec1cea13a6ae645";
-    const TRANSFER_DEMO_GENESIS = {
-      [DEMO_TRANSFER_PK]: 500,
-      alice: 100,
-      bob: 50,
-    };
+    const TAB_IDENTITY_STORAGE_KEY = "playground-tab-sk-v1";
+    const CHAIN_SEED_STORAGE_KEY = "playground-chain-seed-v1";
+    const CHAIN_IDENTITY_PRESETS = new Set([
+      "transfer-poa",
+      "transfer-pow",
+      "balance",
+      "utxo",
+    ]);
 
     function isTransferPreset(name) {
       return name === "transfer-poa" || name === "transfer-pow";
     }
 
     const BALANCE_PRESETS = new Set(["transfer-poa", "transfer-pow", "balance", "utxo"]);
-
-    const KNOWN_ACCOUNT_LABELS = {
-      alice: "alice",
-      bob: "bob",
-      carol: "carol",
-    };
 
     function presetShowsBalances(name) {
       return BALANCE_PRESETS.has(name);
@@ -375,18 +395,119 @@
       ].includes(ex.id);
     }
 
-    function formatAccountKey(key) {
+    function formatAccountKey(key, youPk) {
       const pk = String(key);
-      if (pk === DEMO_TRANSFER_PK) {
-        return { label: "demo-sender", title: pk };
+      const you = youPk || window.__playgroundTabCoinbase || "";
+      const isYou = you && pk === you;
+      if (pk.length === 64 && /^[0-9a-f]+$/i.test(pk)) {
+        const short = `${pk.slice(0, 8)}...${pk.slice(-4)}`;
+        return { label: isYou ? `${short} (you)` : short, title: pk };
       }
-      if (KNOWN_ACCOUNT_LABELS[pk]) {
-        return { label: KNOWN_ACCOUNT_LABELS[pk], title: pk };
+      return { label: isYou ? `${pk} (you)` : pk, title: pk };
+    }
+
+    function normalizeSeedHex(value) {
+      if (typeof value !== "string" || !/^[0-9a-f]{64}$/i.test(value)) return null;
+      return value.toLowerCase();
+    }
+
+    function randomHex32() {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      let hex = "";
+      for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
+      return hex;
+    }
+
+    function seedDigest(lib, label, seedHex) {
+      const { sha256 } = lib;
+      return sha256(new TextEncoder().encode(`${label}:${seedHex}`));
+    }
+
+    function seedAnchorPk(lib, seedHex) {
+      const { publicKeyHex, SCHNORR, hexToBytes } = lib;
+      const digest = seedDigest(lib, "chaincraft:playground:genesis", seedHex);
+      return publicKeyHex(SCHNORR, digest);
+    }
+
+    function seedPoaAuthority(lib, seedHex) {
+      const { publicKeyHex, SCHNORR, bytesToHex } = lib;
+      const digest = seedDigest(lib, "chaincraft:playground:poa-authority", seedHex);
+      return {
+        skHex: bytesToHex(digest),
+        pkHex: publicKeyHex(SCHNORR, digest),
+      };
+    }
+
+    function sharedGenesisFromSeed(lib, seedHex) {
+      const anchor = seedAnchorPk(lib, seedHex);
+      return { [anchor]: 1 };
+    }
+
+    function ensureChainSeed(isHost) {
+      const boot = bootParams();
+      const fromUrl = normalizeSeedHex(boot.seed);
+      if (fromUrl) {
+        sessionStorage.setItem(CHAIN_SEED_STORAGE_KEY, fromUrl);
+        window.__playgroundChainSeed = fromUrl;
+        return fromUrl;
       }
-      if (pk.length > 20 && /^[0-9a-f]+$/i.test(pk)) {
-        return { label: `${pk.slice(0, 8)}...${pk.slice(-4)}`, title: pk };
+      const stored = normalizeSeedHex(sessionStorage.getItem(CHAIN_SEED_STORAGE_KEY));
+      if (stored) {
+        window.__playgroundChainSeed = stored;
+        if (!isHost) {
+          throw new Error("guest needs chain seed in invite URL (?seed=...)");
+        }
+        return stored;
       }
-      return { label: pk, title: pk };
+      if (!isHost) {
+        throw new Error("guest needs chain seed in invite URL (?seed=...)");
+      }
+      const seed = randomHex32();
+      sessionStorage.setItem(CHAIN_SEED_STORAGE_KEY, seed);
+      window.__playgroundChainSeed = seed;
+      return seed;
+    }
+
+    function persistHostChainSeedInUrl(seedHex) {
+      const u = new URL(location.href);
+      if (normalizeSeedHex(u.searchParams.get("seed"))) return;
+      u.searchParams.set("seed", seedHex);
+      history.replaceState(null, "", u.href);
+    }
+
+    async function ensureTabIdentity() {
+      const cc = await loadLib();
+      let skHex = sessionStorage.getItem(TAB_IDENTITY_STORAGE_KEY);
+      if (!skHex || !/^[0-9a-f]{64}$/i.test(skHex)) {
+        const bytes = new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        skHex = cc.bytesToHex(bytes);
+        sessionStorage.setItem(TAB_IDENTITY_STORAGE_KEY, skHex);
+      }
+      const pkHex = cc.publicKeyHex(cc.SCHNORR, cc.hexToBytes(skHex));
+      window.__playgroundTabCoinbase = pkHex;
+      return { skHex, pkHex };
+    }
+
+    function refreshTabAddressUi(tab) {
+      const wrap = document.getElementById("pg-tab-address-wrap");
+      const code = document.getElementById("pg-tab-address");
+      const ex = currentExample();
+      if (!wrap || !code || !ex?.live || !tab?.pkHex) {
+        if (wrap) wrap.hidden = true;
+        return;
+      }
+      wrap.hidden = false;
+      code.textContent = tab.pkHex;
+      code.title = tab.pkHex;
+    }
+
+    function fillTransferRecipient(address) {
+      const input = document.getElementById("pg-transfer-recipient");
+      if (!input || typeof address !== "string") return;
+      input.value = address;
+      input.focus();
     }
 
     function utxoAmount(entry) {
@@ -431,12 +552,13 @@
     function formatAccountBalancesLines(state, presetName) {
       const totals = balancesFromState(state, presetName);
       if (!totals.size) return ["(no balances)"];
+      const you = window.__playgroundTabCoinbase || "";
       const rows = [...totals.entries()].sort((a, b) => {
         if (b[1] !== a[1]) return b[1] - a[1];
-        return formatAccountKey(a[0]).label.localeCompare(formatAccountKey(b[0]).label);
+        return formatAccountKey(a[0], you).label.localeCompare(formatAccountKey(b[0], you).label);
       });
       return rows.map(([acct, amt]) => {
-        const { label } = formatAccountKey(acct);
+        const { label } = formatAccountKey(acct, you);
         return `  ${label}: ${amt}`;
       });
     }
@@ -504,18 +626,23 @@
       }
 
       list.replaceChildren();
+      const you = window.__playgroundTabCoinbase || "";
       const rows = [...totals.entries()].sort((a, b) => {
         if (b[1] !== a[1]) return b[1] - a[1];
-        return formatAccountKey(a[0]).label.localeCompare(formatAccountKey(b[0]).label);
+        return formatAccountKey(a[0], you).label.localeCompare(formatAccountKey(b[0], you).label);
       });
       for (const [acct, amt] of rows) {
-        const { label, title } = formatAccountKey(acct);
+        const { label, title } = formatAccountKey(acct, you);
         const row = document.createElement("div");
         row.className = "pg-balance-row";
         const nameEl = document.createElement("span");
         nameEl.className = "pg-balance-account";
         nameEl.textContent = label;
         nameEl.title = title;
+        if (acct !== you && title.length === 64) {
+          nameEl.classList.add("is-clickable");
+          nameEl.addEventListener("click", () => fillTransferRecipient(title));
+        }
         const amtEl = document.createElement("span");
         amtEl.className = "pg-balance-amount";
         amtEl.textContent = String(amt);
@@ -679,11 +806,19 @@
     }
 
     function livePresetFullHead(name) {
-      return [
-        `const presetName = ${JSON.stringify(name)};`,
-        "const cfg = presetConfig(presetName);",
-        "const blockTimeMs = presetBlockTimeMs();",
-      ];
+      const lines = [`const presetName = ${JSON.stringify(name)};`];
+      if (CHAIN_IDENTITY_PRESETS.has(name)) {
+        lines.push(
+          "const tab = await ensureTabIdentity();",
+          "const chainSeed = ensureChainSeed(!bootParams().peer);",
+          "if (!bootParams().peer) persistHostChainSeedInUrl(chainSeed);",
+          "const cfg = presetConfig(presetName, { chainSeed, tabPk: tab.pkHex });",
+        );
+      } else {
+        lines.push("const cfg = presetConfig(presetName);");
+      }
+      lines.push("const blockTimeMs = presetBlockTimeMs();");
+      return lines;
     }
 
     function livePresetFullTail() {
@@ -749,32 +884,41 @@
           "};",
         ],
         balance: [
-          "// Balance ledger: genesis balances in cfg; each transfer checks nonce and funds.",
+          "// Balance ledger: accounts are opaque strings; use your Schnorr coinbase (tab.pkHex).",
+          "const myCoinbase = tab.pkHex;",
+          "const recipient = ''; // paste another tab's coinbase into the To field",
           "const sampleBalanceTransfer = {",
-          "  ledger: 'balance', sender: 'alice', recipient: 'bob', amount: 3, fee: 1, nonce: 0,",
+          "  ledger: 'balance', sender: myCoinbase, recipient, amount: 3, fee: 1, nonce: 0,",
           "};",
         ],
         utxo: [
-          "// UTXO ledger: spend inputs into outputs that balance fees.",
+          "// UTXO owners are strings; genesis UTXO ids are genesis:<owner>.",
+          "const myCoinbase = tab.pkHex;",
+          "const recipient = ''; // paste another tab's coinbase",
+          "const genesisCoin = `genesis:${myCoinbase}`;",
           "const sampleUtxoSpend = {",
-          "  ledger: 'utxo', fee: 0, inputs: ['genesis:alice'],",
-          "  outputs: [{ owner: 'bob', value: 5 }, { owner: 'alice', value: 45 }],",
+          "  ledger: 'utxo', fee: 0, inputs: [genesisCoin],",
+          "  outputs: [{ owner: myCoinbase, value: 45 }, { owner: recipient, value: 5 }],",
           "};",
         ],
         "transfer-poa": [
-          "// Transfer + PoA: signed txs and alice produces authority blocks with coinbase.",
+          "// Transfers: sender is your coinbase; sign with tab.skHex via signTransfer.",
+          "const myCoinbase = tab.pkHex;",
+          "// Paste a peer coinbase into To, then sign and submit from the toolbar.",
           "const sampleTransferBody = {",
-          "  amount: 5, fee: 1, nonce: 0, recipient: 'bob', sender: DEMO_TRANSFER_PK,",
+          "  amount: 5, fee: 1, nonce: 0, recipient: '<peer-coinbase-hex>', sender: myCoinbase,",
           "};",
-          "const sampleSignedTransfer = signTransfer(sampleTransferBody, hexToBytes(DEMO_TRANSFER_SK_HEX));",
-          "// Customize cfg.reward, cfg.authorities, or cfg.genesis before Run.",
+          "// handle.submit(signTransfer(sampleTransferBody, hexToBytes(tab.skHex)));",
+          "// PoA block producer is cfg.authorities[0] from chainSeed for mesh sync; coinbase credits producer.",
         ],
         "transfer-pow": [
-          "// Transfer + PoW: cfg.reward_schedule 'halving' controls block rewards; produce() mines blocks.",
+          "// PoW transfer chain: produce(time, myCoinbase) credits halving rewards to producer.",
+          "const myCoinbase = tab.pkHex;",
+          "// Paste a peer coinbase into To, then use Transfer on the toolbar.",
           "const sampleTransferBody = {",
-          "  amount: 5, fee: 1, nonce: 0, recipient: 'bob', sender: DEMO_TRANSFER_PK,",
+          "  amount: 5, fee: 1, nonce: 0, recipient: '<peer-coinbase-hex>', sender: myCoinbase,",
           "};",
-          "const sampleSignedTransfer = signTransfer(sampleTransferBody, hexToBytes(DEMO_TRANSFER_SK_HEX));",
+          "// handle.submit(signTransfer(sampleTransferBody, hexToBytes(tab.skHex)));",
         ],
       };
       return [
@@ -1163,7 +1307,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           {
             id: "live-transfer-poa",
             title: "Live preset: transfer / poa",
-            desc: "Signed transfers, produce blocks, and coinbase on alice (producer).",
+            desc: "Signed transfers and PoA blocks; coinbase credits the chain authority from shared genesis seed.",
             live: true,
             preset: "transfer-poa",
             codeFull: livePresetFullCode("transfer-poa"),
@@ -1298,7 +1442,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
     async function loadLib() {
       if (lib) return lib;
       const cc = await import(CC_URL);
-      lib = { ...cc, PEERJS_URL };
+      const { sha256 } = await import("https://esm.sh/@noble/hashes@1.5.0/sha2.js");
+      lib = { ...cc, PEERJS_URL, sha256 };
       return lib;
     }
 
@@ -1323,7 +1468,9 @@ logAccountBalances(node.state(), 'utxo', log);`,
         const n = Number(btRaw);
         if (Number.isFinite(n) && Number.isInteger(n) && n > 0) blocktimeMs = n;
       }
-      return { peer, preset, example, blocktimeMs };
+      const seedRaw = u.searchParams.get("seed") || h.get("seed");
+      const seed = normalizeSeedHex(seedRaw);
+      return { peer, preset, example, blocktimeMs, seed };
     }
 
     function params() {
@@ -1331,11 +1478,13 @@ logAccountBalances(node.state(), 'utxo', log);`,
       return { peer, preset, example };
     }
 
-    function inviteUrl(peerId, exampleId, preset, blocktimeMs) {
+    function inviteUrl(peerId, exampleId, preset, blocktimeMs, chainSeed) {
       const u = new URL(location.origin + location.pathname);
       u.searchParams.set("example", exampleId);
       u.searchParams.set("peer", peerId);
       if (preset) u.searchParams.set("preset", preset);
+      const seed = normalizeSeedHex(chainSeed) || window.__playgroundChainSeed;
+      if (seed) u.searchParams.set("seed", seed);
       if (preset && blocktimeMs != null && blocktimeMs > 0) {
         u.searchParams.set("blocktime", String(blocktimeMs));
       }
@@ -1453,8 +1602,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
       }
     }
 
-    function openInviteInNewTab(peerId, exampleId, preset, blocktimeMs) {
-      const url = inviteUrl(peerId, exampleId, preset, blocktimeMs);
+    function openInviteInNewTab(peerId, exampleId, preset, blocktimeMs, chainSeed) {
+      const url = inviteUrl(peerId, exampleId, preset, blocktimeMs, chainSeed);
       const a = document.createElement("a");
       a.href = url;
       a.target = "_blank";
@@ -1523,8 +1672,19 @@ logAccountBalances(node.state(), 'utxo', log);`,
       return { view, sequence };
     }
 
-    function presetConfig(name) {
+    function presetConfig(name, options = {}) {
       const base = { peers: [] };
+      const chainSeed = options.chainSeed ?? window.__playgroundChainSeed;
+      const tabPk = options.tabPk ?? window.__playgroundTabCoinbase;
+      let sharedGenesis;
+      let poaAuthorityPk;
+      if (chainSeed && lib?.sha256) {
+        sharedGenesis = sharedGenesisFromSeed(lib, chainSeed);
+        poaAuthorityPk = seedPoaAuthority(lib, chainSeed).pkHex;
+      }
+      const balanceGenesis = sharedGenesis ?? (tabPk ? { [tabPk]: 100 } : { alice: 100, bob: 50 });
+      const utxoGenesis = sharedGenesis ?? (tabPk ? { [tabPk]: 50 } : { alice: 50 });
+      const transferGenesis = sharedGenesis ?? (tabPk ? { [tabPk]: 1 } : { alice: 100 });
       const table = {
         pow: { protocol: "pow", difficulty: 1, block_time_ms: 3000 },
         poa: { protocol: "poa", authorities: ["alice", "bob"], block_time_ms: 2000 },
@@ -1543,20 +1703,20 @@ logAccountBalances(node.state(), 'utxo', log);`,
         ouroboros: { protocol: "ouroboros", block_time_ms: 2000 },
         crdt: { protocol: "crdt", block_time_ms: 2000 },
         pubsub: { protocol: "pubsub", block_time_ms: 2000 },
-        balance: { protocol: "balance", genesis: { alice: 100, bob: 50 }, block_time_ms: 2000 },
-        utxo: { protocol: "utxo", genesis: { alice: 50 }, block_time_ms: 2000 },
+        balance: { protocol: "balance", genesis: balanceGenesis, block_time_ms: 2000 },
+        utxo: { protocol: "utxo", genesis: utxoGenesis, block_time_ms: 2000 },
         "transfer-poa": {
           protocol: "transfer",
           consensus: "poa",
-          authorities: ["alice"],
-          genesis: TRANSFER_DEMO_GENESIS,
+          authorities: poaAuthorityPk ? [poaAuthorityPk] : tabPk ? [tabPk] : ["alice"],
+          genesis: transferGenesis,
           reward: 0,
           block_time_ms: 2000,
         },
         "transfer-pow": {
           protocol: "transfer",
           consensus: "pow",
-          genesis: TRANSFER_DEMO_GENESIS,
+          genesis: transferGenesis,
           reward_schedule: "halving",
           block_time_ms: 3000,
         },
@@ -1566,11 +1726,37 @@ logAccountBalances(node.state(), 'utxo', log);`,
       return { ...base, ...cfg };
     }
 
-    function runTransferAction(handle, log) {
+    function bindTabProducer(handle, presetName, tabPk, chainSeed) {
+      if (typeof handle.produce !== "function" || !tabPk) return;
+      const poaPk = chainSeed && lib ? seedPoaAuthority(lib, chainSeed).pkHex : null;
+      const orig = handle.produce.bind(handle);
+      handle.produce = (time, producer) => {
+        let prod = producer;
+        if (prod === undefined || prod === "alice") {
+          prod = presetName === "transfer-poa" && poaPk ? poaPk : tabPk;
+        }
+        return orig(time, prod);
+      };
+    }
+
+    function runTransferAction(handle, log, tab) {
       const { signTransfer, hexToBytes } = lib;
-      const recipient = document.getElementById("pg-transfer-recipient").value.trim() || "bob";
+      const sender = tab?.pkHex ?? window.__playgroundTabCoinbase;
+      const skHex = tab?.skHex;
+      const recipient = document.getElementById("pg-transfer-recipient").value.trim();
       const amount = Number(document.getElementById("pg-transfer-amount").value);
       const fee = Number(document.getElementById("pg-transfer-fee").value);
+      if (!sender || !skHex) {
+        log("tab coinbase not ready (run ensureTabIdentity first)");
+        return false;
+      }
+      if (!recipient) {
+        log("recipient required: copy a peer coinbase into To");
+        return false;
+      }
+      if (!/^[0-9a-f]{64}$/i.test(recipient) && recipient.length > 0) {
+        log("recipient must be a 64-hex Schnorr coinbase or an account id string");
+      }
       if (!Number.isInteger(amount) || amount < 1) {
         log("amount must be a positive integer");
         return false;
@@ -1580,27 +1766,28 @@ logAccountBalances(node.state(), 'utxo', log);`,
         return false;
       }
       const st = handle.state();
-      const nonce = st.nonces?.[DEMO_TRANSFER_PK] ?? 0;
+      const nonce = st.nonces?.[sender] ?? 0;
       const body = {
         amount,
         fee,
         nonce,
         recipient,
-        sender: DEMO_TRANSFER_PK,
+        sender,
       };
-      const tx = signTransfer(body, hexToBytes(DEMO_TRANSFER_SK_HEX));
+      const tx = signTransfer(body, hexToBytes(skHex));
       const ok = handle.submit(tx);
       if (ok) log(`submitted transfer nonce ${nonce} -> ${recipient} (${amount}+fee ${fee})`);
       else log("transfer rejected (balance, nonce, or signature)");
       return ok;
     }
 
-    function runPresetAction(name, handle, who, log, ctx) {
+    function runPresetAction(name, handle, who, log, ctx, tab) {
       const { payloadDigest } = lib;
       const st = handle.state();
+      const tabPk = tab?.pkHex ?? window.__playgroundTabCoinbase;
       let ok = false;
       if (name === "transfer-poa" || name === "transfer-pow") {
-        const block = handle.produce(Math.floor(Date.now() / 1000), "alice");
+        const block = handle.produce(Math.floor(Date.now() / 1000), tabPk);
         ok = block !== undefined;
         if (ok) log(`produced block at height ${block.header?.height ?? "?"}`);
         return ok;
@@ -1723,18 +1910,32 @@ logAccountBalances(node.state(), 'utxo', log);`,
         return ok;
       }
       if (name === "balance") {
-        const nonce = st.nonces?.alice ?? 0;
+        const me = tabPk;
+        const recipient = document.getElementById("pg-transfer-recipient")?.value?.trim();
+        if (!me || !recipient) {
+          log("set To to a peer coinbase for balance transfer demo");
+          return false;
+        }
+        const nonce = st.nonces?.[me] ?? 0;
         ok = handle.submit({
-          ledger: "balance", sender: "alice", recipient: "bob", amount: 3, fee: 1, nonce,
+          ledger: "balance", sender: me, recipient, amount: 3, fee: 1, nonce,
         });
         if (ok) log(`balance transfer nonce ${nonce}`);
         return ok;
       }
       if (name === "utxo") {
-        const coin = (st.utxos && st.utxos[0]?.id) || "genesis:alice";
+        const me = tabPk;
+        const recipient = document.getElementById("pg-transfer-recipient")?.value?.trim();
+        const coin =
+          (st.utxos && st.utxos.find((u) => u.owner === me)?.id)
+          || (me ? `genesis:${me}` : (st.utxos && st.utxos[0]?.id) || "genesis:alice");
+        if (!me || !recipient) {
+          log("set To to a peer coinbase for utxo spend demo");
+          return false;
+        }
         ok = handle.submit({
           ledger: "utxo", fee: 0, inputs: [coin],
-          outputs: [{ owner: "bob", value: 5 }, { owner: "alice", value: 45 }],
+          outputs: [{ owner: recipient, value: 5 }, { owner: me, value: 45 }],
         });
         if (ok) log(`utxo spend ${coin}`);
         return ok;
@@ -2962,10 +3163,14 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
     async function demoBrowserPreset(name, log) {
       const { startBrowser, Envelope, MemoryLink } = await loadLib();
-      const cfg = presetConfig(name);
+      const remote = params().peer;
+      const tab = await ensureTabIdentity();
+      const chainSeed = ensureChainSeed(!remote);
+      if (!remote) persistHostChainSeedInUrl(chainSeed);
+      refreshTabAddressUi(tab);
+      const cfg = presetConfig(name, { chainSeed, tabPk: tab.pkHex });
       const protocol = cfg.protocol;
       const appType = `app.${protocol}`;
-      const remote = params().peer;
       const session = newSession(SESSION_KEY);
       const actionBtn = document.getElementById("pg-preset-action");
       actionBtn.disabled = true;
@@ -2989,7 +3194,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
         actionBtn.textContent = presetActionLabel(name);
         actionBtn.onclick = () => {
           if (session.closed) return;
-          const ok = runPresetAction(name, handle, who, log, actionCtx);
+          const ok = runPresetAction(name, handle, who, log, actionCtx, tab);
           if (!ok) { log("action rejected by the preset"); return; }
           mesh.pumpOutbound();
           const st = handle.state();
@@ -3004,7 +3209,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           transferBtn.disabled = false;
           transferBtn.onclick = () => {
             if (session.closed) return;
-            if (!runTransferAction(handle, log)) return;
+            if (!runTransferAction(handle, log, tab)) return;
             mesh.pumpOutbound();
             const st = handle.state();
             log(`state: ${JSON.stringify(st)}`);
@@ -3033,6 +3238,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           webrtc: webrtcAddr(id),
           peers: [webrtcAddr(remote)],
         });
+        bindTabProducer(handle, name, tab.pkHex, chainSeed);
         const mesh = wireLivePresetMesh({
           session,
           handle,
@@ -3054,6 +3260,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
         wireBlocktimeControls(handle, session, name);
         wireGuestConnectionLifecycle(conn, remote);
         log(`joined host ${remote} as ${protocol} peer ${webrtcAddr(id)}`);
+        log(`coinbase ${tab.pkHex}`);
         log(`state: ${JSON.stringify(handle.state())}`);
         refreshAccountBalancesPanel(handle, name);
         log("Auto mode gossips blocks and transfers to all connected peers. Pause stops production on this tab only.");
@@ -3071,6 +3278,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
         webrtc: webrtcAddr(id),
         peers: [],
       });
+      bindTabProducer(handle, name, tab.pkHex, chainSeed);
       const mesh = wireLivePresetMesh({
         session,
         handle,
@@ -3108,7 +3316,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
       log(JSON.stringify(handle.ready("chaincraft-browser/1.21.0"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
       refreshAccountBalancesPanel(handle, name);
-      log(`host ready ${webrtcAddr(id)}\nShare the invite link and keep this tab open.`);
+      log(`host ready ${webrtcAddr(id)}\ncoinbase ${tab.pkHex}\nShare the invite link and keep this tab open.`);
       setupActions(handle, "host", mesh);
       mesh.refreshMeshStatus();
     }
@@ -3300,8 +3508,13 @@ logAccountBalances(node.state(), 'utxo', log);`,
           POET_TICKETS,
           BEACON_PULSES,
           OURO_BLOCKS,
-          DEMO_TRANSFER_PK,
-          DEMO_TRANSFER_SK_HEX,
+          ensureTabIdentity,
+          ensureChainSeed,
+          persistHostChainSeedInUrl,
+          refreshTabAddressUi,
+          fillTransferRecipient,
+          bindTabProducer,
+          sharedGenesisFromSeed,
           document,
           PEERJS_URL,
         };
@@ -3334,7 +3547,10 @@ logAccountBalances(node.state(), 'utxo', log);`,
       const peerId = window.__hostPeerId;
       if (!peerId) return;
       const bt = ex.preset ? presetBlockTimeMs() : null;
-      await copyText(inviteUrl(peerId, ex.id, ex.preset, bt), document.getElementById("pg-copy-invite"));
+      await copyText(
+        inviteUrl(peerId, ex.id, ex.preset, bt, window.__playgroundChainSeed),
+        document.getElementById("pg-copy-invite"),
+      );
     });
 
     document.getElementById("pg-open-tab").addEventListener("click", () => {
@@ -3343,7 +3559,13 @@ logAccountBalances(node.state(), 'utxo', log);`,
       const peerId = window.__hostPeerId;
       if (!peerId) return;
       const bt = ex.preset ? presetBlockTimeMs() : null;
-      openInviteInNewTab(peerId, ex.id, ex.preset, bt);
+      openInviteInNewTab(peerId, ex.id, ex.preset, bt, window.__playgroundChainSeed);
+    });
+
+    document.getElementById("pg-copy-tab-address").addEventListener("click", async () => {
+      const pk = window.__playgroundTabCoinbase;
+      if (!pk) return;
+      await copyText(pk, document.getElementById("pg-copy-tab-address"), "Copy");
     });
 
     const codeCompactCb = document.getElementById("pg-code-compact");
