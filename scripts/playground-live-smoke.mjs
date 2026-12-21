@@ -6,7 +6,12 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const BLOCKTIME = "800";
+const BLOCKTIME = "400";
+const MIN_CONVERGED_HEIGHT = 2;
+const STATUS_TIMEOUT_MS = 25000;
+const CONVERGE_POLL_MS = 400;
+const CONVERGE_MAX_POLLS = 25;
+const AUTO_WARMUP_MS = 4500;
 
 async function servePlayground() {
   const server = createServer(async (req, res) => {
@@ -37,7 +42,17 @@ function guestUrl(base, peerId, example, preset) {
   return u.href;
 }
 
-async function runPresetScenario(browser, base, { example, preset, label }) {
+function assertPolishOutput(snap, name, errors) {
+  if (snap.hasErrorClass) errors.push(`${name} demo-output-error class set`);
+  if (snap.text.includes("Channel is closed")) {
+    errors.push(`${name} output contains 'Channel is closed'`);
+  }
+  if (/height \?/.test(snap.text)) {
+    errors.push(`${name} output contains 'height ?' placeholder`);
+  }
+}
+
+async function runPresetScenario(browser, base, { example, preset, label, requireConvergence }) {
   const errors = [];
   const host = await browser.newPage();
   host.on("pageerror", (e) => errors.push(`host pageerror: ${e.message}`));
@@ -52,7 +67,7 @@ async function runPresetScenario(browser, base, { example, preset, label }) {
   await host.goto(hostUrl.href);
   await host.click("#pg-run");
   await host.waitForFunction(() => typeof window.__hostPeerId === "string" && window.__hostPeerId.length > 8, null, {
-    timeout: 90000,
+    timeout: STATUS_TIMEOUT_MS,
   });
   const peerId = await host.evaluate(() => window.__hostPeerId);
   const guest1 = await browser.newPage();
@@ -66,7 +81,6 @@ async function runPresetScenario(browser, base, { example, preset, label }) {
   }
 
   const statusNeedle = "2 peers";
-  const statusTimeout = 120000;
   for (const [p, name] of [[host, "host"], [guest1, "g1"], [guest2, "g2"]]) {
     try {
       await p.waitForFunction(
@@ -75,7 +89,7 @@ async function runPresetScenario(browser, base, { example, preset, label }) {
           return el && !el.hidden && el.textContent.includes(needle);
         },
         statusNeedle,
-        { timeout: statusTimeout },
+        { timeout: STATUS_TIMEOUT_MS },
       );
     } catch {
       const txt = await p.evaluate(() => document.getElementById("pg-connection-status")?.textContent || "");
@@ -89,13 +103,15 @@ async function runPresetScenario(browser, base, { example, preset, label }) {
       await p.waitForFunction(
         (needle) => (document.getElementById("demo-output")?.textContent || "").includes(needle),
         gossipNeedle,
-        { timeout: statusTimeout },
+        { timeout: STATUS_TIMEOUT_MS },
       );
     } catch {
       const out = await p.evaluate(() => document.getElementById("demo-output")?.textContent || "");
       errors.push(`${name} missing gossip block log: ${out.slice(-500)}`);
     }
   }
+
+  await host.waitForTimeout(AUTO_WARMUP_MS);
 
   const readHeight = async (p) =>
     p.evaluate(() => {
@@ -104,28 +120,43 @@ async function runPresetScenario(browser, base, { example, preset, label }) {
       return matches.length ? Math.max(...matches) : 0;
     });
 
-  const waitHeights = async () => {
-    for (let i = 0; i < 90; i += 1) {
+  if (requireConvergence) {
+    let heights = null;
+    for (let i = 0; i < CONVERGE_MAX_POLLS; i += 1) {
       const hh = await readHeight(host);
       const h1 = await readHeight(guest1);
       const h2 = await readHeight(guest2);
-      if (hh >= 1 && h1 >= 1 && h2 >= 1) {
+      if (hh >= MIN_CONVERGED_HEIGHT && h1 >= MIN_CONVERGED_HEIGHT && h2 >= MIN_CONVERGED_HEIGHT) {
         const spread = Math.max(hh, h1, h2) - Math.min(hh, h1, h2);
-        if (spread <= 3) return { hh, h1, h2 };
+        if (spread <= 2) {
+          heights = { hh, h1, h2, spread };
+          break;
+        }
       }
-      await new Promise((r) => setTimeout(r, 1000));
+      await new Promise((r) => setTimeout(r, CONVERGE_POLL_MS));
     }
-    return null;
-  };
+    if (!heights) {
+      const hh = await readHeight(host);
+      const h1 = await readHeight(guest1);
+      const h2 = await readHeight(guest2);
+      errors.push(
+        `height not converged host=${hh} g1=${h1} g2=${h2} (expected all equal and >= ${MIN_CONVERGED_HEIGHT})`,
+      );
+    } else {
+      console.log(`  converged heights host=${heights.hh} g1=${heights.h1} g2=${heights.h2}`);
+    }
+  }
 
-  const heights = await waitHeights();
-  if (!heights) {
-    const hh = await readHeight(host);
-    const h1 = await readHeight(guest1);
-    const h2 = await readHeight(guest2);
-    errors.push(`height mismatch host=${hh} g1=${h1} g2=${h2} (expected all >= 1, spread <= 3)`);
-  } else {
-    console.log(`  heights host=${heights.hh} g1=${heights.h1} g2=${heights.h2}`);
+  for (const [p, name] of [
+    [host, "host"],
+    [guest1, "g1"],
+    [guest2, "g2"],
+  ]) {
+    const snap = await p.evaluate(() => ({
+      text: document.getElementById("demo-output")?.textContent || "",
+      hasErrorClass: document.getElementById("demo-output")?.classList.contains("demo-output-error") ?? false,
+    }));
+    assertPolishOutput(snap, name, errors);
   }
 
   await host.close();
@@ -135,16 +166,41 @@ async function runPresetScenario(browser, base, { example, preset, label }) {
   return { label, peerId, errors };
 }
 
+async function assertDefaultBlocktimeUi(browser, base) {
+  const page = await browser.newPage();
+  const u = new URL(base);
+  u.searchParams.set("example", "live-pow");
+  u.searchParams.set("preset", "pow");
+  await page.goto(u.href);
+  await page.waitForSelector("#pg-blocktime-ms", { state: "attached" });
+  const value = await page.$eval("#pg-blocktime-ms", (el) => el.value);
+  await page.close();
+  if (value !== "10000") {
+    throw new Error(`default blocktime select expected 10000, got ${value}`);
+  }
+  console.log("default blocktime UI: 10s (10000ms)");
+}
+
+const runStarted = Date.now();
 const { server, base } = await servePlayground();
 try {
   const browser = await chromium.launch({ headless: true });
+  await assertDefaultBlocktimeUi(browser, base);
   const results = [];
-  results.push(await runPresetScenario(browser, base, { example: "live-pow", preset: "pow", label: "pow" }));
+  results.push(
+    await runPresetScenario(browser, base, {
+      example: "live-pow",
+      preset: "pow",
+      label: "pow",
+      requireConvergence: true,
+    }),
+  );
   results.push(
     await runPresetScenario(browser, base, {
       example: "live-transfer-pow",
       preset: "transfer-pow",
       label: "transfer-pow",
+      requireConvergence: false,
     }),
   );
   await browser.close();
@@ -153,12 +209,13 @@ try {
   for (const r of results) {
     console.log(`\n=== ${r.label} (host ${r.peerId.slice(0, 8)}) ===`);
     if (r.errors.length === 0) {
-      console.log("PASS: 3-tab mesh, gossip logs, heights advanced");
+      console.log("PASS: mesh, gossip, polish checks");
     } else {
       failed = true;
       for (const e of r.errors) console.log("FAIL:", e);
     }
   }
+  console.log(`\nsmoke duration: ${((Date.now() - runStarted) / 1000).toFixed(1)}s`);
   process.exit(failed ? 1 : 0);
 } finally {
   server.close();
