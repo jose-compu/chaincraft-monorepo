@@ -2386,6 +2386,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
       const meshLinks = new Map();
       const linkLive = new Map();
+      const connAnnounceLogged = new Set();
       const connecting = new Set();
       let announceDiscovery = () => {};
 
@@ -2492,29 +2493,66 @@ logAccountBalances(node.state(), 'utxo', log);`,
         const now = Date.now();
         if (now - lastSyncPullMs < 600) return;
         lastSyncPullMs = now;
-        const wire = pgSyncWire("pull", { height: localChainHeight(), reason: reason || "catch-up" });
+        const wire = pgSyncWire("pull", {
+          height: localChainHeight(),
+          count: history.length,
+          ids: [...historyIds].slice(-48),
+          reason: reason || "catch-up",
+        });
         for (const [raddr, conn] of meshLinks) {
           if (pruneDeadMeshConn(raddr, conn)) continue;
           if (!playgroundMeshSend(conn, wire)) detachMeshPeer(raddr);
         }
       };
 
-      const resendHistoryTo = (fromAddr) => {
+      const resendMissingTo = (fromAddr, ctrl) => {
         const conn = meshLinks.get(fromAddr);
         if (!conn || pruneDeadMeshConn(fromAddr, conn) || history.length === 0) return;
+
+        const localH = localChainHeight();
+        const peerH = Number(ctrl.height);
+        const peerCount = Number(ctrl.count);
+        const peerIds = new Set(Array.isArray(ctrl.ids) ? ctrl.ids : []);
+
+        if (Number.isFinite(peerH) && Number.isFinite(peerCount) && peerH >= localH && peerCount >= history.length) {
+          if (peerIds.size === 0) return;
+          let hasMissing = false;
+          for (const text of history) {
+            try {
+              const env = Envelope.parse(text, { nowMs: 0 });
+              if (!peerIds.has(env.id)) {
+                hasMissing = true;
+                break;
+              }
+            } catch {
+              hasMissing = true;
+              break;
+            }
+          }
+          if (!hasMissing) return;
+        }
+
+        let sent = 0;
         for (const text of history) {
+          try {
+            const env = Envelope.parse(text, { nowMs: 0 });
+            if (peerIds.has(env.id)) continue;
+          } catch {}
           if (!playgroundMeshSend(conn, text)) {
             detachMeshPeer(fromAddr);
             return;
           }
+          sent += 1;
         }
-        log(`sync pull: resent ${history.length} stored message(s) to ${addrPeerShort(fromAddr)}`);
-        pumpOutbound();
+        if (sent > 0) {
+          log(`sync pull: resent ${sent} stored message(s) to ${addrPeerShort(fromAddr)}`);
+          pumpOutbound();
+        }
       };
 
       const ingestCtrl = (ctrl, fromAddr) => {
         if (ctrl.pgCtrl === "sync" && ctrl.sub === "pull") {
-          resendHistoryTo(fromAddr);
+          resendMissingTo(fromAddr, ctrl);
           return;
         }
         if (ctrl.sub === "hello" && typeof ctrl.peer === "string") {
@@ -2534,19 +2572,16 @@ logAccountBalances(node.state(), 'utxo', log);`,
         try {
           env = Envelope.parse(text, { nowMs: 0 });
         } catch {
-          log(`ignored invalid message from ${addrPeerShort(fromAddr)}`);
+          if (parsePgCtrl(text)) return;
           return;
         }
-        const alreadySeen = historyIds.has(env.id);
+        if (historyIds.has(env.id)) {
+          pumpOutbound();
+          return;
+        }
         const stBefore = JSON.stringify(handle.state());
         const ok = handle.deliver(fromAddr, text);
         if (!ok) {
-          if (!alreadySeen) log(`ignored invalid message from ${addrPeerShort(fromAddr)}`);
-          return;
-        }
-        if (alreadySeen) {
-          pumpOutbound();
-          requestSyncFromPeers("dedupe");
           return;
         }
         remember(text);
@@ -2592,11 +2627,21 @@ logAccountBalances(node.state(), 'utxo', log);`,
           }
         };
 
+        let connOpened = false;
         const onConnOpen = () => {
+          if (connOpened) return;
+          connOpened = true;
           refreshMeshStatus();
-          if (viaLabel && log) log(`connected to peer ${shortId(peerId)} (${viaLabel})`);
+          if (viaLabel && log && !connAnnounceLogged.has(peerId)) {
+            connAnnounceLogged.add(peerId);
+            log(`connected to peer ${shortId(peerId)} (${viaLabel})`);
+          }
           playgroundMeshSend(conn, pgDiscoveryWire("hello", { peer: localId }));
-          playgroundMeshSend(conn, pgSyncWire("pull"));
+          playgroundMeshSend(conn, pgSyncWire("pull", {
+            height: localChainHeight(),
+            count: history.length,
+            ids: [...historyIds].slice(-48),
+          }));
           pushHistory();
           if (history.length > 0) {
             log(`sent ${history.length} stored message(s) to ${addrPeerShort(raddr)} for sync`);
@@ -3047,14 +3092,16 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
       const attachPresetHostGuest = (conn) => {
         const guestId = conn.peer;
+        let hostLinked = false;
         const onOpen = () => {
-          if (!mesh.meshLinks.has(webrtcAddr(guestId))) {
-            mesh.attachMeshConn(guestId, conn, "host link");
-            log(`peer joined: ${webrtcAddr(guestId)}`);
-          }
+          const raddr = webrtcAddr(guestId);
+          if (hostLinked || mesh.meshLinks.has(raddr)) return;
+          hostLinked = true;
+          mesh.attachMeshConn(guestId, conn, "host link");
+          log(`peer joined: ${raddr}`);
         };
         conn.on("open", onOpen);
-        if (conn.open) onOpen();
+        if (conn.open) queueMicrotask(() => onOpen());
       };
       peer.on("connection", attachPresetHostGuest);
       openPlaygroundHostBroadcast(session, id, attachPresetHostGuest);

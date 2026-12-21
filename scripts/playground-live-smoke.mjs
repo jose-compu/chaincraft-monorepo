@@ -50,6 +50,13 @@ function assertPolishOutput(snap, name, errors) {
   if (/height \?/.test(snap.text)) {
     errors.push(`${name} output contains 'height ?' placeholder`);
   }
+  if (snap.text.includes("ignored invalid message")) {
+    errors.push(`${name} output contains 'ignored invalid message'`);
+  }
+  const syncPullLogs = snap.text.match(/sync pull: resent/g);
+  if (syncPullLogs && syncPullLogs.length > 4) {
+    errors.push(`${name} excessive sync pull logs (${syncPullLogs.length})`);
+  }
 }
 
 async function runPresetScenario(browser, base, { example, preset, label, requireConvergence }) {
