@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://chaincraft.network/">
+    <img src="brand/assets/chaincraft-logo-full.png" alt="Chaincraft" width="420" />
+  </a>
+</p>
+
 # Chaincraft Monorepo
 
 Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,
