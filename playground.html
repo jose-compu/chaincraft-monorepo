@@ -1811,6 +1811,18 @@ logAccountBalances(node.state(), 'utxo', log);`,
       }
     }
 
+    function playgroundBcPost(channel, payload) {
+      if (!channel) return false;
+      try {
+        channel.postMessage(payload);
+        return true;
+      } catch (err) {
+        const msg = String(err?.message || err);
+        if (msg.includes("Channel is closed") || msg.includes("closed")) return false;
+        return false;
+      }
+    }
+
     function envelopeAppBody(env, rawJson) {
       if (env == null) return null;
       if (env.body != null) return env.body;
@@ -1832,12 +1844,27 @@ logAccountBalances(node.state(), 'utxo', log);`,
       return null;
     }
 
-    function logLiveEnvelopeActivity(log, presetName, env, source, fromAddr, rawJson) {
+    function resolveBlockHeight(body, rawJson, stateAfter) {
+      if (body?.header?.height != null) return body.header.height;
+      if (body?.height != null) return body.height;
+      if (typeof rawJson === "string") {
+        try {
+          const root = JSON.parse(rawJson);
+          const inner = root.message ?? root.body ?? root.value ?? root.payload;
+          if (inner?.header?.height != null) return inner.header.height;
+          if (inner?.height != null) return inner.height;
+        } catch {}
+      }
+      if (stateAfter && stateAfter.height != null) return stateAfter.height;
+      return null;
+    }
+
+    function logLiveEnvelopeActivity(log, presetName, env, source, fromAddr, rawJson, stateAfter) {
       const peer = fromAddr ? addrPeerShort(fromAddr) : "";
       const body = envelopeAppBody(env, rawJson);
+      const blockH = resolveBlockHeight(body, rawJson, stateAfter);
       if (presetName === "pow" || (presetName === "transfer-pow" && body?.header)) {
-        const b = body?.header ? body.header : body;
-        const h = b?.height ?? body?.height;
+        const h = blockH;
         if (source === "self") {
           log(`mined block at height ${h ?? "?"} (self)`);
         } else {
@@ -1846,8 +1873,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
         return;
       }
       if (presetName === "transfer-poa" || presetName === "transfer-pow") {
-        if (body?.header) {
-          const h = body.header.height;
+        if (body?.header || blockH != null) {
+          const h = blockH ?? body?.header?.height;
           if (source === "self") log(`produced block at height ${h ?? "?"} (self)`);
           else log(`received block at height ${h ?? "?"} from ${peer} (gossip)`);
           return;
@@ -1965,7 +1992,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
         peer: guestId,
         get open() { return open; },
         send(text) {
-          channel.postMessage({ kind: "data", from: hostId, to: guestId, text });
+          if (dead) return;
+          playgroundBcPost(channel, { kind: "data", from: hostId, to: guestId, text });
         },
         on: bus.on.bind(bus),
         close() {
@@ -2007,11 +2035,11 @@ logAccountBalances(node.state(), 'utxo', log);`,
             byGuest.set(msg.from, conn);
             onConnection(conn);
             queueMicrotask(() => {
-              channel.postMessage({ kind: "welcome", to: msg.from, from: hostId });
+              playgroundBcPost(channel, { kind: "welcome", to: msg.from, from: hostId });
               conn._markOpen();
             });
           } else {
-            channel.postMessage({ kind: "welcome", to: msg.from, from: hostId });
+            playgroundBcPost(channel, { kind: "welcome", to: msg.from, from: hostId });
             if (!conn.open) queueMicrotask(() => conn._markOpen());
           }
         } else if (msg.kind === "data" && typeof msg.from === "string" && msg.text != null) {
@@ -2041,7 +2069,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
           peer: remoteId,
           get open() { return open; },
           send(text) {
-            channel.postMessage({ kind: "data", from: localId, to: remoteId, text });
+            if (conn._closed) return;
+            playgroundBcPost(channel, { kind: "data", from: localId, to: remoteId, text });
           },
           on: bus.on.bind(bus),
           _pgDrainPending() {
@@ -2050,7 +2079,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           close() {
             if (conn._closed) return;
             conn._closed = true;
-            try { channel.postMessage({ kind: "leave", from: localId }); } catch {}
+            playgroundBcPost(channel, { kind: "leave", from: localId });
             try { channel.close(); } catch {}
             open = false;
             bus._emit("close");
@@ -2089,10 +2118,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
           }
         };
 
-        try {
-          channel.postMessage({ kind: "join", from: localId });
-        } catch (err) {
-          fail(err);
+        if (!playgroundBcPost(channel, { kind: "join", from: localId })) {
+          fail(new Error("BroadcastChannel join failed"));
         }
       });
     }
@@ -2116,13 +2143,14 @@ logAccountBalances(node.state(), 'utxo', log);`,
           peer: remoteId,
           get open() { return open; },
           send(text) {
-            channel.postMessage({ kind: "data", from: localId, to: remoteId, text });
+            if (conn._closed) return;
+            playgroundBcPost(channel, { kind: "data", from: localId, to: remoteId, text });
           },
           on: bus.on.bind(bus),
           close() {
             if (conn._closed) return;
             conn._closed = true;
-            try { channel.postMessage({ kind: "leave", from: localId, to: remoteId }); } catch {}
+            playgroundBcPost(channel, { kind: "leave", from: localId, to: remoteId });
             try { channel.close(); } catch {}
             open = false;
             bus._emit("close");
@@ -2157,7 +2185,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           const msg = ev.data;
           if (!msg || typeof msg !== "object") return;
           if (msg.kind === "join" && msg.from === remoteId) {
-            channel.postMessage({ kind: "welcome", to: remoteId, from: localId });
+            playgroundBcPost(channel, { kind: "welcome", to: remoteId, from: localId });
             markOpen();
           } else if (msg.kind === "welcome" && msg.to === localId && msg.from === remoteId) {
             markOpen();
@@ -2169,13 +2197,11 @@ logAccountBalances(node.state(), 'utxo', log);`,
           }
         };
 
-        try {
-          channel.postMessage({ kind: "join", from: localId, to: remoteId });
-        } catch (err) {
+        if (!playgroundBcPost(channel, { kind: "join", from: localId, to: remoteId })) {
           if (!settled) {
             settled = true;
             clearTimeout(timer);
-            reject(err instanceof Error ? err : new Error(String(err)));
+            reject(new Error("BroadcastChannel pairwise join failed"));
           }
         }
       });
@@ -2268,9 +2294,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
 
       const announce = () => {
         const peers = [...known];
-        try {
-          channel.postMessage({ type: "discovery:peers", sender: localId, peers });
-        } catch {}
+        playgroundBcPost(channel, { type: "discovery:peers", sender: localId, peers });
         if (hooks.sendWireDisc) hooks.sendWireDisc(peers);
       };
 
@@ -2298,9 +2322,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
         }
       };
 
-      try {
-        channel.postMessage({ type: "discovery:hello", peer: localId });
-      } catch {}
+      playgroundBcPost(channel, { type: "discovery:hello", peer: localId });
       announce();
 
       return (peerId) => {
@@ -2356,7 +2378,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
       const logSelfFromMessage = (message) => {
         try {
           const env = Envelope.build(appType, message, { ts: 0 });
-          logLiveEnvelopeActivity(log, name, { ...env, body: message, type: appType }, "self", null);
+          logLiveEnvelopeActivity(log, name, { ...env, body: message, type: appType }, "self", null, null, handle.state());
         } catch {}
       };
 
@@ -2384,6 +2406,8 @@ logAccountBalances(node.state(), 'utxo', log);`,
               { type: appType, id: "", body: block },
               "self",
               null,
+              null,
+              handle.state(),
             );
             pumpOutbound();
             refreshAccountBalancesPanel(handle, name);
@@ -2445,8 +2469,9 @@ logAccountBalances(node.state(), 'utxo', log);`,
           return;
         }
         remember(text);
-        const stAfter = JSON.stringify(handle.state());
-        logLiveEnvelopeActivity(log, name, env, "gossip", fromAddr, text);
+        const stSnap = handle.state();
+        const stAfter = JSON.stringify(stSnap);
+        logLiveEnvelopeActivity(log, name, env, "gossip", fromAddr, text, stSnap);
         if (stBefore !== stAfter) {
           log(`state: ${stAfter}`);
           refreshAccountBalancesPanel(handle, name);
@@ -2622,7 +2647,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
           try { activeBcConn.close(); } catch {}
           activeBcConn = null;
         }
-        if (session._pgBroadcastGuest) {
+        if (session._pgBroadcastGuest && winner !== activeBcConn) {
           try { session._pgBroadcastGuest.close(); } catch {}
           session._pgBroadcastGuest = null;
         }

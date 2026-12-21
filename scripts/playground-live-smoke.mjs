@@ -128,6 +128,24 @@ async function runPresetScenario(browser, base, { example, preset, label }) {
     console.log(`  heights host=${heights.hh} g1=${heights.h1} g2=${heights.h2}`);
   }
 
+  for (const [p, name] of [
+    [host, "host"],
+    [guest1, "g1"],
+    [guest2, "g2"],
+  ]) {
+    const snap = await p.evaluate(() => ({
+      text: document.getElementById("demo-output")?.textContent || "",
+      hasErrorClass: document.getElementById("demo-output")?.classList.contains("demo-output-error") ?? false,
+    }));
+    if (snap.hasErrorClass) errors.push(`${name} demo-output-error class set`);
+    if (snap.text.includes("Channel is closed")) {
+      errors.push(`${name} output contains 'Channel is closed'`);
+    }
+    if (/height \?/.test(snap.text)) {
+      errors.push(`${name} output contains 'height ?' placeholder`);
+    }
+  }
+
   await host.close();
   await guest1.close();
   await guest2.close();
@@ -153,7 +171,7 @@ try {
   for (const r of results) {
     console.log(`\n=== ${r.label} (host ${r.peerId.slice(0, 8)}) ===`);
     if (r.errors.length === 0) {
-      console.log("PASS: 3-tab mesh, gossip logs, heights advanced");
+      console.log("PASS: 3-tab mesh, gossip logs, heights, no BC/error/height? polish issues");
     } else {
       failed = true;
       for (const e of r.errors) console.log("FAIL:", e);
