@@ -419,6 +419,75 @@ Rust, and TypeScript nodes without reimplementation. Working feature id:
   `conformance/vectors/cli-explorer.json` for RPC proxy behaviour and fixed
   UI fixture snapshots where testable without a browser driver.
 
+**Seamless coordinated node and protocol upgrades (height/time-activated hard forks)**
+
+A lockstep minor adds an operator-controlled path to schedule and activate a
+node binary or P2P protocol ruleset change at a future **block height** or
+**UTC timestamp**, in the style of a coordinated hard fork without silent
+forced updates. Mesh gossip and envelope `v` stay **1** until a future envelope
+bump explicitly ships in 2.0; rule changes within `v` = 1 are expressed as
+preset or feature-flag activations pinned by height or time. Working feature
+id: `node.coordinated_upgrade`.
+
+- **Activation trigger.** Each published upgrade plan names exactly one
+  activation point: either `activate_at_height` (consensus chain height on the
+  active blockchain preset) or `activate_at_utc` (wall-clock instant in UTC).
+  Before the point, the node runs the **current** ruleset and advertises
+  **current** capability bits in `ctl.hello` and console `node_info`. At and
+  after the point, an opted-in node switches atomically to the **staged**
+  ruleset (consensus validation, transaction acceptance, optional wire handler
+  extensions registered in spec). Vectors pin boundary behaviour at height
+  *H − 1*, *H*, and *H + 1* (or the timestamp equivalents).
+
+- **Operator consent (no silent auto-update).** Adopting an upgrade is always
+  an explicit admin action: approve a plan on the node (CLI, config file, or
+  optional `cli.console` admin RPC when `--rpc-admin` is enabled). Approval
+  records the operator's intent to follow a **community-published** plan id
+  (content hash of the plan document), not a remote push that overwrites a
+  running binary without review. Nodes that never approve continue on the
+  prior ruleset after the activation point and remain valid peers for others
+  on the same fork choice; interop with upgraders is defined in spec (reject
+  post-fork blocks or messages that violate the declined ruleset).
+
+- **Delivery and staging ahead of activation.** Operators fetch or build the
+  staged artefact before the activation point: target git branch, signed git
+  tag, or signed release bundle (Python wheel, crate, npm package, and
+  matching `chaincraft-node` binary where applicable). The node verifies
+  checksums and optional code-signatures against the plan, checks spec
+  release and manifest compatibility with the running preset, and **pre-stages**
+  the new binary or in-process protocol handler without switching live
+  behaviour until activation. Staging may use a side-by-side install directory
+  or a downloaded artefact path referenced in local config; activation swaps
+  the executor or reloads the handler at the trigger.
+
+- **Readiness signaling and peer visibility.** From approval through
+  activation, the node advertises **prepared** upgrade state: plan id,
+  staged spec release, target activation height or UTC, and a **ready** flag
+  once checksum verification and staging succeed. `ctl.hello` (or successor)
+  and `cli.console` expose the same fields so operators and explorers see
+  which peers intend to join the fork. Gossip may relay compact upgrade
+  readiness summaries for network dashboards without altering envelope `v`.
+
+- **Clean activation and rollback safety.** At the trigger, the node applies
+  the staged ruleset in one deterministic step (no half-old/half-new block
+  validation). If staging failed or the artefact is missing at activation, the
+  node refuses to adopt new rules and logs a hard error; it does not fall back
+  silently to a different ruleset than configured. **Rollback:** before
+  activation, the operator may revoke approval and delete staged artefacts to
+  remain on the current ruleset; after activation, rollback to pre-fork rules
+  requires an explicit down-grade plan (out of scope for automatic revert) and
+  is documented as operator responsibility. Optional pre-activation dry-run
+  mode replays recent blocks against the staged handler on a read-only path.
+
+- **Parity and conformance.** Normative plan schema and state machine in
+  `SPEC/features/node-coordinated-upgrade.md`; registry entry
+  `node.coordinated_upgrade` in `SPEC/features.yaml`; golden vectors under
+  `conformance/vectors/node-coordinated-upgrade.json` (approval, staging,
+  boundary activation, declined-peer behaviour). Python, Rust, and TypeScript
+  MUST match observable transitions; browser mesh clients document that
+  coordinated binary upgrades apply to Node-hosted nodes, not in-tab WASM
+  runtimes.
+
 ### Quantum-Resistant Cryptography Roadmap
 
 This track adds **NIST-standard post-quantum cryptography (PQC)** across Python,
