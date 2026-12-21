@@ -439,34 +439,43 @@ id: `node.coordinated_upgrade`.
   extensions registered in spec). Vectors pin boundary behaviour at height
   *H − 1*, *H*, and *H + 1* (or the timestamp equivalents).
 
-- **Operator consent (no silent auto-update).** Adopting an upgrade is always
-  an explicit admin action: approve a plan on the node (CLI, config file, or
-  optional `cli.console` admin RPC when `--rpc-admin` is enabled). Approval
-  records the operator's intent to follow a **community-published** plan id
-  (content hash of the plan document), not a remote push that overwrites a
-  running binary without review. Nodes that never approve continue on the
-  prior ruleset after the activation point and remain valid peers for others
-  on the same fork choice; interop with upgraders is defined in spec (reject
-  post-fork blocks or messages that violate the declined ruleset).
+- **Signed upgrade manifests.** Community upgrades ship as canonical, signed
+  manifest documents (plan id = digest of canonical bytes). Each manifest
+  declares `fork_type` (`patch`, `soft_fork`, or `hard_fork`), the target
+  source (`git_branch`, `git_tag`, or `git_commit`) and/or release
+  `artifact_hash`, spec release, staged ruleset feature set, and exactly one
+  activation point (`activate_at_height` or `activate_at_utc`). Optional
+  **M-of-N maintainer signatures** on the manifest digest let a node accept
+  only plans that meet a configured threshold from a pinned maintainer key
+  set. Nodes reject manifests with unknown fork types, bad signatures, or
+  activation points already passed.
 
-- **Delivery and staging ahead of activation.** Operators fetch or build the
-  staged artefact before the activation point: target git branch, signed git
-  tag, or signed release bundle (Python wheel, crate, npm package, and
-  matching `chaincraft-node` binary where applicable). The node verifies
-  checksums and optional code-signatures against the plan, checks spec
-  release and manifest compatibility with the running preset, and **pre-stages**
-  the new binary or in-process protocol handler without switching live
-  behaviour until activation. Staging may use a side-by-side install directory
-  or a downloaded artefact path referenced in local config; activation swaps
-  the executor or reloads the handler at the trigger.
+- **Per-node upgrade acceptance policy.** Config key (e.g. `upgrade_policy`)
+  selects how manifests interact with admin consent; default is `manual`.
+  - `manual`: explicit admin approval for every upgrade (patch, soft fork, or hard fork).
+  - `auto-patches`: auto-accept `fork_type: patch` only (non-consensus bug and security fixes); soft and hard forks still need approval.
+  - `auto-soft-forks`: auto-accept backward-compatible `soft_fork` manifests from a configured trusted branch, tag, or maintainer quorum; `hard_fork` requires explicit approval.
+  - `auto-all`: auto-accept soft and hard forks from a configured upstream branch, tag, or signed release channel when manifest signatures satisfy policy.
+  - `veto-window`: pre-stage signed upgrades and activate at the scheduled height or UTC unless the admin vetoes or pins the old ruleset before activation.
+  Trusted sources, quorum keys, and release channels are local config. No
+  policy silently overwrites a running binary without a verified manifest and
+  successful staging. Nodes that decline or veto stay on the prior ruleset;
+  interop with adopters is defined in spec.
 
-- **Readiness signaling and peer visibility.** From approval through
-  activation, the node advertises **prepared** upgrade state: plan id,
-  staged spec release, target activation height or UTC, and a **ready** flag
-  once checksum verification and staging succeed. `ctl.hello` (or successor)
-  and `cli.console` expose the same fields so operators and explorers see
-  which peers intend to join the fork. Gossip may relay compact upgrade
-  readiness summaries for network dashboards without altering envelope `v`.
+- **Delivery and staging ahead of activation.** From an accepted manifest, the
+  node fetch or build path resolves the artefact (git checkout, signed release
+  bundle: Python wheel, crate, npm package, `chaincraft-node` binary). It
+  verifies checksums against `artifact_hash`, optional code-signatures, and
+  preset compatibility, then **pre-stages** the new binary or protocol handler
+  without switching live behaviour until activation.
+
+- **Peer readiness and version signaling.** From acceptance through
+  activation, each node advertises upgrade state in `ctl.hello` (or successor)
+  and `cli.console` / `cli.explorer`: manifest plan id, `fork_type`, spec
+  release, activation height or UTC, staged **ready** flag, active ruleset
+  version, and intended fork choice. Operators can poll peers and aggregate
+  adoption before the trigger. Gossip may relay compact readiness summaries
+  for dashboards without altering envelope `v`.
 
 - **Clean activation and rollback safety.** At the trigger, the node applies
   the staged ruleset in one deterministic step (no half-old/half-new block
@@ -482,8 +491,9 @@ id: `node.coordinated_upgrade`.
 - **Parity and conformance.** Normative plan schema and state machine in
   `SPEC/features/node-coordinated-upgrade.md`; registry entry
   `node.coordinated_upgrade` in `SPEC/features.yaml`; golden vectors under
-  `conformance/vectors/node-coordinated-upgrade.json` (approval, staging,
-  boundary activation, declined-peer behaviour). Python, Rust, and TypeScript
+  `conformance/vectors/node-coordinated-upgrade.json` (manifest verification,
+  each `upgrade_policy` mode, staging, boundary activation, veto-window,
+  declined-peer behaviour). Python, Rust, and TypeScript
   MUST match observable transitions; browser mesh clients document that
   coordinated binary upgrades apply to Node-hosted nodes, not in-tab WASM
   runtimes.
