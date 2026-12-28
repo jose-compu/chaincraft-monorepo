@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Chaincraft 1.22.0 — Open-source framework for peer-to-peer protocols">
+  <meta name="description" content="Chaincraft 1.22.0: Open-source framework for peer-to-peer protocols. Experimental protocol research and prototyping in Python, Rust, and TypeScript, with cross-runtime protocol verification.">
   <title>Chaincraft 1.22.0 — Open-source framework for peer-to-peer protocols</title>
   <link rel="stylesheet" href="styles.css?v=7">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
@@ -30,7 +30,11 @@
     <header class="hero">
       <img class="hero-logo" src="chaincraft-logo-full.png" alt="Chaincraft voxel chain logo" width="280" height="280">
       <h1>Open-source framework<br>for peer-to-peer protocols</h1>
-      <p class="tagline">Open-source framework for peer-to-peer protocols</p>
+      <p class="tagline">
+        Open-source framework for peer-to-peer protocols<br>
+        Prototype experimental peer-to-peer protocols, run them on a local or
+        LAN mesh, and verify their behaviour across Python, Rust, and TypeScript.
+      </p>
       <div class="hero-cta">
         <a class="btn" href="#install">Install 1.22.0</a>
         <a class="btn btn-secondary" href="#hello">Hello World</a>
@@ -41,6 +45,12 @@
 
     <section id="why" aria-labelledby="why-heading">
       <h2 id="why-heading">Why Chaincraft?</h2>
+      <p class="section-lead">
+        Chaincraft is an open-source framework for experimental peer-to-peer
+        protocol research and prototyping. Compose protocols from shared
+        components, compare their behaviour, and check results against a common
+        specification and conformance vectors.
+      </p>
       <p class="section-lead">
         The main path is a blockchain: consensus, a ledger, a mempool, and a
         fee policy on the same mesh, in all three languages. Gossip objects
@@ -159,7 +169,7 @@
         <article class="why-card">
           <h3>Tendermint and HotStuff</h3>
           <p>
-            Pedagogical <code>consensus.tendermint</code> and
+            Experimental <code>consensus.tendermint</code> and
             <code>consensus.hotstuff</code> step propose–vote–commit rounds with
             2f+1 quorums and a value lock. A <code>tick</code> message advances
             the round or view without wall-clock timeouts.
@@ -297,7 +307,7 @@
           <tr>
             <td>2</td>
             <td>Network</td>
-            <td>Peer book, strike bans and mesh allow gate, NAT (STUN, hole punch, relay), address URIs, localhost UDP, in-process pipe, pedagogical mailto/WebRTC/forum buses, Meshtastic LoRa bus and envelope fragments, Reticulum-style bus with discovery and sealed file chunks (channel.reticulum), browser data-channel mesh (channel.browser), pedagogical Kademlia DHT (protocol.dht)</td>
+            <td>Peer book, strike bans and mesh allow gate, NAT (STUN, hole punch, relay), address URIs, localhost UDP, in-process pipe, experimental mailto/WebRTC/forum buses, Meshtastic LoRa bus and envelope fragments, Reticulum-style bus with discovery and sealed file chunks (channel.reticulum), browser data-channel mesh (channel.browser), experimental Kademlia DHT (protocol.dht)</td>
           </tr>
         </tbody>
       </table>
@@ -331,7 +341,7 @@
         <span class="pill pill-pow">pow: leading-zero work, longest tip, multi-block reorgs</span>
         <span class="pill pill-bft">bft: pbft pre-prepare / prepare / commit</span>
         <span class="pill pill-gossip">pos: deterministic weighted proposer</span>
-        <span class="pill pill-gossip">avalanche: Slush, Snowflake, and Snowball (pedagogical, no PRNG)</span>
+        <span class="pill pill-gossip">avalanche: Slush, Snowflake, and Snowball (experimental, no PRNG)</span>
         <span class="pill pill-gossip">crdt-kv: LWW map; equal timestamps, lowest writer wins</span>
       </div>
       <pre class="code-block"><code class="language-python">from chaincraft import Envelope, encode_frame
@@ -852,7 +862,7 @@ npm install @chaincraft/core</code></pre>
 
   <footer class="site-footer">
     <img src="chaincraft-logo.png" alt="" width="48" height="48">
-      <p>Chaincraft 1.22.0 — MIT licensed · Open-source toolkit for peer-to-peer protocols like blockchains</p>
+      <p>Chaincraft 1.22.0 · MIT licensed · Open-source framework for peer-to-peer protocols · Experimental protocol research and prototyping</p>
     <p>
       <a href="https://github.com/jose-compu/chaincraft-monorepo">GitHub</a> ·
       <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.0">v1.22.0</a> ·
