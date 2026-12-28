@@ -758,3 +758,33 @@ features:
       python:     { state: implemented, since: "2026-12-17" }
       rust:       { state: implemented, since: "2026-12-17" }
       typescript: { state: implemented, since: "2026-12-17" }
+
+  - id: protocol.lxmf
+    level: 2
+    spec: SPEC/features/protocol-lxmf.md
+    summary: LXMF store-and-forward messaging, propagation nodes, receipts, and PoW stamps
+    vectors: conformance/vectors/protocol-lxmf.json
+    status:
+      python:     { state: implemented, since: "2026-12-28" }
+      rust:       { state: implemented, since: "2026-12-28" }
+      typescript: { state: implemented, since: "2026-12-28" }
+
+  - id: channel.reticulum.transport
+    level: 2
+    spec: SPEC/features/channel-reticulum-transport.md
+    summary: Signed Reticulum announces, multi-hop path table, path discovery, and transport relays
+    vectors: conformance/vectors/channel-reticulum-transport.json
+    status:
+      python:     { state: implemented, since: "2026-12-28" }
+      rust:       { state: implemented, since: "2026-12-28" }
+      typescript: { state: implemented, since: "2026-12-28" }
+
+  - id: channel.reticulum.live
+    level: 2
+    spec: SPEC/features/channel-reticulum-live.md
+    summary: RNode KISS framing and live TCP/UDP Reticulum peer bridges
+    vectors: conformance/vectors/channel-reticulum-live.json
+    status:
+      python:     { state: implemented, since: "2026-12-28" }
+      rust:       { state: implemented, since: "2026-12-28" }
+      typescript: { state: implemented, since: "2026-12-28" }

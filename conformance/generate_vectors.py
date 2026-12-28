@@ -6663,6 +6663,14 @@ def main() -> int:
     write("channel-meshtastic-fragments.json", channel_meshtastic_fragments_vectors())
     write("channel-reticulum.json", channel_reticulum_vectors())
     write("channel-reticulum-mesh.json", channel_reticulum_mesh_vectors())
+    from reticulum_suite_vector_defs import (
+        channel_reticulum_live_vectors,
+        channel_reticulum_transport_vectors,
+        protocol_lxmf_vectors,
+    )
+    write("protocol-lxmf.json", protocol_lxmf_vectors())
+    write("channel-reticulum-transport.json", channel_reticulum_transport_vectors())
+    write("channel-reticulum-live.json", channel_reticulum_live_vectors())
     print("\nLevel 2 — publish-subscribe")
     write("app-pubsub.json", app_pubsub_vectors())
     print("\nLevel 2 — event stream")

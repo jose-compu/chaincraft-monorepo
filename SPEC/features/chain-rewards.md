@@ -1,6 +1,6 @@
 # chain.rewards
 
-**Release:** 1.21.0
+**Release:** 1.22.0
 
 Block reward schedules for `chain.transfer`. Schedules mint coinbase to
 `header.producer` once per accepted block (including empty blocks). Legacy

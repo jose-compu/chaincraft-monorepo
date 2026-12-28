@@ -1,0 +1,67 @@
+{
+  "feature": "channel.reticulum.live",
+  "spec": "SPEC/features/channel-reticulum-live.md",
+  "description": "Deterministic RNode KISS framing, escaping, stream decoding, and 500-byte LoRa MTU enforcement.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "cases": [
+    {
+      "name": "escape_fend_and_fesc",
+      "cmd": 0,
+      "payload_hex": "0102c003db04c0db05",
+      "frame_hex": "c0000102dbdc03dbdd04dbdcdbdd05c0",
+      "decoded_hex": "0102c003db04c0db05"
+    },
+    {
+      "name": "txdelay_command",
+      "cmd": 1,
+      "payload_hex": "28",
+      "frame_hex": "c00128c0"
+    },
+    {
+      "name": "exact_500_mtu",
+      "payload_len": 500,
+      "frame_len": 503
+    },
+    {
+      "name": "stream_split",
+      "stream_hex": "c0c0000102dbdc03dbdd04dbdcdbdd05c0c00128c0",
+      "split_at": 5,
+      "frame_count": 2,
+      "cmds": [
+        0,
+        1
+      ],
+      "payloads_hex": [
+        "0102c003db04c0db05",
+        "28"
+      ]
+    }
+  ],
+  "rejects": [
+    {
+      "name": "empty_data",
+      "frame_hex": "c000c0"
+    },
+    {
+      "name": "missing_fend",
+      "frame_hex": "000102c0"
+    },
+    {
+      "name": "unescaped_fend",
+      "frame_hex": "c00001c002c0"
+    },
+    {
+      "name": "dangling_fesc",
+      "frame_hex": "c00001dbc0"
+    },
+    {
+      "name": "bad_escape",
+      "frame_hex": "c00001dbaa02c0"
+    },
+    {
+      "name": "over_mtu_501",
+      "payload_len": 501
+    }
+  ]
+}

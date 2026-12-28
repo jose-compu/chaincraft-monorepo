@@ -40,3 +40,25 @@ export {
   defaultBlockTimeMs,
 } from './presetCore.ts';
 export { openPeerSession, type OpenPeerSessionOptions, type PeerSession } from './openPeerSession.ts';
+export * as lxmf from './lxmf.ts';
+export * as reticulumTransport from './reticulumTransport.ts';
+export {
+  KISS_FEND,
+  KISS_FESC,
+  KISS_TFEND,
+  KISS_TFESC,
+  KISS_CMD_DATA,
+  KISS_CMD_TXDELAY,
+  KISS_CMD_P,
+  KISS_CMD_SLOTTIME,
+  KISS_CMD_TXTAIL,
+  KISS_CMD_FULLDUPLEX,
+  KISS_CMD_READY,
+  KISS_CMD_RETURN,
+  RNODE_LORA_MTU,
+  isLiveSocketSupported,
+  kissEncode,
+  kissDecode,
+  KissStreamDecoder,
+  type KissFrame,
+} from './kiss.ts';

@@ -3656,7 +3656,7 @@ fn channel_meshtastic_fragments() {
         if case["name"].as_str().unwrap() == "id mismatch on complete" {
             continue;
         }
-        if !case.get("datagram").is_some() {
+        if case.get("datagram").is_none() {
             continue;
         }
         let datagram = hex::decode(case["datagram"].as_str().unwrap()).unwrap();

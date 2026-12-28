@@ -1,9 +1,9 @@
 //! Feature manifest — the IDs this implementation claims to provide.
 
-pub const VERSION: &str = "1.21.0";
+pub const VERSION: &str = "1.22.0";
 pub const WIRE_VERSION: i64 = 1;
 pub const LANGUAGE: &str = "rust";
-pub const IMPL: &str = "rust-chaincraft/1.21.0";
+pub const IMPL: &str = "rust-chaincraft/1.22.0";
 
 pub const FEATURES: &[&str] = &[
     "wire.canonical-json",
@@ -59,6 +59,9 @@ pub const FEATURES: &[&str] = &[
     "channel.pipe",
     "channel.meshtastic",
     "channel.reticulum",
+    "channel.reticulum.transport",
+    "channel.reticulum.live",
+    "protocol.lxmf",
     "channel.browser",
     "app.pubsub",
     "app.stream",

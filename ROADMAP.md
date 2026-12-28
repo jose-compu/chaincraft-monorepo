@@ -6,12 +6,12 @@ content-addressed store. Consensus, ledgers, and sync are a feature class in
 the same library, not the default.
 
 Three implementations — Python, Rust, and TypeScript — are held at **100%
-feature parity**. The spec release is **1.21.0** (`SPEC/release.yaml`). The
+feature parity**. The spec release is **1.22.0** (`SPEC/release.yaml`). The
 wire envelope `v` stays **1**. Tagged
-[`v1.21.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0).
-Published: [PyPI `chaincraft` 1.21.0](https://pypi.org/project/chaincraft/1.21.0/),
-[crates.io `chaincraft` 1.21.0](https://crates.io/crates/chaincraft/1.21.0),
-[npm `@chaincraft/core` 1.21.0](https://www.npmjs.com/package/@chaincraft/core/v/1.21.0).
+[`v1.22.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.0).
+Published: [PyPI `chaincraft` 1.22.0](https://pypi.org/project/chaincraft/1.22.0/),
+[crates.io `chaincraft` 1.22.0](https://crates.io/crates/chaincraft/1.22.0),
+[npm `@chaincraft/core` 1.22.0](https://www.npmjs.com/package/@chaincraft/core/v/1.22.0).
 
 Parity is a CI gate, not a promise. This document states the commitment, the
 machinery that enforces it, what has already shipped, and what comes next.
@@ -215,6 +215,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.18.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.18.0) | Reticulum (RNS) channel adapter (`channel.reticulum`) | [#113](https://github.com/jose-compu/chaincraft-monorepo/issues/113) |
 | [1.20.2](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2) | Browser data-channel mesh (`channel.browser`) | [#53](https://github.com/jose-compu/chaincraft-monorepo/issues/53) |
 | [1.21.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0) | Block reward schedules (`chain.rewards`) on `chain.transfer` | [#138](https://github.com/jose-compu/chaincraft-monorepo/issues/138) |
+| [1.22.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.0) | Reticulum suite: LXMF (`protocol.lxmf`), multi-hop transport (`channel.reticulum.transport`), and live KISS/TCP (`channel.reticulum.live`) | [#161](https://github.com/jose-compu/chaincraft-monorepo/issues/161), [#162](https://github.com/jose-compu/chaincraft-monorepo/issues/162), [#163](https://github.com/jose-compu/chaincraft-monorepo/issues/163) |
 
 Consensus already in the library: PoW, PoS, PBFT, Tendermint, HotStuff, PoA,
 PoET, Avalanche (Slush / Snowflake / Snowball), the VRF beacon, PoX, and

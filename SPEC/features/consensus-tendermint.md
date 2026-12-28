@@ -1,6 +1,6 @@
 # consensus.tendermint
 
-**Release:** 1.21.0
+**Release:** 1.22.0
 
 Pedagogical Tendermint-style rounds (propose / prevote / precommit). One
 replica's log, driven by messages — it does not broadcast. A `tick` message
