@@ -195,7 +195,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.1.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.1.0) | Public unicast IPv4 and DNS `connect`, default listen `0.0.0.0:9735`, live peer cap 256 | [#49](https://github.com/jose-compu/chaincraft-monorepo/issues/49), [#50](https://github.com/jose-compu/chaincraft-monorepo/issues/50), [#51](https://github.com/jose-compu/chaincraft-monorepo/issues/51) |
 | [1.2.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.2.0) | PeerJS ids, `fetch_peer_id`, `@chaincraft/core/browser` (no `node:net`) | [#53](https://github.com/jose-compu/chaincraft-monorepo/issues/53), [#54](https://github.com/jose-compu/chaincraft-monorepo/issues/54), [#55](https://github.com/jose-compu/chaincraft-monorepo/issues/55) |
 | [1.3.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.3.0) | Hybrid mesh across schemes, localhost UDP listener, `cli.node` channel URIs | [#2](https://github.com/jose-compu/chaincraft-monorepo/issues/2), [#45](https://github.com/jose-compu/chaincraft-monorepo/issues/45) |
-| [1.4.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.4.0) | Pedagogical Avalanche (Slush, Snowflake, Snowball) and last-write-wins CRDT | [#5](https://github.com/jose-compu/chaincraft-monorepo/issues/5), [#11](https://github.com/jose-compu/chaincraft-monorepo/issues/11) |
+| [1.4.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.4.0) | Experimental Avalanche (Slush, Snowflake, Snowball) and last-write-wins CRDT | [#5](https://github.com/jose-compu/chaincraft-monorepo/issues/5), [#11](https://github.com/jose-compu/chaincraft-monorepo/issues/11) |
 | [1.5.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.5.0) | Optional validated message-field index (`storage.index`) | [#4](https://github.com/jose-compu/chaincraft-monorepo/issues/4) |
 | [1.6.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.6.0) | Proof of Authority | [#8](https://github.com/jose-compu/chaincraft-monorepo/issues/8) |
 | [1.7.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.7.0) | Proof of Elapsed Time (closes the rest of #8) | [#8](https://github.com/jose-compu/chaincraft-monorepo/issues/8) |
@@ -211,7 +211,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.14.1](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.14.1) | Faster CI: affected tests, opt-in pre-push hook, daily full suite | |
 | [1.15.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.15.0) | Tendermint-style BFT and HotStuff (`consensus.tendermint`, `consensus.hotstuff`) | [#6](https://github.com/jose-compu/chaincraft-monorepo/issues/6) |
 | [1.16.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.16.0) | Meshtastic LoRa channel and envelope fragments (`channel.meshtastic`) | [#61](https://github.com/jose-compu/chaincraft-monorepo/issues/61), [#62](https://github.com/jose-compu/chaincraft-monorepo/issues/62) |
-| [1.17.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.17.0) | Pedagogical Kademlia-style DHT (`protocol.dht`) | [#12](https://github.com/jose-compu/chaincraft-monorepo/issues/12) |
+| [1.17.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.17.0) | Experimental Kademlia-style DHT (`protocol.dht`) | [#12](https://github.com/jose-compu/chaincraft-monorepo/issues/12) |
 | [1.18.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.18.0) | Reticulum (RNS) channel adapter (`channel.reticulum`) | [#113](https://github.com/jose-compu/chaincraft-monorepo/issues/113) |
 | [1.20.2](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.20.2) | Browser data-channel mesh (`channel.browser`) | [#53](https://github.com/jose-compu/chaincraft-monorepo/issues/53) |
 | [1.21.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0) | Block reward schedules (`chain.rewards`) on `chain.transfer` | [#138](https://github.com/jose-compu/chaincraft-monorepo/issues/138) |
@@ -221,7 +221,7 @@ Consensus already in the library: PoW, PoS, PBFT, Tendermint, HotStuff, PoA,
 PoET, Avalanche (Slush / Snowflake / Snowball), the VRF beacon, PoX, and
 Ouroboros. Ledgers are balance and UTXO.
 
-Channel adapters shipped in 1.0.0 are pedagogical: mail, WebRTC, and forum are
+Channel adapters shipped in 1.0.0 are prototypes: mail, WebRTC, and forum are
 in-memory buses. A live SMTP/IMAP path, ICE-backed data channels, and a live
 forum adapter remain open (see §6). The 1.3.0 UDP listener is localhost; TCP
 stays the interop default.
@@ -242,7 +242,7 @@ stays the interop default.
 
 Each item is a lockstep minor: spec, vectors, and all three implementations.
 
-**Consensus backfill** (pedagogical objects, ticks as messages, no live
+**Consensus backfill** (experimental objects, ticks as messages, no live
 timeouts in the object)
 - [#7](https://github.com/jose-compu/chaincraft-monorepo/issues/7) —
   DAG, Hashgraph, and gossip-relay engines.
@@ -292,7 +292,7 @@ These extend adapters that already exist as in-memory or localhost buses.
 
 **Yggdrasil-style routing**
 
-Yggdrasil is brought in the way Reticulum and Meshtastic were: a pedagogical
+Yggdrasil is brought in the way Reticulum and Meshtastic were: an experimental
 feature specified in `SPEC/`, pinned by conformance vectors, and shipped in
 lockstep across Python, Rust, and TypeScript. Envelope `v` stays 1.
 
@@ -722,7 +722,345 @@ ordering across counters and non-ASCII values.
   reaches the same externalized value; the TypeScript browser build contains no
   Node-only dependency; and existing `v = 1` wire vectors remain unchanged.
 
+**Reticulum Stack Expansions**
+
+<a id="reticulum-stack-expansions"></a>
+
+Future lockstep minors add an experimental protocol research track for testing
+new mesh, delay-tolerant, and cryptographic protocol ideas in practice. It
+builds on `channel.reticulum` (v1.18.0) and on `protocol.lxmf`,
+`channel.reticulum.transport`, and `channel.reticulum.live` (v1.22.0). The
+prototypes follow the design of Reticulum (RNS), LXMF, and NomadNet, and measure
+delivery, airtime, latency, and recovery under loss, low MTUs, and long
+partitions. Each feature is deterministic and tick-driven: the caller supplies
+time, randomness, and incoming bytes, and the object returns outgoing bytes and
+events.
+
+- **Native profile.** The default Chaincraft profile uses compact binary
+  frames with a one-byte frame kind, big-endian integer fields, and
+  domain-separated keys and signatures. It fits the 512-byte
+  `channel.reticulum` datagram and the 500-byte `RNODE_LORA_MTU`, including
+  all headers and authentication tags. The existing canonical JSON formats stay
+  unchanged.
+- **Stock profile.** An opt-in compatibility profile encodes the reference RNS
+  packet and cryptographic formats. The two profiles are selected explicitly
+  per interface and never inferred by trying one decoder after another. Stock
+  RNS uses AES-CBC with HMAC-SHA256 tokens, whereas Chaincraft uses
+  ChaCha20-Poly1305, so sharing a TCP connection alone does not make the two
+  profiles interchangeable.
+
+**Forward-Secret Links, Channels, and Buffers (`channel.reticulum.link`)**
+
+- **Three-packet handshake.** The initiator finds the destination through
+  `PathTable` and uses the Ed25519 key from its verified signed announce.
+  1. **Link request.** The initiator sends a fresh 32-byte ephemeral X25519
+     public key, a 16-byte random nonce, the requested MTU, and the offered
+     cipher suites. The 16-byte `link_id` is the first 16 bytes of
+     `SHA-256("channel.reticulum.link.id" || ":" || destination || request)`.
+     Transport relays record the reverse path for `link_id` so the proof
+     returns through the same hops.
+  2. **Link proof.** The responder sends its own fresh ephemeral X25519 public
+     key and selected suite, with an Ed25519 signature over the domain,
+     destination, `link_id`, and the hash of both handshake messages. The
+     initiator verifies it against the announced identity.
+  3. **RTT measurement.** The initiator sends an encrypted and authenticated
+     RTT value in integer milliseconds. The responder verifies it, records the
+     larger of its own measurement and the reported value, and activates the
+     link. Neither side sends application data before activation.
+- **Session keys.** Both sides compute X25519 and reject an all-zero shared
+  secret. HKDF-SHA256 (RFC 5869), with the transcript hash as salt and separate
+  info strings, derives one ChaCha20-Poly1305 key per direction. Nonces are a
+  4-byte direction prefix followed by a 64-bit counter. AAD binds `link_id`,
+  frame kind, and counter. A 64-packet sliding replay window rejects duplicates
+  and packets older than the window, and advances only after successful
+  authentication. Ephemeral secrets are erased after key derivation; session
+  keys are erased on close, so later compromise of a long-term identity key does
+  not decrypt recorded sessions. Before a counter wraps or a configured packet
+  or time limit is reached, the endpoints open a new link.
+- **Optional initiator identification.** The initiator is anonymous by default.
+  It may send an encrypted `LINKIDENTIFY` message containing its Ed25519 public
+  key and a signature over `link_id` and the transcript hash. Restricted
+  request handlers can require this identification.
+- **Keepalive and teardown.** The keepalive interval adapts to RTT between 5
+  and 360 seconds. After twice that interval without authenticated traffic the
+  link is stale; an unanswered probe closes it. An authenticated teardown
+  closes both directions and fails pending streams. `CLOSED` is terminal, and
+  a reconnect always uses fresh ephemeral keys. Limit pending handshakes per
+  interface and expire them after a per-hop timeout.
+- **Reliable ordered `Channel`.** Each direction carries typed messages with
+  a 16-bit message type and a monotonically increasing sequence number.
+  Retransmit unacknowledged messages with exponential backoff derived from RTT,
+  buffer out-of-order messages within a bounded window, deliver each message
+  once and in order, and close the link when the retry limit is exhausted.
+  Identical duplicates are reacknowledged; a different message for an already
+  received sequence closes the link as a protocol violation.
+- **`Buffer` streams.** Multiplex up to 16 active byte streams over one
+  `Channel`, using stream ids in `0..=16383`. Each stream preserves byte
+  order, supports partial reads and writes, and signals end of stream with an
+  EOF flag. Credit-based flow control applies backpressure per stream and
+  across the link; exceeding a credit or buffer limit is rejected without
+  changing state.
+
+**Windowed Resource Transfers (`channel.reticulum.resource`)**
+
+- **Advertisement.** Chain snapshots, state sync, and blobs travel over an
+  active `channel.reticulum.link`. The advertisement header carries the
+  resource id, kind, original and transferred lengths, part size, part count,
+  compression mode, segment index and segment count, SHA-256 of the original
+  bytes, SHA-256 of the transferred bytes, and expiry. The receiver accepts or
+  rejects before allocating storage. Defaults: 16 MiB per resource, 1 MiB
+  segments, and 4 concurrent incoming resources per link. Reject inconsistent
+  counts, oversized resources, and unknown compression modes.
+- **Compression.** Use raw DEFLATE (RFC 1951) for the native profile, with a
+  stored mode when compression does not reduce size. The stock profile uses
+  RNS bzip2. Decompression stops at the advertised original length and rejects
+  truncated streams, trailing data, and expansion beyond that length. Golden
+  vectors fix the compressed bytes sent by the sender; receivers must also
+  accept other valid compressed encodings of the same content.
+- **Parts and selective acknowledgements.** Split each segment into parts that
+  fit the negotiated link MTU. Each part carries the resource id and part
+  index. The receiver returns a bitmap whose bit `i` of byte `i // 8`
+  (least significant bit first) marks part `base + i` as received, together
+  with the cumulative contiguous count. Unused padding bits must be zero.
+  Identical duplicate parts are ignored; conflicting duplicates abort the
+  transfer.
+- **Adaptive window.** Start with 2 parts in flight. Grow by one after a window
+  completes without loss and halve, to a minimum of 2, after loss or timeout.
+  Cap the window at 4 on very slow radio, 10 on slow links, and 64 on fast
+  links. Retransmit only missing parts, and fail after a bounded retry count.
+- **Resume.** Persist a checkpoint containing the advertisement, received
+  parts, and bitmap. After a disconnect, the sender reopens a link to the same
+  authenticated identity and offers the same resource id and digests; the
+  receiver returns its bitmap and only missing parts are sent. A changed digest
+  or expired checkpoint starts a new transfer. Checkpoints are encrypted at rest
+  or stored as ciphertext, and never retain closed link session keys.
+- **Completion.** Reassemble in index order, verify the transferred digest,
+  decompress, and verify the original length and digest. Only then deliver the
+  content and send a completion proof. A mismatch discards the segment and
+  reports an error without exposing partial content to the application.
+  Cancellation by either side releases buffers.
+
+**Stock RNS Interop and Interface Bridges (`channel.reticulum.interfaces`)**
+
+- **HDLC framing.** Add TCP client and server modes compatible with reference
+  Python RNS `TCPServerInterface` and `TCPClientInterface` (default port
+  4242). Each frame is delimited by `0x7E`; escape `0x7E` as `0x7D 0x5E`
+  and `0x7D` as `0x7D 0x5D`. The incremental decoder handles arbitrary chunk
+  boundaries, ignores empty frames, discards a malformed or oversized frame,
+  and resynchronizes at the next delimiter. The existing KISS-framed TCP and
+  UDP bridges remain available as a separate mode.
+- **RNS packets.** Pin the compatibility profile to a tested reference RNS
+  release. Encode the flags byte, hop count, 16-byte destination hash (preceded
+  by a 16-byte transport id in header type 2), context byte, and payload.
+  Support data, announce, link request, and proof packets. Derive destination
+  hashes from the application name, aspects, and identity hash as RNS does:
+  the first 16 bytes of `SHA-256(name_hash || identity_hash)`, where
+  `name_hash` is the first 10 bytes of the SHA-256 of the expanded name.
+  Implement signed RNS announces, path requests and responses, and the stock
+  link handshake, Channel, and Resource formats in successive phases.
+- **Identity and translation.** Keep stock RNS identities and Chaincraft
+  identities in separate directories unless the operator maps them explicitly.
+  A translating gateway verifies incoming packets, applies size limits, and
+  forwards only explicitly enabled destination mappings. It does not claim
+  end-to-end authentication across a translation that it performs itself.
+  Unsupported packet types and interface access codes (IFAC) are reported and
+  dropped; add IFAC support as a later phase before claiming compatibility with
+  access-controlled interfaces.
+- **RNode serial LoRa configuration.** Extend the KISS codec with an RNode
+  command profile: frequency `0x01` and bandwidth `0x02` as big-endian
+  32-bit hertz, TX power `0x03` as one byte in dBm, spreading factor `0x04`,
+  coding rate `0x05` (5 to 8 for 4/5 to 4/8), and radio state `0x06`.
+  These command bytes differ in meaning from standard KISS commands already
+  listed in `channel.reticulum.live`, so the profile is explicit. Detect the
+  device with `0x08` and read firmware version, then send parameters, compare
+  the device's reported values, and enable the radio only when all match.
+  Reject out-of-range values and configurations outside the operator's
+  permitted band and power limits. Report RSSI, SNR, and airtime statistics,
+  and use `READY` flow control to bound the transmit queue.
+- **WebSocket-to-Reticulum gateway.** A host process accepts binary WebSocket
+  messages, one Reticulum packet per message, from browser peers and forwards
+  them to a configured Reticulum interface. Require `wss://` outside localhost,
+  an origin allowlist, and authenticated sessions. Bind each session to its
+  authenticated peer, cap connections, message sizes, rates, and queued bytes,
+  and disconnect slow clients when their bounded queue fills. The gateway
+  forwards end-to-end encrypted links without holding their session keys.
+  Browser clients reconnect with backoff and reannounce after reconnecting.
+
+**Destination Ratchets and Hybrid Post-Quantum Keys (`channel.reticulum.ratchet`)**
+
+- **Rotating destination ratchets.** Each destination generates independent
+  X25519 ratchet keys and publishes the current public key in a new signed
+  announce format. The signature covers the destination, identity keys,
+  ratchet public key, ratchet id, generation, timestamp, and expiry. The ratchet
+  id is the first 10 bytes of the SHA-256 of the ratchet public key. Relays
+  preserve the signed fields. Rotate on a configured interval or message count,
+  retain at most 16 recent private ratchets, and erase expired ones.
+- **Single-packet sealed messages.** The sender generates a fresh ephemeral
+  X25519 key, combines it with the latest verified recipient ratchet, and
+  derives a ChaCha20-Poly1305 key with HKDF-SHA256. The packet carries the
+  ephemeral public key, ratchet id, and ciphertext; AAD binds the destination,
+  suite, and ratchet id. Once the recipient and sender erase their corresponding
+  secrets, recorded packets remain confidential. An optional additive LXMF
+  envelope uses the same sealing while preserving the existing LXMF envelope
+  for legacy peers.
+- **Rollback and enforcement.** Accept a ratchet update only from the pinned
+  destination identity and only with a newer generation. A legacy announce
+  cannot remove a known ratchet. In enforced mode, reject messages sealed to
+  the static key and refuse to send when no valid ratchet is known; request a
+  fresh path instead. Migration mode may fall back to the static `box_pub`
+  only when local policy allows it.
+- **Hybrid post-quantum agreement.** Align with the
+  [Quantum-Resistant Cryptography Roadmap](#quantum-resistant-cryptography-roadmap)
+  using `x25519+ml-kem-768` (FIPS 203), with optional ML-KEM-1024. A
+  destination publishes a signed ML-KEM encapsulation key, and a sender returns
+  the KEM ciphertext. Combine the X25519 and ML-KEM secrets with HKDF-SHA256,
+  binding both public keys, both ciphertexts or ephemeral values, the suite,
+  and the destination into the transcript. Use the same combiner for hybrid
+  links. Optional `ed25519+ml-dsa-65` signatures authenticate hybrid announces
+  and require both signatures to verify.
+- **Size and downgrade rules.** An ML-KEM-768 public key is 1184 bytes and its
+  ciphertext is 1088 bytes, so hybrid key material cannot fit in one 500-byte
+  packet. Distribute it through bounded fragments or
+  `channel.reticulum.resource`, and verify the complete signed object before
+  use. The initial fragment distribution must not itself require a hybrid link.
+  Bind offered and selected suites into every signed transcript. A peer that
+  requires hybrid mode rejects classical fallback, and unknown suites are
+  rejected without side effects. PQC remains an optional dependency.
+
+**Extended LXMF (`protocol.lxmf.extended`)**
+
+- **Propagation Node peering.** Two `PropagationNode` instances open a
+  `channel.reticulum.link` and identify themselves. Each announces its stamp
+  cost, cost flexibility, peering cost, transfer limit, and sync limit. Peering
+  requires an allowed identity or a valid peering stamp, and a node refuses a
+  peering cost above its configured maximum.
+- **Offer and get digest tables.** The sender offers a sorted table of up to 64
+  message digests with their sizes and stamp difficulties. The receiver replies
+  with the subset it wants, excluding digests already stored or recently
+  expired. The sender then transfers only those envelopes, using
+  `channel.reticulum.resource` for large batches. The receiver verifies every
+  envelope and reports stored, duplicate, and rejected results. Recipients
+  retrieve their own messages only after proving their identity over the link.
+  Track per-peer synchronization state so the same message is not repeatedly
+  offered, and use digest deduplication to stop forwarding loops.
+- **Stamp-cost policies.** Each node sets a target difficulty and a flexibility
+  range within `0..=MAX_STAMP_DIFFICULTY`. It accepts a stamp at or above
+  `max(0, target - flexibility)`, preferring higher-cost messages when storage
+  is full. A sender can add a stronger stamp without changing the signed message
+  digest. Verify the actual stamp rather than trusting the declared difficulty.
+- **Forwarding quotas.** Apply per-peer and per-source token buckets for
+  message count and bytes, plus limits per transfer and per sync session.
+  Return a retry delay when a quota is exhausted. Expire messages by TTL, retain
+  bounded tombstones for expired and delivered digests, and never forward
+  plaintext.
+- **Paper messages.** Encode a signed, sealed message as `lxm://` followed by
+  unpadded URL-safe base64, and render the URI as a QR code for air-gapped
+  sneakernet delivery. The native payload is a versioned wrapper around the
+  Chaincraft envelope; the stock profile uses the reference LXMF paper format.
+  Decoding rejects padding, invalid base64, noncanonical encodings, wrong
+  destinations, and bad signatures. Importing the same message twice is a
+  no-op. Split messages that exceed one QR code into numbered parts carrying a
+  common digest, and assemble them only when complete. Carriers can transport
+  and submit paper messages without opening them.
+- **NomadNet-style Micron pages.** Fetch pages addressed as
+  `<destination>:/page/<path>.mu`, defaulting to `/page/index.mu`, through
+  request and response messages on a Reticulum Link. Small responses use one
+  packet; larger ones use `channel.reticulum.resource`, up to 64 KiB. Serve
+  only registered paths, reject path traversal, and optionally require an
+  identified initiator. Parse a minimal Micron subset: headings, dividers,
+  plain text, bold and italic spans, and links. Render to a structured document
+  or escaped text, never raw HTML, and do not execute dynamic page scripts.
+  Cache pages by destination and path with a bounded TTL.
+
+**Intermittent-Mesh Chaincraft Consensus and Playground Preset**
+
+- **Shared-object routing.** Extend `ReticulumMeshBridge` so
+  `chain.transfer` and other shared objects publish signed gossip through
+  `channel.reticulum.transport`. Use direct multi-hop links when a path exists
+  and fall back to `protocol.lxmf` store-and-forward when the destination is
+  offline or partitioned. Batch small gossip messages to reduce radio airtime,
+  and send snapshots and missing blocks through `channel.reticulum.resource`.
+  Preserve the original signed `v = 1` envelope inside the carrier, and verify
+  its origin signature after delivery.
+- **Consensus experiments.** Run transfer, `consensus.poa`, `consensus.pow`,
+  and BFT (`consensus.pbft`, `consensus.tendermint`, `consensus.hotstuff`)
+  over the same mesh. Measure convergence time, duplicate traffic, bytes per
+  committed transaction, and airtime under different loss rates and contact
+  schedules.
+- **Delay-tolerant behavior.** Persist bounded outbound queues with priority
+  for consensus votes and control messages, then transactions, then bulk
+  snapshots. Deduplicate by origin envelope digest across direct, relayed,
+  LXMF, and paper delivery. On reconnection, exchange inventory digests and
+  request only missing data. Expired messages are dropped before forwarding.
+- **Consensus safety.** BFT timeouts scale with measured RTT and expected
+  contact windows, but quorum thresholds never decrease during a partition.
+  Nodes persist votes before sending and revalidate delayed votes against the
+  current height and round. Transfer nodes queue locally signed transactions
+  offline and reconcile them deterministically after reconnection, reporting
+  rejected transactions and conflicting spends. A delivery receipt confirms
+  transport delivery only; it is not a consensus vote or proof of finality.
+- **Playground preset.** Add an interactive Reticulum mesh and LXMF preset to
+  `playground.html` on the website `docs` branch, backed by a `node.preset`
+  definition. Users create a multi-hop topology, announce destinations, open
+  links, send LXMF messages to offline peers, transfer a resource, and exchange
+  paper messages by URI or QR code. Controls inject loss, latency, relay
+  failure, and partitions, and switch between transfer, PoA, PoW, and BFT.
+  The view shows path tables, link state, propagation queues, resource progress,
+  and consensus results. A seeded simulation mode replays the same event trace,
+  and a live mode connects browser peers through the WebSocket gateway.
+
+**Parity, compatibility, and conformance**
+
+- **Lockstep delivery.** Each phase ships its `SPEC/features/` document,
+  golden vectors, and Python, Rust, and TypeScript implementations together,
+  with matching entries in `SPEC/features.yaml` and all three feature
+  manifests. No language ships with a grace period.
+- **Wire compatibility.** The Chaincraft wire envelope stays `v = 1`. New
+  capabilities are opt-in and carried as additive messages or separate
+  Reticulum frames. Existing announces, sealed messages, file fragments, KISS
+  frames, and LXMF envelopes remain valid and byte-identical. `LinkMesh.join`
+  on a `reticulum:` URI and `HOP_CAP` remain unchanged.
+- **Browser-safe TypeScript.** Export codecs and protocol state machines from
+  both the main entry and `typescript/src/browser.ts`. The browser entry uses
+  no `node:*` imports, filesystem, TCP sockets, serial ports, or implicit
+  timers. TCP, serial, and gateway hosting live in separate Node entry points;
+  browsers use the injected WebSocket transport.
+- **Deterministic vectors.** Generate golden vectors once from the Python
+  reference with fixed keys, randomness, and ticks, and run them unchanged in
+  all three languages.
+
+| Vector file | Required scenarios |
+|---|---|
+| `conformance/vectors/channel-reticulum-link.json` | Exact handshake bytes and derived keys; forged proof; zero shared secret; replayed and reordered packets; keepalive timeout; teardown; ordered Channel retransmission; Buffer EOF and backpressure. |
+| `conformance/vectors/channel-reticulum-resource.json` | Compressed and stored transfers; selective-ACK bitmaps; window changes; resume after disconnect; conflicting parts; decompression limit; digest mismatch; cancellation. |
+| `conformance/vectors/channel-reticulum-interfaces.json` | HDLC and RNS packet fixtures captured from reference Python RNS; fragmented and malformed streams; RNode configuration and readback mismatch; gateway size and rate limits. |
+| `conformance/vectors/channel-reticulum-ratchet.json` | Ratchet rotation and erasure; single-packet sealing; stale ratchet rollback; enforced mode; hybrid key agreement and downgrade rejection. |
+| `conformance/vectors/protocol-lxmf-extended.json` | Peering refusal; offer and get exchange; stamp-cost flexibility; quota exhaustion; paper URI and multipart QR round trips; Micron page fetch, parsing, and path rejection. |
+| `conformance/vectors/reticulum-delay-tolerant-mesh.json` | Partition and heal; fallback to LXMF; cross-carrier deduplication; snapshot sync; transfer, PoA, PoW, and BFT replay with identical committed results. |
+
+**Phased acceptance criteria**
+
+- **Phase A: Links and resources.** Ship `channel.reticulum.link` and
+  `channel.reticulum.resource`. A mixed-language test transfers a chain
+  snapshot across multiple hops, interrupts the connection, and resumes to the
+  same verified digest.
+- **Phase B: Interfaces and ratchets.** Ship `channel.reticulum.interfaces`
+  and the classical part of `channel.reticulum.ratchet`. Integration tests
+  exchange announces and packets with a pinned reference Python RNS instance
+  over TCP in both directions, and a browser peer exchanges an encrypted
+  message through the WebSocket gateway. Ship hybrid post-quantum mode after
+  the corresponding post-quantum primitives are available.
+- **Phase C: Extended LXMF and mesh consensus.** Ship
+  `protocol.lxmf.extended`, the delay-tolerant consensus bridge, and the
+  Playground preset. A mixed-language partition test delivers queued transfers
+  and reaches the same committed state after healing.
+- **Release gate.** All new and existing vectors pass in all three languages;
+  `python3 tools/parity_check.py` passes; the TypeScript browser build contains
+  no Node-only dependency; and existing `v = 1` wire vectors remain unchanged.
+
 ### Quantum-Resistant Cryptography Roadmap
+
+<a id="quantum-resistant-cryptography-roadmap"></a>
 
 This track adds **NIST-standard post-quantum cryptography (PQC)** across Python,
 Rust, and TypeScript without breaking wire envelope **`v` = 1**. New algorithms
