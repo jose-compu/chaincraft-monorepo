@@ -521,7 +521,7 @@ impl TransferChain {
         }
         let header = obj.get("header");
         let txs = obj.get("transactions");
-        if !txs.and_then(JsonValue::as_array).is_some() {
+        if txs.and_then(JsonValue::as_array).is_none() {
             return false;
         }
         let parent_id = if let Some(hdr) = header.and_then(JsonValue::as_object) {

@@ -1,0 +1,74 @@
+{
+  "feature": "protocol.lxmf",
+  "spec": "SPEC/features/protocol-lxmf.md",
+  "description": "LXMF sealed envelopes, PoW stamps, propagation sync, and delivery receipts.",
+  "generator": "conformance/generate_vectors.py",
+  "wire_version": 1,
+  "keys": {
+    "alice_box_sec": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+    "alice_box_pub": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+    "bob_box_sec": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+    "bob_box_pub": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
+    "alice_sign_sec": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+    "alice_sign_pub": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+    "bob_sign_sec": "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+    "bob_sign_pub": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+    "alice_dest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bob_dest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "envelopes": [
+    {
+      "name": "basic",
+      "nonce": "000000000000000000000001",
+      "title": "hello",
+      "content": "offline store and forward",
+      "envelope": {
+        "ciphertext": "0000000000000000000000015ae6a4dcae499d1598c87516fa3753f9b6e36501704ad676f895b521bac57c7f718541818b9c1c4aab673cbb1bb452a2496a283fef2b82ad71777c1792ebd62fc497b5307b5ffe666be651fd74fc9a691c0125047f7f2605d747d7e0e3b74ed71b44daaa2955e5f44dab8ed16bd509ed4ba0e4a40f065aa431161bea21a167331456be65e2672ce05d86",
+        "destination": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "digest": "553fb457dd30a0d7cc2f4246f004d761d252eb010609890bf3a96c7e580d44b2",
+        "sender_box_pub": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+        "sender_sign_pub": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+        "signature": "d75abc1f46e3e2ed5282bb3166668b3c2d9c0f7e5549c745ce1d03a597dff77f1475691ff2396a85281fe9cb2932fe4fb4066d3bbb2631e7bb1e77590c67a508",
+        "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "stamp": 0,
+        "stamp_difficulty": 0,
+        "timestamp": 1700000000
+      }
+    },
+    {
+      "name": "stamped_8bit",
+      "nonce": "000000000000000000000002",
+      "title": "stamped",
+      "content": "anti-spam proof of work",
+      "envelope": {
+        "ciphertext": "000000000000000000000002112f3efb072a36a19b93464e350f5870a8e778b90a958afee87d45c4bf2e4ee9b8d6b0106554a3b5f06202d17146cd351c0c1d09222e644e4f1a6e7ee54471a095a7eaee2fe80ec15a25761d470c9722df301febc0fd61b975eb11621ae2bc09a263df2a9483fc2b6b2bb61b641de4e548a0c84a595c45031cb3e02c7f47e44efc80d0fcfea14f8d1074",
+        "destination": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "digest": "2fd37583fac34c972037beefbef5d492679ba701e02f36fbcb6898b8d5bdc9ff",
+        "sender_box_pub": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+        "sender_sign_pub": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+        "signature": "6d83efaed95c062260cc849f2320bd749aa4b8dabfb7487c8dfa1a874018940ce14f9e2e772a6b31564d180c4c400ddc4190ac0758ecf740ebbab20223a3070c",
+        "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "stamp": 543,
+        "stamp_difficulty": 8,
+        "timestamp": 1700000010
+      }
+    }
+  ],
+  "receipt": {
+    "delivered_at": 1700000050,
+    "destination": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "digest": "553fb457dd30a0d7cc2f4246f004d761d252eb010609890bf3a96c7e580d44b2",
+    "recipient_sign_pub": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+    "signature": "e3697903ddf2a24bca7809abc0017d4ba15faff26a2c8f92515e75b24256f5d9a329a932ff8bc3925e72c6b9a10e4a79376afc06a726245e9125e537b838e90d"
+  },
+  "propagation": {
+    "store_first": "stored",
+    "store_dup": "duplicate",
+    "store_second": "stored",
+    "sync_order": [
+      "553fb457dd30a0d7cc2f4246f004d761d252eb010609890bf3a96c7e580d44b2",
+      "2fd37583fac34c972037beefbef5d492679ba701e02f36fbcb6898b8d5bdc9ff"
+    ],
+    "after_sync_count": 0
+  }
+}
