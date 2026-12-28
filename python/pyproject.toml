@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "chaincraft"
 version = "1.22.0"
-description = "A platform for decentralized protocols — wire, objects, and pedagogical consensus"
+description = "Open-source framework for experimental peer-to-peer protocol research and prototyping, with cross-runtime verification"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -13,10 +13,10 @@ authors = [
     { name = "Chaincraft Contributors" }
 ]
 requires-python = ">=3.9"
-keywords = ["blockchain", "education", "prototyping", "distributed", "consensus", "chaincraft", "gossip", "p2p"]
+keywords = ["blockchain", "research", "prototyping", "distributed", "consensus", "chaincraft", "gossip", "p2p"]
 classifiers = [
     "Development Status :: 4 - Beta",
-    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -25,7 +25,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
-    "Topic :: Education",
+    "Topic :: Scientific/Engineering",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: System :: Distributed Computing",
 ]

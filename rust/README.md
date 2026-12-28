@@ -11,8 +11,11 @@ Release **[1.22.0](https://crates.io/crates/chaincraft/1.22.0)** on crates.io.
 1.22.0 adds `protocol.lxmf`, `channel.reticulum.transport`, and `channel.reticulum.live`.
 61 of 61 registry features.
 
-Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,
-BitTorrent swarms, and content-addressed stores.
+Open-source framework for peer-to-peer protocols.
+
+Chaincraft supports experimental protocol research and prototyping for
+blockchains, chat rooms, BitTorrent swarms, and content-addressed stores,
+with cross-runtime protocol verification in Python, Rust, and TypeScript.
 
 ## Install
 

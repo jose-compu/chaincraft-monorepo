@@ -5,12 +5,12 @@ edition = "2021"
 rust-version = "1.74"
 authors = ["Chaincraft Contributors"]
 license = "MIT"
-description = "A platform for decentralized protocols — wire, objects, and pedagogical consensus"
+description = "Open-source framework for experimental peer-to-peer protocol research and prototyping, with cross-runtime verification"
 readme = "README.md"
 homepage = "https://github.com/jose-compu/chaincraft-monorepo"
 repository = "https://github.com/jose-compu/chaincraft-monorepo"
 documentation = "https://docs.rs/chaincraft"
-keywords = ["blockchain", "education", "prototyping", "distributed", "consensus"]
+keywords = ["blockchain", "research", "prototyping", "distributed", "consensus"]
 categories = ["network-programming", "cryptography", "science"]
 include = [
     "src/**/*",
