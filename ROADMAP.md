@@ -258,8 +258,9 @@ timeouts in the object)
   [#28](https://github.com/jose-compu/chaincraft-monorepo/issues/28) —
   Solana Proof of History and Tower, including a simplified cluster.
 - [#22](https://github.com/jose-compu/chaincraft-monorepo/issues/22) —
-  Stellar SCP (Federated Byzantine Agreement). Spec work is also in
-  [PR #69](https://github.com/jose-compu/chaincraft-monorepo/pull/69).
+  Stellar SCP (Federated Byzantine Agreement). See
+  [Stellar SCP and Federated Byzantine Agreement](#stellar-scp) below; initial
+  spec work is in [PR #69](https://github.com/jose-compu/chaincraft-monorepo/pull/69).
 - [#23](https://github.com/jose-compu/chaincraft-monorepo/issues/23) —
   Chia Proof of Space and Time.
 - [#24](https://github.com/jose-compu/chaincraft-monorepo/issues/24) —
@@ -498,6 +499,228 @@ id: `node.coordinated_upgrade`.
   MUST match observable transitions; browser mesh clients document that
   coordinated binary upgrades apply to Node-hosted nodes, not in-tab WASM
   runtimes.
+
+**Stellar SCP and Federated Byzantine Agreement**
+
+<a id="stellar-scp"></a>
+
+A future lockstep minor adds `consensus.scp` for
+[#22](https://github.com/jose-compu/chaincraft-monorepo/issues/22). Each node
+chooses the peers it trusts, and agreement depends on those per-node quorum
+slices rather than the global replica list used by `consensus.pbft`. This track
+expands the draft in [PR #69](https://github.com/jose-compu/chaincraft-monorepo/pull/69),
+whose Python object trusts a quorum list supplied by the sender and checks only
+a majority overlap with one local slice. The new design follows the federated
+voting rules of the Stellar Consensus Protocol and derives every quorum from
+verified statements. It remains a deterministic, tick-driven object; Stellar
+Core compatibility, XDR encoding, rippled UNLs, and a separate overlay are out
+of scope.
+
+**Quorum slices and verification**
+
+- **Nested threshold sets.** Each node owns a quorum set
+  `{"threshold": k, "validators": [...], "inner_sets": [...]}`. The owner is
+  implicit in every one of its slices. With `m = len(validators) + len(inner_sets)`,
+  a set `S` satisfies the quorum set when at least `k` of its members are
+  satisfied: a validator is satisfied if it is in `S`, and an inner set is
+  satisfied recursively. Require `1 <= k <= m`; only the root of an explicitly
+  single-node configuration may be empty with `k = 0`. Reject unknown ids,
+  boolean or non-integer thresholds, duplicate validators within one node's
+  tree, duplicate inner sets, and unknown fields. Limits: 64 nodes, 3 nesting
+  levels, and 64 members per level. Canonical form sorts `validators` by code
+  point and `inner_sets` by their canonical JSON bytes.
+- **Quorum check.** `is_quorum(U)` is true for a non-empty `U` when every
+  member of `U` is satisfied by `U`. `find_quorum(v, S)` starts from the nodes
+  in `S` that support a statement, removes in sorted order every node whose
+  quorum set is not satisfied, and repeats until nothing changes. It returns the
+  remaining maximal quorum if it contains `v`, otherwise none. A list of node
+  ids supplied in a message is never evidence of a quorum.
+- **Blocking check.** A set `B` is **v-blocking** when it intersects every
+  quorum slice of `v`. `is_blocking(v, B)` ignores `v` itself and counts the
+  direct validators in `B` plus the inner sets that are recursively blocking.
+  It returns true when that count is greater than `m - k`. An empty root is
+  never blocked by peers. The same recursion yields a deterministic minimal
+  blocking witness by removing nodes in reverse code point order while the set
+  remains blocking.
+- **Safety verification.** `verify_quorum_intersection(config, max_faults)`
+  enumerates subsets in order of size and then sorted node ids, finds all
+  minimal quorums, and checks every pair for an intersection. For each set of up
+  to `max_faults` faulty nodes, it repeats the check after deleting those nodes
+  (a slice containing a deleted node is unavailable) and reports remaining
+  nodes that can no longer form a quorum. Results are `safe`, `unsafe`, or
+  `unknown`, with the first counterexample pair and fault set in canonical
+  order. Exhaustive verification is limited to 12 nodes and `max_faults <= 2`;
+  larger inputs return `unknown`, never `safe`.
+- **Configuration pinning.** The object takes the local `node`, `network_id`,
+  `slot`, and a map of every node's quorum set and public key. The digest of
+  this canonical configuration is carried in every message. By default a node
+  refuses to start when verification is `unsafe` or `unknown`. An explicit
+  `allow_unsafe_simulation` option permits diagnostic runs, emits a
+  `non_intersecting_quorums` or `quorum_check_inconclusive` warning, and marks
+  any result as unverified. Quorum sets are frozen for the slot; changes apply
+  only at a later slot boundary.
+
+**Federated voting and state machine**
+
+A node votes for a statement only if it has neither voted for nor accepted a
+contradictory statement. It **accepts** a statement when a quorum containing it
+has voted for or accepted that statement, or when a v-blocking set has accepted
+it. It **confirms** the statement when a quorum containing it has accepted it.
+A blocking set of votes alone does not cause acceptance. Accepting through a
+blocking set may override the node's own earlier contradictory vote, but an
+honest node never accepts two contradictory statements. Each input is processed
+to a fixed point in a fixed order: verify and store, update nomination, update
+preparation and aborts, update commits, then check externalization.
+
+The observable phases are `NOMINATE` -> `PREPARE` -> `CONFIRM` ->
+`EXTERNALIZE`. `CONFIRM` corresponds to the COMMIT phase in the SCP paper.
+
+- **Ballots.** A ballot is `(n, x)`, where `n` is an unsigned 32-bit counter
+  (active ballots start at 1) and `x` is a UTF-8 string. Order is lexicographic:
+  `(n1, x1) < (n2, x2)` when `n1 < n2`, or when `n1 == n2` and the unsigned
+  UTF-8 bytes of `x1` precede those of `x2`. `null` sorts before every ballot.
+  Two ballots are compatible when their values are equal. `commit(b)` and
+  `abort(b)` contradict each other. `prepare(b)` means `abort(b')` for every
+  `b' < b` whose value differs from `x`.
+- **NOMINATE.** Keep disjoint sets `X` (voted nominations) and `Y` (accepted
+  nominations); a value in both is stored only in `Y`. Nomination values are
+  compatible with each other. In round `r`, starting at 1, compute
+  `SHA-256(canonical_json(["chaincraft.scp.leader", network_id, slot, r, id]))`
+  for the local node and every node referenced by its quorum set. The leader is
+  the highest digest, with ties going to the lowest node id by code point. If
+  the local node leads, it votes for its local value; otherwise it echoes valid
+  nominations from that leader. Leaders from earlier rounds remain eligible to
+  be echoed when their messages arrive late, processed by descending round and
+  then descending priority. A nomination timeout advances the round. Once any
+  nomination is confirmed, the node adds no new values to `X` but continues to
+  accept and confirm nominations. The candidate set `Z` contains all confirmed
+  nominations. The composite value is the member of `Z` with the highest
+  `SHA-256(canonical_json(["chaincraft.scp.composite", network_id, slot, value]))`,
+  breaking ties by the smallest UTF-8 byte sequence. Nomination ends when some
+  ballot is confirmed prepared.
+- **PREPARE.** The first confirmed candidate starts ballot `(1, composite)`.
+  A node still in `NOMINATE` also listens for ballot messages and may enter
+  `PREPARE` if a v-blocking set has accepted a prepared ballot. The node keeps:
+  - `b`: the current ballot, whose counter never decreases. Its value changes
+    only when its counter changes.
+  - `prepared`: the highest accepted prepared ballot.
+  - `prepared_prime`: the previous `prepared` ballot saved when `prepared`
+    changes to a different value. When both exist, they have different values
+    and `prepared_prime < prepared`; every ballot below the lower of the two is
+    aborted regardless of value.
+  - `h`: the highest confirmed prepared ballot.
+  - `c`: the ballot for which the node voted to commit, initially `null`.
+
+  On a timeout, or when a v-blocking set reports higher counters, the node
+  advances to a higher counter and chooses its value in this order: `h.value`;
+  otherwise the composite of `Z`; otherwise `prepared.value`. A timeout
+  increments the counter by one. A blocking set advances it to the smallest
+  counter at which that blocking condition no longer holds. One peer's higher
+  ballot does not abort anything. If `prepared > b` within the same counter
+  because of value ordering, the transmitted prepared ballot is lowered to
+  `(b.n - 1, prepared.value)`, which preserves the abort statements needed;
+  counter 0 is allowed only for this transmitted field and can never commit.
+- **Commit vote.** The node sets `c = b` only after confirming `prepare(b)`,
+  with `h == b`. If a later accepted `prepared` has a different value and is
+  greater than `c`, or the accepted aborts cover `c`, the node clears `c`.
+  Invariants: a node never votes both to commit and to abort the same ballot;
+  it votes to commit only a confirmed prepared ballot. Whenever a transition
+  ends with `c` set, `1 <= c.n <= b.n`, `c.n <= h.n`, and `c.value == h.value`.
+  The node advertises a commit vote only when `b.value == c.value`.
+- **CONFIRM.** Enter when the node has confirmed `prepare(b)` for some ballot
+  and accepted `commit(b)`. The value is now fixed for this node. It broadcasts
+  the accepted commit range and ignores any attempt to change the value.
+- **EXTERNALIZE.** Enter when a quorum confirms `commit(b)`. Emit the decided
+  value exactly once and retain the externalization message so lagging nodes can
+  catch up. A single peer's `EXTERNALIZE` message is treated as evidence of
+  accepted commits, not as a decision by itself. The phase is terminal for the
+  slot.
+- **Ticks and limits.** Time advances only through local `tick` messages.
+  Nomination round `r` lasts `r + 1` ticks. The ballot timer starts when a
+  quorum is at or above the current counter and lasts `b.n + 1` ticks. Limit
+  ballot counters to `1000 + local ticks` for the slot, and stop safely with an
+  error before counter overflow. Persist the complete state before releasing
+  outgoing messages, and restore it after restart so a node cannot sign a
+  contradictory vote.
+
+**Wire format and architecture**
+
+- **Envelope.** Keep the wire envelope `v = 1` unchanged. Send SCP payloads as
+  additive `app.scp` gossip messages. Each payload contains `consensus: "scp"`,
+  `network_id`, `slot`, `config_digest`, `node`, a per-sender `seq`, `phase`,
+  the phase-specific fields, and an origin signature over a domain-separated
+  digest of the remaining payload. The inner signature uses the existing
+  Schnorr or Ed25519 schemes and is verified against the configured public key,
+  so relayed messages retain their author. Reject unknown fields, invalid
+  signatures, mismatched networks or configurations, and payloads over 64 KiB.
+  Limit values to 1024 UTF-8 bytes and nomination sets to 32 values.
+- **Shared object.** Implement `SCP` as a `SharedObject` in Python
+  (`python/chaincraft/consensus_scp.py`), an `ApplicationObject` in Rust
+  (`rust/src/consensus_scp.rs`), and the corresponding shared object in
+  TypeScript (`typescript/src/consensusScp.ts`). `is_valid` stays pure and
+  checks structure and authenticity; `add_message` applies the transition
+  atomically. The object queues outgoing messages, and the `ChaincraftNode`
+  integration (through the existing node and preset adapters and
+  `ObjectRegistry`) drains that queue to `LinkMesh`. Ticks and local proposals
+  are accepted only from the local application, never from the mesh.
+- **Byzantine handling.** Record signed evidence when one sender signs two
+  different payloads for the same slot and `seq`, changes its quorum
+  configuration, regresses its phase or ballot counter, removes previously
+  nominated values, or asserts contradictory commits or aborts. Compare successive statements
+  in increasing `seq` order; ignore delayed messages with a lower `seq` rather
+  than treating reordering as equivocation. Different nomination values alone
+  are valid. Quarantine the equivocating sender for that
+  slot: stop counting its statements, reject its later messages, and do not
+  relay them. Do not lower thresholds or rewrite quorum sets after quarantine.
+  If conflicting evidence makes the outcome ambiguous, emit a warning and halt
+  further decisions unless the slot is already externalized; an externalized
+  value is never replaced. Quarantine state and evidence are included in the
+  snapshot.
+- **Snapshots and bounds.** The canonical snapshot includes the configuration
+  digest, slot, phase, nomination sets and rounds, `b`, `prepared`,
+  `prepared_prime`, `h`, `c`, retained signed peer statements, evidence,
+  timers, and the externalized result. Keep the latest cumulative statement per
+  sender and phase, plus bounded evidence. Buffer a bounded number of messages
+  for the next slot only, and discard messages for older slots.
+- **Browser safety.** Export the TypeScript object from both the main entry and
+  `typescript/src/browser.ts`. Use only browser-safe canonical JSON, hashing,
+  and signature code, with no `node:*` imports, filesystem, sockets, or
+  implicit timers. Browser clients send through `BrowserMesh`.
+
+**Golden conformance vectors**
+
+`conformance/vectors/consensus-scp.json` records the full configuration, an
+ordered sequence of proposals, signed messages, and ticks, and the expected
+disposition, phase, ballot fields, warnings, outgoing messages, and snapshot
+digest after each step. All three languages replay the same file.
+
+| Case | Required outcome |
+|---|---|
+| Normal agreement | Nested quorum sets across several nodes reach `NOMINATE`, `PREPARE`, `CONFIRM`, and `EXTERNALIZE`; every node externalizes the same value once. |
+| Ballot bump and timeout recovery | A leader stalls; ticks raise the ballot counter, a blocking set of higher ballots pulls a lagging node forward, and the previously prepared value is preserved. |
+| Split-vote and baffle resolution | Nodes nominate different values and split their votes; later nomination rounds and the composite rule produce one agreed value, including an exact hash-priority tie. |
+| v-blocking neutrality and abort | A non-blocking minority leaves the node unchanged; a blocking set of votes alone does not force acceptance; a blocking set of accepted statements causes acceptance or abort without violating commit safety. |
+| Non-intersecting quorum safety warning | Two disjoint groups produce a deterministic counterexample; strict mode refuses to start, simulation mode warns, and an oversized graph returns `unknown`. |
+| Byzantine equivocation | A node signs contradictory commits; receivers store both signed messages as evidence, quarantine the sender, and honest nodes still agree or halt safely without externalizing conflicting values. |
+
+Additional cases cover invalid quorum sets, forged signatures, duplicate and
+reordered delivery, stale and future slots, restart from a snapshot, and ballot
+ordering across counters and non-ASCII values.
+
+**Phased acceptance criteria**
+
+- **Phase A: Specification.** Write `SPEC/features/consensus-scp.md` with the
+  complete transition rules, error classes, and canonical encodings, resolving
+  every detail needed to implement from the document alone.
+- **Phase B: Lockstep implementation.** One implementation pull request replaces
+  the Python-only draft in PR #69 with Python, Rust, and TypeScript together.
+  It registers `consensus.scp` as implemented in all three languages in
+  `SPEC/features.yaml` and the three feature manifests, and adds the golden
+  vectors. No language ships with a grace period.
+- **Phase C: Release gate.** All vectors pass unchanged in all three languages;
+  `python3 tools/parity_check.py` passes; a mixed-language `LinkMesh` test
+  reaches the same externalized value; the TypeScript browser build contains no
+  Node-only dependency; and existing `v = 1` wire vectors remain unchanged.
 
 ### Quantum-Resistant Cryptography Roadmap
 
