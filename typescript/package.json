@@ -1,7 +1,7 @@
 {
   "name": "@chaincraft/core",
   "version": "1.22.0",
-  "description": "A platform for decentralized protocols — wire, objects, and pedagogical consensus",
+  "description": "Open-source framework for experimental peer-to-peer protocol research and prototyping, with cross-runtime verification",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -40,7 +40,7 @@
   ],
   "keywords": [
     "blockchain",
-    "education",
+    "research",
     "prototyping",
     "distributed",
     "consensus",

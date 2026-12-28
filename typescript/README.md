@@ -12,8 +12,11 @@ Release **[1.22.0](https://www.npmjs.com/package/@chaincraft/core/v/1.22.0)** on
 1.22.0 adds `protocol.lxmf`, `channel.reticulum.transport`, and `channel.reticulum.live`.
 60 of 61 registry features implemented plus the UDP framing exemption.
 
-Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,
-BitTorrent swarms, and content-addressed stores.
+Open-source framework for peer-to-peer protocols.
+
+Chaincraft supports experimental protocol research and prototyping for
+blockchains, chat rooms, BitTorrent swarms, and content-addressed stores,
+with cross-runtime protocol verification in Python, Rust, and TypeScript.
 
 Node **20+**, ESM only (`"type": "module"`). The default entry and `Mesh` use
 `node:net`; browser consumers can use the `@chaincraft/core/browser` entry.

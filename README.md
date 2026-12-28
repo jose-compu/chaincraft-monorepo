@@ -6,9 +6,13 @@
 
 # Chaincraft Monorepo
 
-Open-source toolkit for peer-to-peer protocols like blockchains, chat rooms,
-BitTorrent swarms, and content-addressed stores. Three languages — Python, Rust
-and TypeScript — held at **100% feature parity** by a specification, shared
+Open-source framework for peer-to-peer protocols.
+
+Chaincraft supports experimental protocol research and prototyping for
+blockchains, chat rooms, BitTorrent swarms, and content-addressed stores.
+Build a protocol prototype, run it on a local or LAN mesh, and verify its
+behaviour across runtimes. Three languages, Python, Rust
+and TypeScript, are held at **100% feature parity** by a specification, shared
 conformance vectors, and a CI gate that fails on drift.
 
 [![CI](https://github.com/jose-compu/chaincraft-monorepo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jose-compu/chaincraft-monorepo/actions/workflows/ci.yml)
