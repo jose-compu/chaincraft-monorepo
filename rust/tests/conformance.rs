@@ -1502,7 +1502,7 @@ fn consensus_poet_constructor() {
     fresh.add_message(&alice, None);
     assert_eq!(
         fresh.emit_state_memento().canonical_digest,
-        "671e91205e93cc18534c619c1caf6fdd469e1bdfbeb468dd65f43287c5315eb4"
+        "60eb1d0ae24162e8740c1fceaa5a13fdf629d4e2abaeb5fb598f9ac304c76290"
     );
     let bob_proof = vdf::proof_to_hex(&vdf::evaluate(b"poet-round", 1).unwrap());
     let bob = parse_json(&format!(
@@ -1512,7 +1512,7 @@ fn consensus_poet_constructor() {
     fresh.add_message(&bob, None);
     assert_eq!(
         fresh.emit_state_memento().canonical_digest,
-        "fd8a92143478eff67f0132fbc0fa293509ec06911fb41a0f61d1baffb7f84a04"
+        "b391ff059adb35c16490803ba64dbc0aec89e7a74362af0728687cf47ff8a291"
     );
 }
 

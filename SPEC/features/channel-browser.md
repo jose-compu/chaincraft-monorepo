@@ -1,6 +1,6 @@
 # channel.browser
 
-**Release:** 1.22.0
+**Release:** 1.22.1
 
 Browser mesh over a caller-supplied data-channel sink. A page loads
 `@chaincraft/core/browser`, joins `webrtc:` addresses, and exchanges Chaincraft

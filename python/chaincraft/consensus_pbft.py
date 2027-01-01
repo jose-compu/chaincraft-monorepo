@@ -27,7 +27,7 @@ class PBFT(SharedObject):
         self.replicas = sorted(names)
         self.n = len(self.replicas)
         self.f = (self.n - 1) // 3
-        self.quorum = 2 * self.f + 1
+        self.quorum = (2 * self.n) // 3 + 1
         self.view = 0
         self.sequence = 1
         self._digest: str = ""

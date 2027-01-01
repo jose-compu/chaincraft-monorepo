@@ -118,12 +118,12 @@ Python, TypeScript and Rust all cover Level 0, Level 1, the Level 2
 registry, a BitTorrent swarm, address URIs, NAT traversal, Avalanche,
 and a last-write-wins CRDT:
 62 of 62 registry features each (TypeScript 61 implemented plus the UDP framing exemption).
-The spec release is 1.22.0 (`SPEC/release.yaml`). The wire protocol number stays 1.
-Git tag [`v1.22.0`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.0).
-[PyPI `chaincraft` 1.22.0](https://pypi.org/project/chaincraft/1.22.0/),
-[crates.io `chaincraft` 1.22.0](https://crates.io/crates/chaincraft) and
-[npm `@chaincraft/core` 1.22.0](https://www.npmjs.com/package/@chaincraft/core).
-Release 1.22.0 adds the Reticulum suite: `protocol.lxmf` store-and-forward messaging, `channel.reticulum.transport` signed announces and multi-hop relays, and `channel.reticulum.live` RNode KISS framing and live TCP/UDP peer bridges. Release 1.21.0 added `chain.rewards`: configurable block reward schedules on
+The spec release is 1.22.1 (`SPEC/release.yaml`). The wire protocol number stays 1.
+Git tag [`v1.22.1`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.1).
+[PyPI `chaincraft` 1.22.1](https://pypi.org/project/chaincraft/1.22.1/),
+[crates.io `chaincraft` 1.22.1](https://crates.io/crates/chaincraft) and
+[npm `@chaincraft/core` 1.22.1](https://www.npmjs.com/package/@chaincraft/core).
+Release 1.22.1 fixes Sloth VDF delay soundness (`crypto.vdf`) by interleaving a non-multiplicative permutation with parity-encoded modular square roots and fixes BFT quorum thresholds (`consensus.tendermint`, `consensus.pbft`, `consensus.hotstuff`) to `floor(2N/3) + 1`. Release 1.22.0 added the Reticulum suite: `protocol.lxmf` store-and-forward messaging, `channel.reticulum.transport` signed announces and multi-hop relays, and `channel.reticulum.live` RNode KISS framing and live TCP/UDP peer bridges. Release 1.21.0 added `chain.rewards`: configurable block reward schedules on
 `chain.transfer` across Python, Rust, and TypeScript, plus browser transfer
 signing exports. Release 1.20.2 added `channel.browser`: canonical JSON and a `BrowserMesh` over a WebRTC
 data-channel string link on `@chaincraft/core/browser`.

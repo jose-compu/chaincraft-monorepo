@@ -1,8 +1,8 @@
 # consensus.tendermint
 
-**Release:** 1.22.0
+**Release:** 1.22.1
 
-Pedagogical Tendermint-style rounds (propose / prevote / precommit). One
+Experimental Tendermint-style rounds (propose / prevote / precommit). One
 replica's log, driven by messages — it does not broadcast. A `tick` message
 advances the round without a wall clock.
 
@@ -12,7 +12,7 @@ advances the round without a wall clock.
 |---|---|---|
 | `replicas` | `r0`, `r1`, `r2`, `r3` | Unique non-empty ids, stored sorted by code point. `N >= 1`. |
 
-`f = (N - 1) // 3`. Quorum `q = 2f + 1`. Proposer for `(height, round)` is
+`f = (N - 1) // 3`. Quorum `q = (2 * N) // 3 + 1` (strictly greater than `2N / 3`, so any two quorums overlap in at least `f + 1` replicas for every `N >= 1`). Proposer for `(height, round)` is
 `replicas[(height - 1 + round) % N]`.
 
 ## Message

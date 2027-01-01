@@ -47,7 +47,7 @@ export class HotStuff extends BaseSharedObject {
     this.replicas = [...replicas].sort();
     this.n = this.replicas.length;
     this.f = Math.floor((this.n - 1) / 3);
-    this.quorum = 2 * this.f + 1;
+    this.quorum = Math.floor((2 * this.n) / 3) + 1;
   }
 
   leaderFor(view: number): string {

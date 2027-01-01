@@ -3,6 +3,9 @@
 export const P = BigInt(
   '64106875808534963770974826322234655855469213855659218736479077548818158667371',
 );
+const STEP_C = 0x9e3779b97f4a7c15n;
+const EXP_RESIDUE = (P - 1n) / 2n;
+const EXP_SQRT = (P + 1n) / 4n;
 
 function seedInt(seed: Uint8Array): bigint {
   let n = 0n;
@@ -23,13 +26,18 @@ function modPow(base: bigint, exp: bigint, mod: bigint): bigint {
 }
 
 function isResidue(x: bigint): boolean {
-  return modPow(x, (P - 1n) / 2n, P) === 1n;
+  return modPow(x, EXP_RESIDUE, P) === 1n;
 }
 
-function modSqrtOp(x: bigint): bigint {
-  const exp = (P + 1n) / 4n;
-  if (isResidue(x)) return modPow(x, exp, P);
-  return modPow((P - x) % P, exp, P);
+function slothStep(x: bigint): bigint {
+  const u = (x + STEP_C) % P;
+  if (u === 0n) return 0n;
+  if (isResidue(u)) {
+    const r = modPow(u, EXP_SQRT, P);
+    return (r & 1n) === 1n ? P - r : r;
+  }
+  const r = modPow(P - u, EXP_SQRT, P);
+  return (r & 1n) === 1n ? r : P - r;
 }
 
 export function evaluate(seed: Uint8Array, t: number): bigint {
@@ -37,7 +45,7 @@ export function evaluate(seed: Uint8Array, t: number): bigint {
     throw new Error('t must be a positive integer');
   }
   let x = seedInt(seed);
-  for (let i = 0; i < t; i++) x = modSqrtOp(x);
+  for (let i = 0; i < t; i++) x = slothStep(x);
   return x;
 }
 
@@ -46,9 +54,12 @@ export function verify(seed: Uint8Array, t: number, proof: bigint): boolean {
     if (!Number.isSafeInteger(t) || t < 1 || proof < 0n || proof >= P) return false;
     const x = seedInt(seed);
     let y = proof;
-    for (let i = 0; i < t; i++) y = modPow(y, 2n, P);
-    if (!isResidue(y)) y = (P - y) % P;
-    return y === x || y === (P - x) % P;
+    for (let i = 0; i < t; i++) {
+      const sq = (y * y) % P;
+      const u = (y & 1n) === 1n ? (P - sq) % P : sq;
+      y = (u + P - STEP_C) % P;
+    }
+    return y === x;
   } catch {
     return false;
   }
