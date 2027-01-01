@@ -1,7 +1,7 @@
 {
   "feature": "consensus.pbft",
   "spec": "SPEC/features/consensus-pbft.md",
-  "description": "PBFT object: pre-prepare / prepare / commit, quorum 2f+1.",
+  "description": "PBFT object: pre-prepare / prepare / commit, quorum floor(2N/3)+1.",
   "generator": "conformance/generate_vectors.py",
   "wire_version": 1,
   "replicas": [

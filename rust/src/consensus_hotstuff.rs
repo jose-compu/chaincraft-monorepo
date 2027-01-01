@@ -62,11 +62,10 @@ impl HotStuff {
             return Err("replicas must be unique non-empty ids".into());
         }
         let n = names.len();
-        let f = (n - 1) / 3;
         Ok(Self {
             replicas: names,
             n,
-            quorum: 2 * f + 1,
+            quorum: (2 * n) / 3 + 1,
             view: 0,
             locked_digest: String::new(),
             proposal_digest: String::new(),
@@ -83,6 +82,10 @@ impl HotStuff {
 
     pub fn default_set() -> Self {
         Self::new(DEFAULT_REPLICAS).expect("defaults")
+    }
+
+    pub fn quorum_size(&self) -> usize {
+        self.quorum
     }
 
     pub fn leader_for(&self, view: i64) -> &str {

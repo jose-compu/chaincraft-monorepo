@@ -5,54 +5,54 @@
   "generator": "conformance/generate_vectors.py",
   "wire_version": 1,
   "seed": "poet-round",
-  "alice_id": "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827",
-  "bob_id": "e36a77fd5956d7110e492c5396ba8db73e743c2fd2a241ad5f44048d4333a66e",
+  "alice_id": "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe",
+  "bob_id": "58b62255fbc25d05ce233e14960e4f7ea2ba6876fd98cc7fe2a462b09a3cc80e",
   "replay": [
     {
       "name": "shortest wait replaces winner",
       "steps": [
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": true,
           "canonical": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "tickets": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "wait": 2,
-          "winner": "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827",
+          "winner": "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe",
           "reorg": false,
           "reorg_depth": 0
         },
         {
-          "message_json": "{\"author\":\"bob\",\"consensus\":\"poet\",\"payload\":\"two\",\"proof\":\"6a0977045afb8f07bb35a868de75122052e6e8cb77e0ca2ea4d7a9d4081a9588\",\"wait\":1}",
+          "message_json": "{\"author\":\"bob\",\"consensus\":\"poet\",\"payload\":\"two\",\"proof\":\"5a9b9ab1ae1ac572bc8792742f4a56072c5e954af7b4fa76f604794092d6a840\",\"wait\":1}",
           "accepted": true,
           "canonical": [
-            "e36a77fd5956d7110e492c5396ba8db73e743c2fd2a241ad5f44048d4333a66e"
+            "58b62255fbc25d05ce233e14960e4f7ea2ba6876fd98cc7fe2a462b09a3cc80e"
           ],
           "tickets": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827",
-            "e36a77fd5956d7110e492c5396ba8db73e743c2fd2a241ad5f44048d4333a66e"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe",
+            "58b62255fbc25d05ce233e14960e4f7ea2ba6876fd98cc7fe2a462b09a3cc80e"
           ],
           "wait": 1,
-          "winner": "e36a77fd5956d7110e492c5396ba8db73e743c2fd2a241ad5f44048d4333a66e",
+          "winner": "58b62255fbc25d05ce233e14960e4f7ea2ba6876fd98cc7fe2a462b09a3cc80e",
           "reorg": true,
           "reorg_depth": 1
         },
         {
-          "message_json": "{\"author\":\"erin\",\"consensus\":\"poet\",\"payload\":\"five\",\"proof\":\"2a9c997db0734c3bcb42d100fa96cd37394667f00bec5a01254902a1ad55a8e6\",\"wait\":3}",
+          "message_json": "{\"author\":\"erin\",\"consensus\":\"poet\",\"payload\":\"five\",\"proof\":\"11cc2e062d0dfc2d41619d8849728614a73ee1bb679bdaec7c86298044fa4a3c\",\"wait\":3}",
           "accepted": true,
           "canonical": [
-            "e36a77fd5956d7110e492c5396ba8db73e743c2fd2a241ad5f44048d4333a66e"
+            "58b62255fbc25d05ce233e14960e4f7ea2ba6876fd98cc7fe2a462b09a3cc80e"
           ],
           "tickets": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827",
-            "e36a77fd5956d7110e492c5396ba8db73e743c2fd2a241ad5f44048d4333a66e",
-            "b5e9e98e346b4f15790649f589dbfac241abcc65e7a8943b48650de7cbed3fed"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe",
+            "58b62255fbc25d05ce233e14960e4f7ea2ba6876fd98cc7fe2a462b09a3cc80e",
+            "fd614f6ef21c65bd0139ec59cb7a95287bb9d380be32836e8e5871bdced1dec4"
           ],
           "wait": 1,
-          "winner": "e36a77fd5956d7110e492c5396ba8db73e743c2fd2a241ad5f44048d4333a66e",
+          "winner": "58b62255fbc25d05ce233e14960e4f7ea2ba6876fd98cc7fe2a462b09a3cc80e",
           "reorg": false,
           "reorg_depth": 0
         }
@@ -62,47 +62,47 @@
       "name": "equal wait lowest id wins",
       "steps": [
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": true,
           "canonical": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "tickets": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "wait": 2,
-          "winner": "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827",
+          "winner": "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe",
           "reorg": false,
           "reorg_depth": 0
         },
         {
-          "message_json": "{\"author\":\"dave\",\"consensus\":\"poet\",\"payload\":\"four\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"dave\",\"consensus\":\"poet\",\"payload\":\"four\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": true,
           "canonical": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "tickets": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827",
-            "f93f5a365750cf99c25ad802d1aa0c8bf3013519c1d6b40b3b56d16c0c0abf50"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe",
+            "ffcdffba4bc76b7da04fa8de051b0ad9b78052366f1e71edfb5d6043e0fcb08c"
           ],
           "wait": 2,
-          "winner": "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827",
+          "winner": "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe",
           "reorg": false,
           "reorg_depth": 0
         },
         {
-          "message_json": "{\"author\":\"carol\",\"consensus\":\"poet\",\"payload\":\"three\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"carol\",\"consensus\":\"poet\",\"payload\":\"three\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": true,
           "canonical": [
-            "719821f2ff7e3d2f9ccf69be3fa5ed89cc55157d8ce7bf0fcc74c801d1ff003e"
+            "8a79d17dec322fe2d1fedbb2c377c38ee87ed55621c07c1b0ae54a8d33ed0dc6"
           ],
           "tickets": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827",
-            "f93f5a365750cf99c25ad802d1aa0c8bf3013519c1d6b40b3b56d16c0c0abf50",
-            "719821f2ff7e3d2f9ccf69be3fa5ed89cc55157d8ce7bf0fcc74c801d1ff003e"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe",
+            "ffcdffba4bc76b7da04fa8de051b0ad9b78052366f1e71edfb5d6043e0fcb08c",
+            "8a79d17dec322fe2d1fedbb2c377c38ee87ed55621c07c1b0ae54a8d33ed0dc6"
           ],
           "wait": 2,
-          "winner": "719821f2ff7e3d2f9ccf69be3fa5ed89cc55157d8ce7bf0fcc74c801d1ff003e",
+          "winner": "8a79d17dec322fe2d1fedbb2c377c38ee87ed55621c07c1b0ae54a8d33ed0dc6",
           "reorg": true,
           "reorg_depth": 1
         }
@@ -112,28 +112,28 @@
       "name": "duplicate ticket rejected",
       "steps": [
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": true,
           "canonical": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "tickets": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "wait": 2,
-          "winner": "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+          "winner": "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
         },
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": false,
           "canonical": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "tickets": [
-            "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+            "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
           ],
           "wait": 2,
-          "winner": "8bf2c0086456acfa5c75ed8aa14f41181e121c9b507aac244d0d9d7bac8f8827"
+          "winner": "ce8306d668f0937a1a3ee16ecfc1149ae0eee572aba47c913a0dd4bbb89eeffe"
         }
       ]
     },
@@ -141,7 +141,7 @@
       "name": "rejection pins",
       "steps": [
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":0}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":0}",
           "accepted": false,
           "canonical": [],
           "tickets": [],
@@ -149,7 +149,7 @@
           "winner": ""
         },
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":true}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":true}",
           "accepted": false,
           "canonical": [],
           "tickets": [],
@@ -157,7 +157,7 @@
           "winner": ""
         },
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":4294967296}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":4294967296}",
           "accepted": false,
           "canonical": [],
           "tickets": [],
@@ -165,7 +165,7 @@
           "winner": ""
         },
         {
-          "message_json": "{\"author\":\"\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"\",\"consensus\":\"poet\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": false,
           "canonical": [],
           "tickets": [],
@@ -173,7 +173,7 @@
           "winner": ""
         },
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poet\",\"payload\":\"\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": false,
           "canonical": [],
           "tickets": [],
@@ -181,7 +181,7 @@
           "winner": ""
         },
         {
-          "message_json": "{\"author\":\"alice\",\"consensus\":\"poa\",\"payload\":\"one\",\"proof\":\"6ff6800f0397aee1c8406dfd6d12ddb502af5335ef18052e18ab3d71438f3a1a\",\"wait\":2}",
+          "message_json": "{\"author\":\"alice\",\"consensus\":\"poa\",\"payload\":\"one\",\"proof\":\"35a520de34ae7f294031062d9ab2abbf52ab589caa31bce05d557fb9cecfdad9\",\"wait\":2}",
           "accepted": false,
           "canonical": [],
           "tickets": [],
@@ -197,7 +197,7 @@
           "winner": ""
         },
         {
-          "message_json": "{\"author\":\"bob\",\"consensus\":\"poet\",\"payload\":\"two\",\"proof\":\"6a0977045afb8f07bb35a868de75122052e6e8cb77e0ca2ea4d7a9d4081a9588\",\"wait\":2}",
+          "message_json": "{\"author\":\"bob\",\"consensus\":\"poet\",\"payload\":\"two\",\"proof\":\"5a9b9ab1ae1ac572bc8792742f4a56072c5e954af7b4fa76f604794092d6a840\",\"wait\":2}",
           "accepted": false,
           "canonical": [],
           "tickets": [],
@@ -205,7 +205,7 @@
           "winner": ""
         },
         {
-          "message_json": "{\"author\":\"bob\",\"consensus\":\"poet\",\"payload\":\"two\",\"proof\":\"6A0977045AFB8F07BB35A868DE75122052E6E8CB77E0CA2EA4D7A9D4081A9588\",\"wait\":1}",
+          "message_json": "{\"author\":\"bob\",\"consensus\":\"poet\",\"payload\":\"two\",\"proof\":\"5A9B9AB1AE1AC572BC8792742F4A56072C5E954AF7B4FA76F604794092D6A840\",\"wait\":1}",
           "accepted": false,
           "canonical": [],
           "tickets": [],
@@ -213,7 +213,7 @@
           "winner": ""
         },
         {
-          "message_json": "{\"author\":\"bob\",\"consensus\":\"poet\",\"payload\":\"two\",\"proof\":\"06a0977045afb8f07bb35a868de75122052e6e8cb77e0ca2ea4d7a9d4081a9588\",\"wait\":1}",
+          "message_json": "{\"author\":\"bob\",\"consensus\":\"poet\",\"payload\":\"two\",\"proof\":\"05a9b9ab1ae1ac572bc8792742f4a56072c5e954af7b4fa76f604794092d6a840\",\"wait\":1}",
           "accepted": false,
           "canonical": [],
           "tickets": [],

@@ -1,7 +1,7 @@
 {
   "feature": "consensus.hotstuff",
   "spec": "SPEC/features/consensus-hotstuff.md",
-  "description": "HotStuff object: prepare / pre-commit / commit / decide, quorum 2f+1.",
+  "description": "HotStuff object: prepare / pre-commit / commit / decide, quorum floor(2N/3)+1.",
   "generator": "conformance/generate_vectors.py",
   "wire_version": 1,
   "replicas": [

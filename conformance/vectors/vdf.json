@@ -10,19 +10,19 @@
       "name": "ascii seed, t=8",
       "seed_hex": "54657374564446",
       "t": 8,
-      "proof": "2a2cdbb27c1c104865bbf740649347df8dd8959538342af14df38135d3789dc6"
+      "proof": "7efc1a03bf032bed0a625e496446fb8a363528739c7b4538fc0c038cce13ad4d"
     },
     {
       "name": "empty seed, t=4",
       "seed_hex": "",
       "t": 4,
-      "proof": "0"
+      "proof": "6bb402d6ea48b2ddc88ceced6c0f0a0d29e48931915f1d1da1c4a14f8839f50"
     },
     {
       "name": "binary seed, t=16",
       "seed_hex": "00ff",
       "t": 16,
-      "proof": "61c1f1633a9d5ba1b7eb05da07dcdd3ac2d978294e2dd1899196f6f0d080ad8d"
+      "proof": "62ed109ad0776671ae7390542324611c280a13e1eb4e4aef24d197379caefa43"
     }
   ],
   "invalid": [
@@ -30,14 +30,14 @@
       "name": "proof plus one",
       "seed_hex": "54657374564446",
       "t": 8,
-      "proof": "2a2cdbb27c1c104865bbf740649347df8dd8959538342af14df38135d3789dc7",
+      "proof": "7efc1a03bf032bed0a625e496446fb8a363528739c7b4538fc0c038cce13ad4e",
       "reason": "altered proof must not verify"
     },
     {
       "name": "wrong seed",
       "seed_hex": "4f74686572",
       "t": 8,
-      "proof": "2a2cdbb27c1c104865bbf740649347df8dd8959538342af14df38135d3789dc6",
+      "proof": "7efc1a03bf032bed0a625e496446fb8a363528739c7b4538fc0c038cce13ad4d",
       "reason": "proof is bound to the seed"
     },
     {
@@ -46,6 +46,13 @@
       "t": 0,
       "proof": "1",
       "reason": "t must be positive"
+    },
+    {
+      "name": "collapsed-exponent shortcut",
+      "seed_hex": "54657374564446",
+      "t": 8,
+      "proof": "2a2cdbb27c1c104865bbf740649347df8dd8959538342af14df38135d3789dc6",
+      "reason": "single-exponentiation shortcut must not verify"
     }
   ]
 }

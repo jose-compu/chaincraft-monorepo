@@ -43,11 +43,10 @@ impl Pbft {
             return Err("replicas must be unique non-empty ids".into());
         }
         let n = names.len();
-        let f = (n - 1) / 3;
         Ok(Self {
             replicas: names,
             n,
-            quorum: 2 * f + 1,
+            quorum: (2 * n) / 3 + 1,
             view: 0,
             sequence: 1,
             digest: String::new(),

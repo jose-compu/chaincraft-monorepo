@@ -1015,6 +1015,21 @@ def vdf_vectors() -> Dict[str, Any]:
             "proof": "1",
             "reason": "t must be positive",
         },
+        {
+            "name": "collapsed-exponent shortcut",
+            "seed_hex": b"TestVDF".hex(),
+            "t": 8,
+            "proof": vdf.proof_to_hex(
+                pow(
+                    int.from_bytes(b"TestVDF", "big") % vdf.P
+                    if pow(int.from_bytes(b"TestVDF", "big") % vdf.P, (vdf.P - 1) // 2, vdf.P) == 1
+                    else (-(int.from_bytes(b"TestVDF", "big") % vdf.P)) % vdf.P,
+                    pow((vdf.P + 1) // 4, 8, (vdf.P - 1) // 2),
+                    vdf.P,
+                )
+            ),
+            "reason": "single-exponentiation shortcut must not verify",
+        },
     ]
     return {
         **header(
@@ -2595,7 +2610,7 @@ def consensus_pbft_vectors() -> Dict[str, Any]:
         **header(
             "consensus.pbft",
             "SPEC/features/consensus-pbft.md",
-            "PBFT object: pre-prepare / prepare / commit, quorum 2f+1.",
+            "PBFT object: pre-prepare / prepare / commit, quorum floor(2N/3)+1.",
         ),
         "replicas": list(PBFT().replicas),
         "quorum": PBFT().quorum,
@@ -2687,7 +2702,7 @@ def consensus_tendermint_vectors() -> Dict[str, Any]:
         **header(
             "consensus.tendermint",
             "SPEC/features/consensus-tendermint.md",
-            "Tendermint object: propose / prevote / precommit, quorum 2f+1.",
+            "Tendermint object: propose / prevote / precommit, quorum floor(2N/3)+1.",
         ),
         "replicas": list(Tendermint().replicas),
         "quorum": Tendermint().quorum,
@@ -2789,7 +2804,7 @@ def consensus_hotstuff_vectors() -> Dict[str, Any]:
         **header(
             "consensus.hotstuff",
             "SPEC/features/consensus-hotstuff.md",
-            "HotStuff object: prepare / pre-commit / commit / decide, quorum 2f+1.",
+            "HotStuff object: prepare / pre-commit / commit / decide, quorum floor(2N/3)+1.",
         ),
         "replicas": list(HotStuff().replicas),
         "quorum": HotStuff().quorum,

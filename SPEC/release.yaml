@@ -11,10 +11,10 @@
 #   - every markdown file under SPEC/ is listed here
 #   - every listed file contains **Release:** <release>
 
-release: "1.22.0"
+release: "1.22.1"
 wire_protocol: 1
 status: current
-since: "2026-12-28"
+since: "2027-01-01"
 
 documents:
   - SPEC/features/app-pubsub.md

@@ -1,7 +1,7 @@
 {
   "feature": "consensus.tendermint",
   "spec": "SPEC/features/consensus-tendermint.md",
-  "description": "Tendermint object: propose / prevote / precommit, quorum 2f+1.",
+  "description": "Tendermint object: propose / prevote / precommit, quorum floor(2N/3)+1.",
   "generator": "conformance/generate_vectors.py",
   "wire_version": 1,
   "replicas": [
