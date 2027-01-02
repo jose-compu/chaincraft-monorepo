@@ -62,3 +62,5 @@ export {
   KissStreamDecoder,
   type KissFrame,
 } from './kiss.ts';
+export * as reticulumLink from './reticulumLink.ts';
+export * as reticulumResource from './reticulumResource.ts';

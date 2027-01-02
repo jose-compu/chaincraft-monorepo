@@ -788,3 +788,25 @@ features:
       python:     { state: implemented, since: "2026-12-28" }
       rust:       { state: implemented, since: "2026-12-28" }
       typescript: { state: implemented, since: "2026-12-28" }
+
+  - id: channel.reticulum.link
+    level: 2
+    spec: SPEC/features/channel-reticulum-link.md
+    summary: Forward-secret X25519 links, reliable ordered Channel framing, and multiplexed credit-controlled Buffer streams
+    vectors: conformance/vectors/channel-reticulum-link.json
+    milestone: "2027-01-02"
+    status:
+      python:     { state: implemented, since: "2027-01-02" }
+      rust:       { state: implemented, since: "2027-01-02" }
+      typescript: { state: implemented, since: "2027-01-02" }
+
+  - id: channel.reticulum.resource
+    level: 2
+    spec: SPEC/features/channel-reticulum-resource.md
+    summary: Resumable, raw-DEFLATE compressed, adaptive-window multi-part resource transfers with SACK bitmaps
+    vectors: conformance/vectors/channel-reticulum-resource.json
+    milestone: "2027-01-02"
+    status:
+      python:     { state: implemented, since: "2027-01-02" }
+      rust:       { state: implemented, since: "2027-01-02" }
+      typescript: { state: implemented, since: "2027-01-02" }

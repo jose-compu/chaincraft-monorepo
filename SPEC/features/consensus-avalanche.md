@@ -1,6 +1,6 @@
 # consensus.avalanche
 
-**Release:** 1.22.1
+**Release:** 1.23.0
 
 Pedagogical Slush, Snowflake, and Snowball. One object, a `phase`
 discriminator. Sample outcomes are messages. There is no network, no

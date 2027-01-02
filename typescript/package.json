@@ -1,6 +1,6 @@
 {
   "name": "@chaincraft/core",
-  "version": "1.22.1",
+  "version": "1.23.0",
   "description": "Open-source framework for experimental peer-to-peer protocol research and prototyping, with cross-runtime verification",
   "license": "MIT",
   "type": "module",

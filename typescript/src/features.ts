@@ -8,7 +8,7 @@
  * Add an ID here only when the feature is implemented and its vectors pass.
  */
 
-export const VERSION = '1.22.1';
+export const VERSION = '1.23.0';
 export const WIRE_VERSION = 1;
 export const IMPL = `ts-chaincraft/${VERSION}`;
 export const LANGUAGE = 'typescript';
@@ -73,6 +73,8 @@ export const FEATURES: readonly string[] = [
   'channel.reticulum',
   'channel.reticulum.transport',
   'channel.reticulum.live',
+  'channel.reticulum.link',
+  'channel.reticulum.resource',
   'protocol.lxmf',
   'channel.browser',
   'app.pubsub',

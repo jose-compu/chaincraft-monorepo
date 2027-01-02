@@ -1,6 +1,6 @@
 # protocol.lxmf
 
-**Release:** 1.22.1
+**Release:** 1.23.0
 
 LXMF-style store-and-forward messaging protocol layered on `channel.reticulum`.
 Messages are end-to-end sealed with `crypto.box` (X25519 and ChaCha20-Poly1305)

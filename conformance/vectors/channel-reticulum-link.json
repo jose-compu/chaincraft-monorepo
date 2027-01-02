@@ -1,0 +1,50 @@
+{
+  "feature": "channel.reticulum.link",
+  "spec": "SPEC/features/channel-reticulum-link.md",
+  "wire_version": 1,
+  "generator": "python-chaincraft/1.23.0",
+  "version": 1,
+  "handshake": {
+    "destination": "0102030405060708090a0b0c0d0e0f10",
+    "responder_sign_sec": "1111111111111111111111111111111111111111111111111111111111111111",
+    "responder_sign_pub": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+    "initiator_sign_sec": "2222222222222222222222222222222222222222222222222222222222222222",
+    "initiator_sign_pub": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+    "initiator_ephem_sec": "3333333333333333333333333333333333333333333333333333333333333333",
+    "responder_ephem_sec": "4444444444444444444444444444444444444444444444444444444444444444",
+    "nonce": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "mtu": 500,
+    "t_init_ms": 1000,
+    "t_respond_ms": 1025,
+    "t_proof_ms": 1080,
+    "t_rtt_ms": 1120,
+    "link_id": "79f27d5a7f483afd0538f3cc00fdad77",
+    "request_frame": "010102030405060708090a0b0c0d0e0f107b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b14a0a1a2a3a4a5a6a7a8a9aaabacadaeaf01f40101",
+    "proof_frame": "0279f27d5a7f483afd0538f3cc00fdad77ff2ee45601ec1b67310c7790404585ae697331eee1c1f8cf2419731c1fff3e6b01a0901eb2199d2cca753021bec4d942d55e410e7698e4c73825f9cea1f4d61a0666d90ecccff08185f076806de0dfe28bf5739263e069b9196b62dff7527bef04",
+    "transcript_hash": "8de0144d60388feb30e417031e52ffd69094775ed64e002fa48b5d68783f0900",
+    "key_i2r": "103562036f5e01dbcd22230a281ac374822c6df41a94d5af709ddc6bc58f20fe",
+    "key_r2i": "7fff622c93b89b19f23e3ba99dbd818fc9de204aece30e838c0efc069a021d1e",
+    "rtt_frame": "0379f27d5a7f483afd0538f3cc00fdad770000000000000000e338680e744134c7d3b18f8e878402128258d03a",
+    "expected_initiator_rtt_ms": 80,
+    "expected_responder_rtt_ms": 95,
+    "identify_frame": "0479f27d5a7f483afd0538f3cc00fdad7700000000000000017cdb67f637b9382feee08b3224f265e69798b4fb492c2f7619a46cfe7ffad121186d90c9bf0f2a33e38d5b3370e4c260dfb6aaa693ddcb10468913b234f225c93197758d12f4abda1207925fb4af1be6b9987a3abb40ac4c6b9702fac6772503714fd98a8b1b4ea54d5a7160e94f6cf2",
+    "data_payload": "7265746963756c756d2d6c696e6b2d636f6e666f726d616e63652d7061796c6f6164",
+    "data_frame": "0779f27d5a7f483afd0538f3cc00fdad7700000000000000026517eaa2a94f87f9b7afeb6e3651991949d72601be11deea6a1fe0fe6812ed51f6c97a04b3355629d7813e71aa82b481b735",
+    "teardown_reason": 7,
+    "teardown_frame": "0679f27d5a7f483afd0538f3cc00fdad770000000000000000842d50350024041e82fc8c6e258acfbf38"
+  },
+  "keepalive_cases": [
+    {
+      "rtt_ms": 10,
+      "expected_ms": 5000
+    },
+    {
+      "rtt_ms": 1000,
+      "expected_ms": 10000
+    },
+    {
+      "rtt_ms": 50000,
+      "expected_ms": 360000
+    }
+  ]
+}

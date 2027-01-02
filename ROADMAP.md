@@ -217,6 +217,7 @@ BitTorrent swarm) landed in **1.0.0**. Later minors add features in lockstep.
 | [1.21.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.21.0) | Block reward schedules (`chain.rewards`) on `chain.transfer` | [#138](https://github.com/jose-compu/chaincraft-monorepo/issues/138) |
 | [1.22.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.0) | Reticulum suite: LXMF (`protocol.lxmf`), multi-hop transport (`channel.reticulum.transport`), and live KISS/TCP (`channel.reticulum.live`) | [#161](https://github.com/jose-compu/chaincraft-monorepo/issues/161), [#162](https://github.com/jose-compu/chaincraft-monorepo/issues/162), [#163](https://github.com/jose-compu/chaincraft-monorepo/issues/163) |
 | [1.22.1](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.1) | Sloth VDF delay soundness (`crypto.vdf`) and BFT quorum threshold `floor(2N/3)+1` (`consensus.tendermint`, `consensus.pbft`, `consensus.hotstuff`) | [#170](https://github.com/jose-compu/chaincraft-monorepo/issues/170), [#171](https://github.com/jose-compu/chaincraft-monorepo/issues/171) |
+| [1.23.0](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.23.0) | Reticulum forward-secret links, Channel, Buffer streams (`channel.reticulum.link`) and resumable windowed resource transfers (`channel.reticulum.resource`) | Reticulum Stack Expansions |
 
 Consensus already in the library: PoW, PoS, PBFT, Tendermint, HotStuff, PoA,
 PoET, Avalanche (Slush / Snowflake / Snowball), the VRF beacon, PoX, and
@@ -750,7 +751,7 @@ events.
   ChaCha20-Poly1305, so sharing a TCP connection alone does not make the two
   profiles interchangeable.
 
-**Forward-Secret Links, Channels, and Buffers (`channel.reticulum.link`)**
+**Forward-Secret Links, Channels, and Buffers (`channel.reticulum.link`)** *(Shipped in v1.23.0)*
 
 - **Three-packet handshake.** The initiator finds the destination through
   `PathTable` and uses the Ed25519 key from its verified signed announce.
@@ -802,7 +803,7 @@ events.
   across the link; exceeding a credit or buffer limit is rejected without
   changing state.
 
-**Windowed Resource Transfers (`channel.reticulum.resource`)**
+**Windowed Resource Transfers (`channel.reticulum.resource`)** *(Shipped in v1.23.0)*
 
 - **Advertisement.** Chain snapshots, state sync, and blobs travel over an
   active `channel.reticulum.link`. The advertisement header carries the
