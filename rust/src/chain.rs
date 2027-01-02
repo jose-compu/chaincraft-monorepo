@@ -507,7 +507,22 @@ impl TransferChain {
         if height == 1 {
             parent.is_empty()
         } else {
-            parent == parent_id && self.blocks.contains_key(parent_id)
+            if parent != parent_id {
+                return false;
+            }
+            let Some(prior) = self.blocks.get(parent_id) else {
+                return false;
+            };
+            let Some(prior_height) = prior
+                .as_object()
+                .and_then(|b| b.get("header"))
+                .and_then(JsonValue::as_object)
+                .and_then(|h| h.get("height"))
+                .and_then(is_int)
+            else {
+                return false;
+            };
+            height == prior_height + 1
         }
     }
 

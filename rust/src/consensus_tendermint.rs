@@ -70,7 +70,10 @@ impl Tendermint {
     }
 
     pub fn proposer_for(&self, height: i64, round: i64) -> &str {
-        &self.replicas[((height - 1 + round) as usize) % self.n]
+        let n = self.n as u64;
+        let h = ((height - 1) as u64) % n;
+        let r = (round as u64) % n;
+        &self.replicas[((h + r) % n) as usize]
     }
 
     pub fn state_snapshot(&self) -> TendermintState {
@@ -242,6 +245,7 @@ impl ApplicationObject for Tendermint {
                     "precommit" => {
                         if self.proposal.is_none()
                             || self.locked_digest != self.proposal.as_ref().unwrap().0
+                            || self.locked_round != self.round
                         {
                             return Some(self.emit_state_memento());
                         }

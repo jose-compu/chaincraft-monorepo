@@ -1,6 +1,6 @@
 # channel.reticulum.resource
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
 Resumable, compressed, windowed multi-part transfers for larger payloads
 (chain snapshots, state sync, and blobs) over an active

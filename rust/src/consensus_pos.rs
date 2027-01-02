@@ -21,14 +21,19 @@ pub fn default_validators() -> BTreeMap<String, i64> {
 }
 
 pub fn proposer_for(slot: i64, seed: &str, validators: &BTreeMap<String, i64>) -> String {
-    let total: i64 = validators.values().sum();
+    let mut total = BigUint::zero();
+    for stake in validators.values() {
+        assert!(*stake >= 1, "validator stake must be positive");
+        total += BigUint::from(*stake as u64);
+    }
+    assert!(!total.is_zero(), "validators must not be empty");
     let digest = merkle_digest(&JsonValue::object([
         ("seed".into(), JsonValue::String(seed.to_owned())),
         ("slot".into(), JsonValue::Number(slot)),
     ]))
     .expect("canonical");
     let n = BigUint::parse_bytes(digest.as_bytes(), 16).unwrap();
-    let pick = n % BigUint::from(total as u64);
+    let pick = n % total;
     let mut acc = BigUint::zero();
     for (id, stake) in validators {
         acc += BigUint::from(*stake as u64);

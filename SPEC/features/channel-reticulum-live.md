@@ -1,6 +1,6 @@
 # channel.reticulum.live
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
 Wire-level RNode KISS framing and live TCP/UDP AutoInterface-style peer bridges
 for `channel.reticulum`.

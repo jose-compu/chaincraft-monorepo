@@ -1,8 +1,8 @@
 # consensus.avalanche
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
-Pedagogical Slush, Snowflake, and Snowball. One object, a `phase`
+Experimental Slush, Snowflake, and Snowball. One object, a `phase`
 discriminator. Sample outcomes are messages. There is no network, no
 wall clock, and no PRNG.
 
@@ -55,8 +55,11 @@ Failure sets `cnt` to 0. `final` becomes true when `cnt >= beta`.
 
 **Snowball.** Success: add 1 to `d[C]`. Set `pref` to `C` when `pref` is
 empty, when `d[C] > d[pref]`, or when `d[C] == d[pref]` and `C` is less
-than `pref` by Unicode code point (`blue` before `red`). Failure
-changes no confidence. `final` becomes true when `d[pref] >= beta`.
+than `pref` by Unicode code point (`blue` before `red`). Track consecutive
+successful rounds for the same winning colour in `cnt`: increment `cnt` when
+`C` matches the previous winning colour, otherwise reset `cnt` to `1`. Failure
+changes no confidence and resets `cnt` to `0`. `final` becomes true when
+`cnt >= beta`.
 
 ## Snapshot
 

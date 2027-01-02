@@ -1,6 +1,6 @@
 # channel.reticulum.link
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
 Forward-secret ephemeral X25519 links, reliable ordered `Channel` framing,
 and multiplexed credit-controlled `Buffer` byte streams over

@@ -1,8 +1,8 @@
 # consensus.ouroboros
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
-Pedagogical Cardano Ouroboros–shaped slot lottery. Each slot, stakeholders
+Experimental Cardano Ouroboros-shaped slot lottery. Each slot, stakeholders
 produce a VRF proof over the epoch nonce; stake-weighted threshold election picks
 leaders; the longest slot chain is canonical with lowest block id on ties.
 Implements the Level 1 contract (`SPEC/semantics-v1.md` §2). `add_message`

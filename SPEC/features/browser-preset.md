@@ -1,6 +1,6 @@
 # browser.preset
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
 JSON configuration that constructs the same protocol objects as `node.preset`
 without a TCP mesh. Envelopes move on caller-attached `webrtc:` links. The

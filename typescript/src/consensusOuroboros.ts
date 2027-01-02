@@ -1,7 +1,7 @@
 /** Ouroboros slot-leader object — SPEC/features/consensus-ouroboros.md. */
 
 import type { JsonValue } from './canonical.ts';
-import { canonicalJson } from './canonical.ts';
+import { canonicalJson, hexToBytes } from './canonical.ts';
 import { StateMemento } from './memento.ts';
 import { BaseSharedObject, merkleDigest } from './object.ts';
 import * as vrf from './vrf.ts';
@@ -21,11 +21,14 @@ function asRecord(message: JsonValue): Record<string, JsonValue> | undefined {
   return message as Record<string, JsonValue>;
 }
 
+const HEX_LOWER_RE = /^[0-9a-f]+$/;
+
 function hexLower(text: JsonValue | undefined, nbytes: number): string | undefined {
   if (typeof text !== 'string' || text.length !== nbytes * 2) return undefined;
-  if (text !== text.toLowerCase()) return undefined;
+  if (!HEX_LOWER_RE.test(text)) return undefined;
   try {
-    Buffer.from(text, 'hex');
+    const bytes = hexToBytes(text);
+    if (bytes.length !== nbytes) return undefined;
   } catch {
     return undefined;
   }
@@ -37,7 +40,8 @@ export function epochOf(slot: number, epochLength: number): number {
 }
 
 export function eligible(output: Uint8Array, stake: number, total: number): boolean {
-  if (total === stake) return true;
+  if (output.length !== 32 || stake <= 0 || total <= 0) return false;
+  if (stake >= total) return true;
   let oVal = 0n;
   for (const byte of output) {
     oVal = (oVal << 8n) + BigInt(byte);
@@ -248,9 +252,9 @@ export class Ouroboros extends BaseSharedObject {
     }
     const ctx = this.epochNonceForSlot(slot, parentRecord);
     const vrfMsg = this.vrfMessage(ctx.epoch, ctx.nonce, slot, leader);
-    const proofBytes = Buffer.from(proof, 'hex');
-    const pkBytes = Buffer.from(pk, 'hex');
-    const outputBytes = Buffer.from(outputHex, 'hex');
+    const proofBytes = hexToBytes(proof);
+    const pkBytes = hexToBytes(pk);
+    const outputBytes = hexToBytes(outputHex);
     if (!vrf.verify(vrfMsg, proofBytes, pkBytes, outputBytes)) return undefined;
     if (!eligible(outputBytes, holder.stake, this.totalStake)) return undefined;
     const digest = blockId(slot, parent, payload, leader, pk, proof, outputHex);

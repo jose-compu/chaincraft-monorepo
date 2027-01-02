@@ -65,7 +65,10 @@ pub fn epoch_of(slot: i64, epoch_length: i64) -> i64 {
 }
 
 pub fn eligible(output: &[u8], stake: i64, total: i64) -> bool {
-    if total == stake {
+    if output.len() != 32 || stake <= 0 || total <= 0 {
+        return false;
+    }
+    if stake >= total {
         return true;
     }
     let o_val = BigUint::from_bytes_be(output);
@@ -129,6 +132,7 @@ impl Ouroboros {
             }
             total = total
                 .checked_add(*stake)
+                .filter(|&sum| sum <= MAX_SAFE_INT)
                 .ok_or_else(|| "stake sum exceeds safe integer range".to_string())?;
             table.insert(
                 sid.clone(),

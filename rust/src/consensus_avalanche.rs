@@ -20,6 +20,7 @@ pub struct Avalanche {
     pref: String,
     finalized: bool,
     cnt: i64,
+    last_color: String,
     rounds: i64,
     d_blue: i64,
     d_red: i64,
@@ -51,6 +52,7 @@ impl Avalanche {
             pref: String::new(),
             finalized: false,
             cnt: 0,
+            last_color: String::new(),
             rounds: 0,
             d_blue: 0,
             d_red: 0,
@@ -85,8 +87,9 @@ impl Avalanche {
     fn apply_round(&mut self, winner: Option<&str>) {
         self.rounds += 1;
         let Some(color) = winner else {
-            if self.phase == "snowflake" {
+            if self.phase == "snowflake" || self.phase == "snowball" {
                 self.cnt = 0;
+                self.last_color.clear();
             }
             return;
         };
@@ -120,7 +123,13 @@ impl Avalanche {
         {
             self.pref = color.to_owned();
         }
-        if self.confidence(&self.pref) >= self.beta as i64 {
+        if self.last_color == color {
+            self.cnt += 1;
+        } else {
+            self.last_color = color.to_owned();
+            self.cnt = 1;
+        }
+        if self.cnt >= self.beta as i64 {
             self.finalized = true;
         }
     }
