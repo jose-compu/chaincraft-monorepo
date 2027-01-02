@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Chaincraft 1.22.1 Playground: Open-source framework for peer-to-peer protocols. Prototype and test experimental protocols in the browser with @chaincraft/core/browser, with no install.">
-  <title>Playground | Chaincraft 1.22.1</title>
+  <meta name="description" content="Chaincraft 1.23.0 Playground: Open-source framework for peer-to-peer protocols. Prototype and test experimental protocols in the browser with @chaincraft/core/browser, with no install.">
+  <title>Playground | Chaincraft 1.23.0</title>
   <link rel="stylesheet" href="styles.css?v=14">
   <link rel="icon" href="chaincraft-logo.png" type="image/png">
   <style>
@@ -245,7 +245,7 @@
       <a href="index.html#hello">Hello</a>
       <a href="playground.html" aria-current="page">Playground</a>
       <a href="index.html#install">Install</a>
-      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.1" target="_blank" rel="noopener">v1.22.1</a>
+      <a href="https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.23.0" target="_blank" rel="noopener">v1.23.0</a>
       <a href="https://github.com/jose-compu/chaincraft-monorepo" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
@@ -261,7 +261,7 @@
       </div>
       <p class="section-lead playground-lead pg-hero-lead">
         Prototype and test experimental peer-to-peer protocols in the browser.
-        Loads <code>@chaincraft/core@1.22.1/browser</code> and <code>peerjs</code> from esm.sh.
+        Loads <code>@chaincraft/core@1.23.0/browser</code> and <code>peerjs</code> from esm.sh.
         Pick an example, edit the code, read console output.
       </p>
     </header>
@@ -366,11 +366,11 @@
 
   <footer class="site-footer">
     <img src="chaincraft-logo.png" alt="" width="48" height="48">
-    <p>Chaincraft 1.22.1 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
+    <p>Chaincraft 1.23.0 · MIT licensed · Open-source framework for peer-to-peer protocols</p>
   </footer>
 
   <script type="module">
-    const CC_URL = "https://esm.sh/@chaincraft/core@1.22.1/browser";
+    const CC_URL = "https://esm.sh/@chaincraft/core@1.23.0/browser";
     const PEERJS_URL = "https://esm.sh/peerjs@1.5.4";
     const CONNECT_TIMEOUT_MS = 20000;
     const PLAYGROUND_DEFAULT_BLOCKTIME_MS = 10000;
@@ -1071,7 +1071,7 @@ const linkB = new MemoryLink();
 MemoryLink.pair(linkA, linkB);
 mesh.attach(alice, linkA);
 mesh.attach(bob, linkB);
-const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.22.1', caps: ['digest-sync', 'gossip'] });
+const id = mesh.send(alice, 'ctl.hello', { v: 1, impl: 'chaincraft-browser/1.23.0', caps: ['digest-sync', 'gossip'] });
 for (const frame of mesh.drainLink(bob)) mesh.deliver(alice, frame);
 log(\`hello id: \${id}\`);
 log(\`bob inbox: \${JSON.stringify(mesh.take(bob))}\`);`,
@@ -3373,7 +3373,7 @@ logAccountBalances(node.state(), 'utxo', log);`,
       };
       peer.on("connection", attachPresetHostGuest);
       openPlaygroundHostBroadcast(session, id, attachPresetHostGuest);
-      log(JSON.stringify(handle.ready("chaincraft-browser/1.22.1"), null, 2));
+      log(JSON.stringify(handle.ready("chaincraft-browser/1.23.0"), null, 2));
       log(`state: ${JSON.stringify(handle.state())}`);
       refreshAccountBalancesPanel(handle, name);
       log(`host ready ${webrtcAddr(id)}\ncoinbase ${tab.pkHex}\nShare the invite link and keep this tab open.`);
