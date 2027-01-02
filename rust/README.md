@@ -7,8 +7,8 @@
 [![License: MIT](https://img.shields.io/github/license/jose-compu/chaincraft-monorepo?style=flat-square)](https://github.com/jose-compu/chaincraft-monorepo/blob/main/LICENSE)
 
 Rust implementation of the Chaincraft wire protocol and object semantics.
-Release **[1.22.1](https://crates.io/crates/chaincraft/1.22.1)** on crates.io.
-1.22.1 fixes Sloth VDF delay soundness (`crypto.vdf`) and BFT quorum thresholds (`consensus.tendermint`, `consensus.pbft`, `consensus.hotstuff`).
+Release **[1.23.0](https://crates.io/crates/chaincraft/1.23.0)** on crates.io.
+1.23.0 adds forward-secret Reticulum links with reliable ordered Channel and Buffer streams (`channel.reticulum.link`) and resumable raw-DEFLATE windowed resource transfers (`channel.reticulum.resource`).
 61 of 61 registry features.
 
 Open-source framework for peer-to-peer protocols.
@@ -33,7 +33,7 @@ gossips `app.hello`.
 
 ```toml
 [dependencies]
-chaincraft = "1.22.1"
+chaincraft = "1.23.0"
 ```
 
 ```rust

@@ -311,3 +311,6 @@ export {
   WIRE_VERSION,
   manifest,
 } from './features.ts';
+
+export * as reticulumLink from './reticulumLink.ts';
+export * as reticulumResource from './reticulumResource.ts';

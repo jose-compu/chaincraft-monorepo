@@ -11,10 +11,10 @@
 #   - every markdown file under SPEC/ is listed here
 #   - every listed file contains **Release:** <release>
 
-release: "1.22.1"
+release: "1.23.0"
 wire_protocol: 1
 status: current
-since: "2027-01-01"
+since: "2027-01-02"
 
 documents:
   - SPEC/features/app-pubsub.md
@@ -27,6 +27,8 @@ documents:
   - SPEC/features/channel-meshtastic.md
   - SPEC/features/channel-reticulum.md
   - SPEC/features/channel-reticulum-live.md
+  - SPEC/features/channel-reticulum-link.md
+  - SPEC/features/channel-reticulum-resource.md
   - SPEC/features/channel-reticulum-transport.md
   - SPEC/features/channel-peer.md
   - SPEC/features/chain-rewards.md

@@ -76,6 +76,8 @@ FEATURES = frozenset(
         "channel.reticulum",
         "channel.reticulum.transport",
         "channel.reticulum.live",
+        "channel.reticulum.link",
+        "channel.reticulum.resource",
         "protocol.lxmf",
         "channel.browser",
         "app.pubsub",
