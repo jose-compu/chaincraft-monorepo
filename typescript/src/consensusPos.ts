@@ -28,12 +28,19 @@ export function proposerFor(
   validators: Readonly<Record<string, number>>,
 ): string {
   const ids = Object.keys(validators).sort();
-  let total = 0;
-  for (const id of ids) total += validators[id] ?? 0;
+  let total = 0n;
+  for (const id of ids) {
+    const stake = validators[id] ?? 0;
+    if (!Number.isSafeInteger(stake) || stake < 1) {
+      throw new RangeError('each validator needs a positive stake');
+    }
+    total += BigInt(stake);
+  }
+  if (total === 0n) throw new RangeError('validators must not be empty');
   const digest = merkleDigest({ seed, slot });
   let pick = 0n;
   for (const ch of digest) pick = (pick << 4n) + BigInt(parseInt(ch, 16));
-  pick %= BigInt(total);
+  pick %= total;
   let acc = 0n;
   for (const id of ids) {
     acc += BigInt(validators[id] ?? 0);

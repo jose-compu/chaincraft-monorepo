@@ -1,6 +1,6 @@
 # channel.reticulum.transport
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
 Signed destination announces, deterministic multi-hop path table, path
 request/response discovery, transport relay forwarding, and `LinkMesh` bridge

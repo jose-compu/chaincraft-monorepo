@@ -342,7 +342,10 @@ class TransferChain:
         else:
             if parent != parent_id:
                 return False
-            if parent_id not in self._blocks:
+            prior = self._blocks.get(parent_id)
+            if prior is None:
+                return False
+            if height != prior["header"]["height"] + 1:
                 return False
         return True
 

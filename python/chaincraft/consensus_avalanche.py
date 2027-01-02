@@ -45,6 +45,7 @@ class Avalanche(SharedObject):
         self.pref = ""
         self.final = False
         self.cnt = 0
+        self._last_color = ""
         self.rounds = 0
         self.d = {color: 0 for color in COLORS}
 
@@ -90,8 +91,9 @@ class Avalanche(SharedObject):
     def _apply_round(self, winner: Optional[str]) -> None:
         self.rounds += 1
         if winner is None:
-            if self.phase == "snowflake":
+            if self.phase in ("snowflake", "snowball"):
                 self.cnt = 0
+                self._last_color = ""
             return
         if self.phase == "slush":
             self.pref = winner
@@ -113,7 +115,12 @@ class Avalanche(SharedObject):
             or (self.d[winner] == self.d[self.pref] and winner < self.pref)
         ):
             self.pref = winner
-        if self.d[self.pref] >= self.beta:
+        if winner == self._last_color:
+            self.cnt += 1
+        else:
+            self._last_color = winner
+            self.cnt = 1
+        if self.cnt >= self.beta:
             self.final = True
 
     def _parse(self, message: Any):

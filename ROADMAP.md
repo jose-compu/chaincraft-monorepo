@@ -6,12 +6,12 @@ content-addressed store. Consensus, ledgers, and sync are a feature class in
 the same library, not the default.
 
 Three implementations — Python, Rust, and TypeScript — are held at **100%
-feature parity**. The spec release is **1.22.1** (`SPEC/release.yaml`). The
+feature parity**. The spec release is **1.23.1** (`SPEC/release.yaml`). The
 wire envelope `v` stays **1**. Tagged
-[`v1.22.1`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.22.1).
-Published: [PyPI `chaincraft` 1.22.1](https://pypi.org/project/chaincraft/1.22.1/),
-[crates.io `chaincraft` 1.22.1](https://crates.io/crates/chaincraft/1.22.1),
-[npm `@chaincraft/core` 1.22.1](https://www.npmjs.com/package/@chaincraft/core/v/1.22.1).
+[`v1.23.1`](https://github.com/jose-compu/chaincraft-monorepo/releases/tag/v1.23.1).
+Published: [PyPI `chaincraft` 1.23.1](https://pypi.org/project/chaincraft/1.23.1/),
+[crates.io `chaincraft` 1.23.1](https://crates.io/crates/chaincraft/1.23.1),
+[npm `@chaincraft/core` 1.23.1](https://www.npmjs.com/package/@chaincraft/core/v/1.23.1).
 
 Parity is a CI gate, not a promise. This document states the commitment, the
 machinery that enforces it, what has already shipped, and what comes next.

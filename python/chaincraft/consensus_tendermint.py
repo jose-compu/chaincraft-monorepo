@@ -77,7 +77,11 @@ class Tendermint(SharedObject):
                 self.locked_digest = digest
                 self.locked_round = self.round
         elif phase == "precommit":
-            if not self._proposal or self.locked_digest != self._proposal[0]:
+            if (
+                not self._proposal
+                or self.locked_digest != self._proposal[0]
+                or self.locked_round != self.round
+            ):
                 return self.emit_state_memento()
             if digest != self._proposal[0]:
                 return self.emit_state_memento()

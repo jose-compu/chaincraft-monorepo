@@ -1,6 +1,6 @@
 # channel.reticulum
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
 Reticulum-style destination URI and an in-memory datagram bus. Peers announce on
 an `auto` or `rnode` segment. Messages and files are sealed with `crypto.box`

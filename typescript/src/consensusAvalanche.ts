@@ -36,6 +36,7 @@ export class Avalanche extends BaseSharedObject {
   pref = '';
   finalized = false;
   cnt = 0;
+  private lastColor = '';
   rounds = 0;
   private dBlue = 0;
   private dRed = 0;
@@ -123,7 +124,10 @@ export class Avalanche extends BaseSharedObject {
   private applyRound(winner: Color | undefined): void {
     this.rounds += 1;
     if (winner === undefined) {
-      if (this.phase === 'snowflake') this.cnt = 0;
+      if (this.phase === 'snowflake' || this.phase === 'snowball') {
+        this.cnt = 0;
+        this.lastColor = '';
+      }
       return;
     }
     if (this.phase === 'slush') {
@@ -148,7 +152,13 @@ export class Avalanche extends BaseSharedObject {
     if (this.pref === '' || dColor > dPref || (dColor === dPref && winner < this.pref)) {
       this.pref = winner;
     }
-    if (this.confidence(this.pref) >= this.beta) this.finalized = true;
+    if (winner === this.lastColor) {
+      this.cnt += 1;
+    } else {
+      this.lastColor = winner;
+      this.cnt = 1;
+    }
+    if (this.cnt >= this.beta) this.finalized = true;
   }
 
   private parse(

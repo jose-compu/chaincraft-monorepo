@@ -35,7 +35,9 @@ def epoch_of(slot: int, epoch_length: int) -> int:
 
 
 def eligible(output: bytes, stake: int, total: int) -> bool:
-    if total == stake:
+    if len(output) != 32 or stake <= 0 or total <= 0:
+        return False
+    if stake >= total:
         return True
     o_val = int.from_bytes(output, "big")
     return o_val * total < stake * _THRESHOLD
@@ -136,7 +138,7 @@ class Ouroboros(SharedObject):
         )
 
     def get_state_digests(self) -> List[str]:
-        tip, _ = self._tip()
+        _, tip = self._tip()
         return [tip] if tip else []
 
     def is_merkelized(self) -> bool:

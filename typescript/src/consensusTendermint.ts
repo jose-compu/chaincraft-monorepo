@@ -49,7 +49,8 @@ export class Tendermint extends BaseSharedObject {
   }
 
   proposerFor(height: number, round: number): string {
-    return this.replicas[(height - 1 + round) % this.n] ?? '';
+    const idx = (((height - 1) % this.n) + (round % this.n)) % this.n;
+    return this.replicas[idx] ?? '';
   }
 
   override isValid(message: JsonValue): boolean {
@@ -95,6 +96,7 @@ export class Tendermint extends BaseSharedObject {
       if (
         this.proposal === undefined ||
         this.lockedDigest !== this.proposal.digest ||
+        this.lockedRound !== this.round ||
         parsed.digest !== this.proposal.digest
       ) {
         return this.emitStateMemento();

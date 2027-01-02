@@ -387,7 +387,14 @@ export class TransferChain {
     if (!isInt(time) || time < 0) return false;
     if (typeof txRoot !== 'string' || !HEX64.test(txRoot)) return false;
     if (height === 1) return parent === '';
-    return parent === parentId && this.blocks.has(parentId);
+    if (parent !== parentId) return false;
+    const prior = this.blocks.get(parentId);
+    if (prior === undefined) return false;
+    const priorObj = asRecord(prior);
+    const priorHeaderVal = priorObj ? priorObj['header'] : undefined;
+    const priorHeader = priorHeaderVal !== undefined ? asRecord(priorHeaderVal) : undefined;
+    const priorHeight = priorHeader ? priorHeader['height'] : undefined;
+    return isInt(priorHeight) && height === priorHeight + 1;
   }
 
   private canonicalForParent(parentId: string): string[] {

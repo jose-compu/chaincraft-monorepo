@@ -1,6 +1,6 @@
 # consensus.tendermint
 
-**Release:** 1.23.0
+**Release:** 1.23.1
 
 Experimental Tendermint-style rounds (propose / prevote / precommit). One
 replica's log, driven by messages — it does not broadcast. A `tick` message
@@ -54,7 +54,8 @@ Operate only when `height` and `round` match the object's current pair
    First vote per replica is kept. At `q` prevotes for the stored digest, set
    `locked_digest` and `locked_round` to this round.
 3. **precommit.** Ignored until `locked_digest` equals the stored proposal
-   digest. First vote per replica is kept. At `q` precommits, append
+   digest and `locked_round` equals the current `round` (a polka of `q`
+   prevotes in the current round). First vote per replica is kept. At `q` precommits, append
    `{digest, height, round}` to `decided`, increment `height`, reset `round`
    to `0`, and clear the proposal, vote maps, and lock.
 4. **tick.** Increment `round`, clear the proposal and vote maps, keep the
